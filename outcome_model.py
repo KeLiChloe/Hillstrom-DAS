@@ -5,7 +5,7 @@ from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.neural_network import MLPClassifier, MLPRegressor
 from lightgbm import LGBMRegressor, LGBMClassifier
 
-CLASSIFIER_MU_TYPES = frozenset({"logistic", "mlp_clf", "lightgbm_clf"})
+CLASSIFIER_MU_TYPES = frozenset({"logistic", "mlp_clf", "lightgbm_clf", "xgboost_clf"})
 
 
 def is_classifier_mu_type(mu_model_type: str) -> bool:
@@ -21,6 +21,7 @@ def tau_model_type_from_mu(mu_model_type: str) -> str:
         "logistic": "linear",
         "mlp_clf": "mlp_reg",
         "lightgbm_clf": "lightgbm_reg",
+        "xgboost_clf": "xgboost_reg",
     }.get(mu_model_type, mu_model_type)
 
 
@@ -74,6 +75,26 @@ def make_mu_model(mu_model_type: str, *, random_state: int = 42, y=None, params:
         kwargs["random_state"] = random_state
         kwargs.setdefault("verbosity", -1)
         return LGBMRegressor(**kwargs)
+
+    if mu_model_type in ("xgboost_reg", "xgboost_clf"):
+        # Optional dependency: other heads remain usable without XGBoost.
+        from xgboost import XGBClassifier, XGBRegressor
+
+        classifier = mu_model_type == "xgboost_clf"
+        kwargs = dict(
+            n_estimators=200,
+            learning_rate=0.05,
+            max_depth=3,
+            min_child_weight=1,
+            tree_method="hist",
+            n_jobs=1,
+            verbosity=0,
+        )
+        kwargs.update(p)
+        kwargs["random_state"] = random_state
+        kwargs["objective"] = "binary:logistic" if classifier else "reg:squarederror"
+        estimator = XGBClassifier if classifier else XGBRegressor
+        return estimator(**kwargs)
 
     if mu_model_type == "logistic":
         kwargs = dict(max_iter=500, random_state=random_state)

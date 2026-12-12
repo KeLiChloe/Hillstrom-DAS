@@ -18,6 +18,8 @@ ALL_MU_MODEL_TYPES = (
     "logistic",
     "mlp_clf",
     "lightgbm_clf",
+    "xgboost_reg",
+    "xgboost_clf",
 )
 
 DEFAULT_LEAF_GRID = (5, 10, 20, 50)

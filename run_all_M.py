@@ -903,6 +903,8 @@ def main() -> None:
             "logistic",
             "mlp_clf",
             "lightgbm_clf",
+            "xgboost_reg",
+            "xgboost_clf",
         ],
         help="Outcome model for pilot nuisances / DAST / OPE",
     )
@@ -917,6 +919,8 @@ def main() -> None:
             "logistic",
             "mlp_clf",
             "lightgbm_clf",
+            "xgboost_reg",
+            "xgboost_clf",
         ],
         help="μ head for t/s/x/dr_learner baselines; required",
     )

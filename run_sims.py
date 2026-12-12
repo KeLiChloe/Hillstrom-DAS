@@ -1475,6 +1475,8 @@ if __name__ == "__main__":
             "logistic",
             "mlp_clf",
             "lightgbm_clf",
+            "xgboost_reg",
+            "xgboost_clf",
         ],
         help="Outcome model for pilot nuisances / DAST / OPE",
     )
@@ -1490,6 +1492,8 @@ if __name__ == "__main__":
             "logistic",
             "mlp_clf",
             "lightgbm_clf",
+            "xgboost_reg",
+            "xgboost_clf",
         ],
         help="μ model type for meta-learners (t/s/x/dr_learner); required",
     )

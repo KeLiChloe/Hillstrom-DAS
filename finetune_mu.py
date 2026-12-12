@@ -51,6 +51,11 @@ def _param_grid(mu_model_type: str) -> list[dict]:
         ]
         return [dict(zip(keys, combo)) for combo in itertools.product(*values)]
 
+    if mu_model_type in ("xgboost_reg", "xgboost_clf"):
+        keys = ("n_estimators", "learning_rate", "max_depth", "min_child_weight")
+        values = [[100], [0.03, 0.05], [2, 3], [1, 5]]
+        return [dict(zip(keys, combo)) for combo in itertools.product(*values)]
+
     if mu_model_type in ("mlp_reg", "mlp_clf"):
         keys = ("hidden_layer_sizes", "alpha")
         values = [
@@ -243,6 +248,10 @@ def main():
         default=None,
         help="Override output path (default: hparams/{dataset}/{target}.json)",
     )
+    parser.add_argument(
+        "--mu_model_types", nargs="+", choices=ALL_MU_MODEL_TYPES, default=None,
+        help="Tune only the selected types; preserve other saved model entries (default: all).",
+    )
     parser.add_argument("--n_folds", type=int, default=N_FOLDS)
     args = parser.parse_args()
 
@@ -261,7 +270,7 @@ def main():
         seed=args.seed,
     )
     binary_y = _y_is_binary(y)
-    types_to_tune = list(ALL_MU_MODEL_TYPES)
+    types_to_tune = list(dict.fromkeys(args.mu_model_types or ALL_MU_MODEL_TYPES))
     if not binary_y:
         # Classifiers require {0,1} labels (e.g. spend is continuous).
         types_to_tune = [t for t in types_to_tune if not is_classifier_mu_type(t)]
@@ -307,7 +316,7 @@ def main():
             y,
             mtype,
             n_folds=args.n_folds,
-            seed=args.seed + 17 * i,
+            seed=args.seed + 17 * ALL_MU_MODEL_TYPES.index(mtype),
         )
         protocol["types_completed"] = [
             t for t in types_to_tune if t in models
