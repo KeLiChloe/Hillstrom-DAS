@@ -4,12 +4,12 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-RESULTS=new_exp_nov_MST_fold1
+RESULTS=(exp_nov_meta_linear/)
 INTERVAL=7200
-EXPIRES=2026-12-10
+EXPIRES="${EXPIRES:-2026-12-31}"
 
 if [[ ${1:-} == --dry-run ]]; then
-    git status --short --untracked-files=all -- "$RESULTS/"
+    git status --short --untracked-files=all -- "${RESULTS[@]}"
     exit
 fi
 
@@ -23,11 +23,11 @@ push_results() {
         return 1
     fi
 
-    changes=$(git status --porcelain -- "$RESULTS/") || return
+    changes=$(git status --porcelain -- "${RESULTS[@]}") || return
     if [[ -n $changes ]]; then
-        git add -A -- "$RESULTS/" || return
-        if ! git diff --cached --quiet -- "$RESULTS/"; then
-            git commit --only -m "auto: checkpoint $RESULTS" -- "$RESULTS/" || return
+        git add -A -- "${RESULTS[@]}" || return
+        if ! git diff --cached --quiet -- "${RESULTS[@]}"; then
+            git commit --only -m "auto: checkpoint ${RESULTS[*]}" -- "${RESULTS[@]}" || return
         fi
     fi
 
@@ -40,16 +40,16 @@ push_results() {
         echo 'main is behind or has diverged from origin/main.' >&2
         return 1
     fi
-    unrelated=$(git log --format=%h origin/main..HEAD -- . ":(exclude)$RESULTS/") || return
+    unrelated=$(git log --format=%h origin/main..HEAD -- . "${RESULTS[@]/#/:(exclude)}") || return
     if [[ -n $unrelated ]]; then
-        printf 'Pending commits touch paths outside %s: %s\n' "$RESULTS" "$unrelated" >&2
+        printf 'Pending commits touch paths outside %s: %s\n' "${RESULTS[*]}" "$unrelated" >&2
         return 1
     fi
     git push origin main
 }
 
 while [[ $(date +%F) < $EXPIRES || $(date +%F) == "$EXPIRES" ]]; do
-    printf '[%s] Checking %s\n' "$(date '+%F %T')" "$RESULTS/"
+    printf '[%s] Checking %s\n' "$(date '+%F %T')" "${RESULTS[*]}"
     push_results || echo 'Autopush will retry at the next check.' >&2
     sleep "$INTERVAL"
 done
