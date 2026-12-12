@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
-EXP_ROOT="${EXP_ROOT:-exp_nov}"
+EXP_ROOT="${EXP_ROOT:-exp_nov_2}"
 DATASET="${DATASET:-criteo}"
 TARGET="${TARGET:-conversion}"
 SAMPLE_FRAC="${SAMPLE_FRAC:-0.05}"
@@ -18,9 +18,10 @@ ACTION_METHOD="${ACTION_METHOD:-diff_in_means}"
 SEED_SEQUENCE="${SEED_SEQUENCE:-1088}"
 N_SIM="${N_SIM:-50}"
 N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
+MU_CROSSFIT_FOLDS="${MU_CROSSFIT_FOLDS:-}"
 
-# Space-separated cost grid from the August Criteo sweep.
-COST_VALUES="${COST_VALUES:-0 0.0005 0.001 0.0015 0.002 0.0025 0.0030 0.0035}"
+# Positive costs from the August Criteo sweep.
+COST_VALUES="${COST_VALUES:-0.0005 0.001 0.0015 0.002 0.0025 0.0030 0.0035}"
 
 ALGO_LIST=(
     dast
@@ -37,6 +38,15 @@ ALGO_LIST=(
 )
 
 OUTDIR="${EXP_ROOT}/${DATASET}/${TARGET}/${MU_MODEL_TYPE}/treatment_cost_with_fixed_${SAMPLE_FRAC}_sample_frac_${PILOT_FRAC}_pilot_frac"
+MU_CROSSFIT_ARGS=()
+if [[ -n "${MU_CROSSFIT_FOLDS}" ]]; then
+    if [[ ! "${MU_CROSSFIT_FOLDS}" =~ ^([2-9]|[1-9][0-9]+)$ ]]; then
+        echo 'MU_CROSSFIT_FOLDS must be an integer >= 2.' >&2
+        exit 2
+    fi
+    OUTDIR="${OUTDIR}_mu_crossfit_${MU_CROSSFIT_FOLDS}"
+    MU_CROSSFIT_ARGS=(--mu-crossfit-folds "${MU_CROSSFIT_FOLDS}")
+fi
 mkdir -p "${OUTDIR}"
 echo "[INFO] outdir=${OUTDIR}"
 echo "[INFO] cost grid: ${COST_VALUES}"
@@ -46,7 +56,7 @@ for cost in ${COST_VALUES}; do
     cost_tag=$(echo "${cost}" | sed 's/\./p/')
     outpath="${OUTDIR}/treatment_cost_${cost_tag}.pkl"
 
-    if [[ -f "${outpath}" ]]; then
+    if [[ -z "${MU_CROSSFIT_FOLDS}" && -f "${outpath}" ]]; then
         echo "[SKIP] ${outpath} already exists"
         continue
     fi
@@ -66,6 +76,7 @@ for cost in ${COST_VALUES}; do
         --treatment_cost "${cost}" \
         --N_sim "${N_SIM}" \
         --n_folds_dams "${N_FOLDS_DAMS}" \
+        "${MU_CROSSFIT_ARGS[@]}" \
         --algo_list "${ALGO_LIST[@]}" \
         --outpath "${outpath}"
 done
