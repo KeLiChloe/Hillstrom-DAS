@@ -210,6 +210,7 @@ def _stz_payload_for_save(experiment_data: dict, stz_path: str) -> dict:
             "N_sim": params.get("N_sim"),
             "dataset": params.get("dataset"),
             "target_col": params.get("target_col"),
+            "mu_crossfit_folds": params.get("mu_crossfit_folds"),
             "out_path": params.get("out_path"),
             "stz_path": stz_path,
         },
@@ -311,6 +312,7 @@ def _evaluate_baseline(
     meta_learner_mu_model_type: str,
     meta_mu_hparams=None,
     treatment_cost: float = 0.0,
+    mu_pilot_oof: np.ndarray | None = None,
 ) -> dict:
     """Fit one meta-learner baseline and return OPE metrics + runtime."""
     mu_model_type = meta_learner_mu_model_type
@@ -350,6 +352,7 @@ def _evaluate_baseline(
             mu_model_type=mu_model_type,
             random_state=seed,
             mu_hparams=meta_mu_hparams,
+            mu_pilot_oof=mu_pilot_oof,
         )
         seg_labels_impl, mu_hat_x = predict_best_action_x_learner(
             x_learner_models=x_models,
@@ -430,6 +433,7 @@ def run_single_all_M_experiment(
     min_leaf_size: int,
     treatment_cost: float = 0.0,
     n_folds_dams: int = 5,
+    mu_crossfit_folds: int | None = None,
 ) -> dict:
     if not meta_learner_mu_model_type:
         raise ValueError("meta_learner_mu_model_type is required")
@@ -447,6 +451,15 @@ def run_single_all_M_experiment(
         sample_frac=sample_frac, seed=seed, target_col=target_col
     )
 
+    prep_out = prepare_pilot_impl(
+        X, y, D, pilot_frac=pilot_frac, mu_model_type=mu_model_type,
+        return_impl_customer_id=True,
+        mu_hparams=ope_mu_hparams,
+        mu_crossfit_folds=mu_crossfit_folds,
+    )
+    mu_pilot_oof = None
+    if mu_crossfit_folds is not None:
+        *prep_out, mu_pilot_oof = prep_out
     (
         X_pilot,
         X_impl,
@@ -457,11 +470,7 @@ def run_single_all_M_experiment(
         mu_pilot_models,
         Gamma_pilot,
         impl_customer_id,
-    ) = prepare_pilot_impl(
-        X, y, D, pilot_frac=pilot_frac, mu_model_type=mu_model_type,
-        return_impl_customer_id=True,
-        mu_hparams=ope_mu_hparams,
-    )
+    ) = prep_out
     cohort_size = len(X)
     gamma_impl = compute_dr_gamma_matrix(
         X_impl,
@@ -493,6 +502,7 @@ def run_single_all_M_experiment(
             meta_learner_mu_model_type=meta_learner_mu_model_type,
             meta_mu_hparams=meta_mu_hparams,
             treatment_cost=treatment_cost,
+            mu_pilot_oof=mu_pilot_oof,
         )
         sim_result[algo] = metrics
         _record_impl_action(impl_actions, algo, seg_labels_impl)
@@ -582,6 +592,7 @@ def _run_worker(payload: dict) -> dict:
             min_leaf_size=int(payload["min_leaf_size"]),
             treatment_cost=float(payload.get("treatment_cost", 0.0)),
             n_folds_dams=int(payload.get("n_folds_dams", 5)),
+            mu_crossfit_folds=payload.get("mu_crossfit_folds"),
         )
 
 
@@ -653,9 +664,12 @@ def run_multiple_all_M_experiments(
     min_leaf_size: int,
     treatment_cost: float = 0.0,
     n_folds_dams: int = 5,
+    mu_crossfit_folds: int | None = None,
 ) -> dict:
     if not meta_learner_mu_model_type:
         raise ValueError("meta_learner_mu_model_type is required")
+    if mu_crossfit_folds is not None and mu_crossfit_folds < 2:
+        raise ValueError("mu_crossfit_folds must be >= 2.")
     min_leaf_size = int(min_leaf_size)
     treatment_cost = float(treatment_cost)
     n_folds_dams = int(n_folds_dams)
@@ -678,6 +692,7 @@ def run_multiple_all_M_experiments(
         "mu_hparams_json": mu_hparams_json,
         "min_leaf_size": min_leaf_size,
         "n_folds_dams": n_folds_dams,
+        "mu_crossfit_folds": mu_crossfit_folds,
         "out_path": out_path,
         "n_jobs": n_jobs,
         "inner_threads": inner_threads,
@@ -722,6 +737,7 @@ def run_multiple_all_M_experiments(
             "min_leaf_size": min_leaf_size,
             "treatment_cost": treatment_cost,
             "n_folds_dams": n_folds_dams,
+            "mu_crossfit_folds": mu_crossfit_folds,
         }
 
     if n_jobs <= 1:
@@ -757,6 +773,7 @@ def run_multiple_all_M_experiments(
                     min_leaf_size=min_leaf_size,
                     treatment_cost=treatment_cost,
                     n_folds_dams=n_folds_dams,
+                    mu_crossfit_folds=mu_crossfit_folds,
                 )
                 experiment_data["results"].append(res)
                 experiment_data["params"]["seeds"].append(int(seed))
@@ -956,6 +973,10 @@ def main() -> None:
         help="K-fold DAMS folds for DAST M-selection (default: 5)",
     )
     parser.add_argument(
+        "--mu-crossfit-folds", "--mu_crossfit_folds", type=int,
+        help="Cross-fit pilot outcome models with K folds (K >= 2; disabled by default)",
+    )
+    parser.add_argument(
         "--fig-dir",
         "--fig_dir",
         default=None,
@@ -987,6 +1008,8 @@ def main() -> None:
         parser.error("--treatment_cost must be >= 0")
     if args.n_folds_dams < 1:
         parser.error("--n_folds_dams must be >= 1")
+    if args.mu_crossfit_folds is not None and args.mu_crossfit_folds < 2:
+        parser.error("--mu-crossfit-folds must be >= 2")
 
     if args.seed_sequence is not None:
         random.seed(args.seed_sequence)
@@ -1017,6 +1040,8 @@ def main() -> None:
         target_col=args.target,
         mu_model_type=args.mu_model_type,
     )
+    if args.mu_crossfit_folds is not None:
+        out_path = out_path.parent.with_name(f"all_M_mu_crossfit_{args.mu_crossfit_folds}") / out_path.name
     print(f"Output path: {out_path}")
     fig_dir = (
         Path(args.fig_dir).expanduser().resolve()
@@ -1049,6 +1074,7 @@ def main() -> None:
         min_leaf_size=min_leaf_size,
         treatment_cost=args.treatment_cost,
         n_folds_dams=args.n_folds_dams,
+        mu_crossfit_folds=args.mu_crossfit_folds,
     )
 
 

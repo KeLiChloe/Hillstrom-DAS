@@ -1,4 +1,4 @@
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import KFold, StratifiedKFold, train_test_split
 from sklift.datasets import fetch_hillstrom, fetch_criteo
 from outcome_model import fit_mu_models, predict_mu_values
 import numpy as np
@@ -359,12 +359,37 @@ def load_criteo(sample_frac, seed, target_col, *, criteo_source="sklift",
 # =========================================================
 # 1. pilot / implementation 划分 + outcome model + Gamma (K-action)
 # =========================================================
+def _crossfit_pilot_mu(X, D, y, actions, mu_model_type, mu_hparams, n_folds):
+    if not 2 <= n_folds <= len(X):
+        raise ValueError(f"mu_crossfit_folds must be between 2 and pilot size ({len(X)}).")
+
+    strata = D
+    if np.isin(y, [0, 1]).all():
+        # Balance rare conversions within each treatment arm when possible.
+        strata = 2 * D + y.astype(int)
+
+    if np.unique(strata, return_counts=True)[1].max() >= n_folds:
+        splits = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=0).split(X, strata)
+    else:
+        splits = KFold(n_splits=n_folds, shuffle=True, random_state=0).split(X)
+    predictions = np.empty((len(X), len(actions)), dtype=float)
+    for fold, (train, held_out) in enumerate(splits, start=1):
+        if not np.array_equal(np.unique(D[train]), actions):
+            raise ValueError(f"μ cross-fitting fold {fold} has a missing training treatment arm.")
+        try:
+            models = fit_mu_models(X[train], D[train], y[train], mu_model_type, mu_hparams=mu_hparams)
+        except ValueError as exc:
+            raise ValueError(f"μ cross-fitting fold {fold} could not fit its outcome models: {exc}") from exc
+        for action in actions:
+            predictions[held_out, action] = predict_mu_values(models[action], X[held_out])
+    return predictions
+
+
 def prepare_pilot_impl(
-    X, y, D, pilot_frac, mu_model_type, return_impl_customer_id=False, mu_hparams=None
+    X, y, D, pilot_frac, mu_model_type, return_impl_customer_id=False, mu_hparams=None,
+    *, mu_crossfit_folds: int | None = None,
 ):
-    """
-    K-action 版本
-    """
+    """Prepare pilot and implementation data, appending OOF μ when enabled."""
     print("\n" + "=" * 60)
     print("Split & fit outcome models")
     print("=" * 60)
@@ -402,13 +427,11 @@ def prepare_pilot_impl(
         context="prepare_pilot_impl",
     )
 
-    y_fit = y_pilot
-
     # ---- 2) fit μ_a models----
     mu_pilot_models = fit_mu_models(
         X_pilot,
         D_pilot,
-        y_fit,
+        y_pilot,
         mu_model_type=mu_model_type,
         mu_hparams=mu_hparams,
     )
@@ -426,6 +449,12 @@ def prepare_pilot_impl(
         )
 
     N_pilot = X_pilot.shape[0]
+    mu_pilot_oof = None
+    if mu_crossfit_folds is not None:
+        print(f"Cross-fitting pilot μ with {mu_crossfit_folds} folds")
+        mu_pilot_oof = _crossfit_pilot_mu(
+            X_pilot, D_pilot, y_pilot, actions, mu_model_type, mu_hparams, mu_crossfit_folds,
+        )
 
     # ---- 3) build Gamma_pilot: (N, K) ----
     Gamma_pilot = np.zeros((N_pilot, K), dtype=float)
@@ -437,7 +466,9 @@ def prepare_pilot_impl(
         model_a = mu_pilot_models[a]
         is_clf = hasattr(model_a, "predict_proba")
 
-        mu_a_hat = predict_mu_values(mu_pilot_models[a], X_pilot)
+        mu_a_hat = (
+            predict_mu_values(model_a, X_pilot) if mu_pilot_oof is None else mu_pilot_oof[:, a]
+        )
 
         # （可选）一致性检查：clf 时 y 必须二元
         if is_clf:
@@ -459,5 +490,7 @@ def prepare_pilot_impl(
         Gamma_pilot,
     )
     if return_impl_customer_id:
-        return out + (impl_customer_id,)
-    return out  # impl_customer_id verified but not returned
+        out += (impl_customer_id,)
+    if mu_pilot_oof is not None:
+        out += (mu_pilot_oof,)
+    return out

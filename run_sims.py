@@ -210,6 +210,7 @@ def _stz_payload_for_save(experiment_data: dict, stz_path: str) -> dict:
             "N_sim": params.get("N_sim"),
             "dataset": params.get("dataset"),
             "target_col": params.get("target_col"),
+            "mu_crossfit_folds": params.get("mu_crossfit_folds"),
             "out_path": params.get("out_path"),
             "stz_path": stz_path,
         },
@@ -376,6 +377,7 @@ def run_single_experiment(
     meta_mu_hparams=None,
     *,
     min_leaf_size: int,
+    mu_crossfit_folds: int | None = None,
     treatment_cost: float = 0.0,
     criteo_source: str = "sklift",
     criteo_csv_path: str | None = None,
@@ -417,7 +419,11 @@ def run_single_experiment(
         mu_model_type=mu_model_type,
         return_impl_customer_id=save_offline_data,
         mu_hparams=ope_mu_hparams,
+        mu_crossfit_folds=mu_crossfit_folds,
     )
+    mu_pilot_oof = None
+    if mu_crossfit_folds is not None:
+        *prep_out, mu_pilot_oof = prep_out
     if save_offline_data:
         (
             X_pilot,
@@ -575,6 +581,7 @@ def run_single_experiment(
             mu_model_type=meta_learner_mu_model_type,
             random_state=seed,
             mu_hparams=meta_mu_hparams,
+            mu_pilot_oof=mu_pilot_oof,
         )
 
         # 2) predict individual best action on IMPLEMENTATION set
@@ -1202,6 +1209,8 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
     saved = experiment_data["params"]
     mismatches = []
     for key, expected in expected_params.items():
+        if key in {"seeds", "attempts_used"}:
+            continue
         if key == "criteo_source" and key not in saved:
             saved_val = "sklift"
         elif key not in saved and key in _legacy_fold_defaults:
@@ -1264,6 +1273,7 @@ def run_multiple_experiments(
     meta_mu_hparams=None,
     *,
     min_leaf_size: int,
+    mu_crossfit_folds: int | None = None,
     treatment_cost: float = 0.0,
     reuse_seeds: list[int] | None = None,
     reuse_seeds_from: str | None = None,
@@ -1272,6 +1282,8 @@ def run_multiple_experiments(
 ):
     if not meta_learner_mu_model_type:
         raise ValueError("meta_learner_mu_model_type is required")
+    if mu_crossfit_folds is not None and mu_crossfit_folds < 2:
+        raise ValueError("mu_crossfit_folds must be >= 2.")
     min_leaf_size = int(min_leaf_size)
     treatment_cost = float(treatment_cost)
     _set_thread_env(1)
@@ -1302,6 +1314,7 @@ def run_multiple_experiments(
         "mu_model_type": mu_model_type,
         "treatment_cost": float(treatment_cost),
         "n_folds_dams": int(n_folds_dams),
+        "mu_crossfit_folds": mu_crossfit_folds,
         "mu_hparams_json": mu_hparams_json,
         "min_leaf_size": min_leaf_size,
         "out_path": out_path,
@@ -1349,6 +1362,10 @@ def run_multiple_experiments(
 
     # 串行：直到凑满 N_sim 条成功结果（单次失败则换新 seed 重试）；最多 max_attempts 次单次运行
     attempts_used = int(experiment_data["params"].get("attempts_used", 0))
+    seed_rng = random if seed_sequence is None else random.Random(seed_sequence)
+    if seed_sequence is not None:
+        for _ in range(attempts_used):
+            seed_rng.randint(0, 1_000_000)
     while len(experiment_data["results"]) < N_sim:
         if attempts_used >= max_attempts:
             experiment_data["params"]["attempts_used"] = attempts_used
@@ -1362,7 +1379,7 @@ def run_multiple_experiments(
             )
         attempts_used += 1
         experiment_data["params"]["attempts_used"] = attempts_used
-        seed = random.randint(0, 1_000_000)
+        seed = seed_rng.randint(0, 1_000_000)
         try:
             res = run_single_experiment(
                 sample_frac=sample_frac,
@@ -1381,6 +1398,7 @@ def run_multiple_experiments(
                 ope_mu_hparams=ope_mu_hparams,
                 meta_mu_hparams=meta_mu_hparams,
                 min_leaf_size=min_leaf_size,
+                mu_crossfit_folds=mu_crossfit_folds,
                 treatment_cost=treatment_cost,
                 criteo_source=criteo_source,
                 criteo_csv_path=criteo_csv_path,
@@ -1527,6 +1545,10 @@ if __name__ == "__main__":
         default=0.0,
         help="Per-unit implementation cost c for action selection and DAST/DAMS (default: 0)",
     )
+    parser.add_argument(
+        "--mu-crossfit-folds", "--mu_crossfit_folds", type=int,
+        help="Cross-fit pilot outcome models with K folds (K >= 2; disabled by default)",
+    )
 
     parser.add_argument(
         "--algo_list",
@@ -1557,6 +1579,8 @@ if __name__ == "__main__":
 
     if args.treatment_cost < 0:
         parser.error("--treatment_cost must be >= 0")
+    if args.mu_crossfit_folds is not None and args.mu_crossfit_folds < 2:
+        parser.error("--mu-crossfit-folds must be >= 2")
 
     if args.algo_list is not None:
         ALGO_LIST[:] = list(args.algo_list)
@@ -1566,7 +1590,6 @@ if __name__ == "__main__":
     train_frac = 0.7  # 70% pilot for training
     
     if args.seed_sequence is not None:
-        random.seed(args.seed_sequence)
         print(f"Using fixed sequence seed: {args.seed_sequence}")
 
     mu_hparams_path, ope_mu_hparams, meta_mu_hparams, min_leaf_size = resolve_hparams(
@@ -1605,6 +1628,7 @@ if __name__ == "__main__":
         ope_mu_hparams=ope_mu_hparams,
         meta_mu_hparams=meta_mu_hparams,
         min_leaf_size=min_leaf_size,
+        mu_crossfit_folds=args.mu_crossfit_folds,
         treatment_cost=args.treatment_cost,
         criteo_source=args.criteo_source,
         criteo_csv_path=args.criteo_csv_path,

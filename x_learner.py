@@ -47,6 +47,7 @@ def fit_x_learner(
     # gating options
     random_state: int = 0,
     mu_hparams=None,
+    mu_pilot_oof: np.ndarray | None = None,
 ):
     """
     Multi-action X-learner (one-vs-control).
@@ -79,6 +80,8 @@ def fit_x_learner(
         raise ValueError(f"control_action={control_action} not in mu_pilot_models keys={actions.tolist()}")
 
     K = int(actions.max()) + 1
+    if mu_pilot_oof is not None and mu_pilot_oof.shape != (len(X_pilot), K):
+        raise ValueError("mu_pilot_oof must have one row per pilot sample and one column per action.")
 
     # tau heads are continuous pseudo-outcomes → regression analogue of mu_model_type
     if effect_model is None:
@@ -99,7 +102,10 @@ def fit_x_learner(
     pi = np.clip(pi, 1e-8, 1.0)
 
     # ---- precompute mu_0(x) on ALL pilot, original scale ----
-    mu0_all = _predict_mu_action(mu_pilot_models, X_pilot, int(control_action))
+    mu0_all = (
+        _predict_mu_action(mu_pilot_models, X_pilot, int(control_action))
+        if mu_pilot_oof is None else mu_pilot_oof[:, control_action]
+    )
 
     models = {
         "control_action": int(control_action),
@@ -123,7 +129,10 @@ def fit_x_learner(
 
         # predictions on pair subset (original scale)
         mu0_pair = mu0_all[mask_pair]
-        mua_pair = _predict_mu_action(mu_pilot_models, X_pair, a)
+        mua_pair = (
+            _predict_mu_action(mu_pilot_models, X_pair, a)
+            if mu_pilot_oof is None else mu_pilot_oof[mask_pair, a]
+        )
 
         # treated pseudo-outcome d1 = y - mu0(x)
         mask_t = (D_pair == a)
