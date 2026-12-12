@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduce the Criteo conversion sweep (sample_frac=0.025:0.025:0.15).
+# Hillstrom conversion: rerun meta-learners with a linear head (sample_frac=0.50:0.05:1.00).
 # Use a separate root so existing experiment files are not skipped or replaced.
 set -euo pipefail
 
@@ -7,38 +7,31 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
-EXP_ROOT="${EXP_ROOT:-exp_nov_MST_fold1}"
-DATASET="${DATASET:-criteo}"
+EXP_ROOT="${EXP_ROOT:-exp_nov_meta_linear}"
+DATASET="${DATASET:-hillstrom}"
 CRITEO_SOURCE="${CRITEO_SOURCE:-local}"  # local or sklift
 CRITEO_CSV_PATH="${CRITEO_CSV_PATH:-${ROOT}/data/criteo10.csv.gz}"
 TARGET="${TARGET:-conversion}"
 PILOT_FRAC="${PILOT_FRAC:-0.40}"
 MU_MODEL_TYPE="${MU_MODEL_TYPE:-lightgbm_reg}"
-META_LEARNER_MU_MODEL_TYPE="${META_LEARNER_MU_MODEL_TYPE:-mlp_reg}"
+META_LEARNER_MU_MODEL_TYPE="${META_LEARNER_MU_MODEL_TYPE:-linear}"
 VALUE_TYPE_DAST="${VALUE_TYPE_DAST:-hybrid}"
 VALUE_TYPE_DAMS="${VALUE_TYPE_DAMS:-hybrid}"
 TREATMENT_COST="${TREATMENT_COST:-0}"
 SEED_SEQUENCE="${SEED_SEQUENCE:-1088}"
-N_SIM="${N_SIM:-10}"
+N_SIM="${N_SIM:-50}"
 N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
 
-SAMPLE_PCT_START="${SAMPLE_PCT_START:-2.5}"
-SAMPLE_PCT_STEP="${SAMPLE_PCT_STEP:-2.5}"
-SAMPLE_PCT_END="${SAMPLE_PCT_END:-15}"
+SAMPLE_PCT_START="${SAMPLE_PCT_START:-50}"
+SAMPLE_PCT_STEP="${SAMPLE_PCT_STEP:-5}"
+SAMPLE_PCT_END="${SAMPLE_PCT_END:-100}"
 
-# Match the original Criteo experiment's complete algorithm list.
+# Rerun only meta-learners; retain the simulation seeds for later merging.
 ALGO_LIST=(
-    dast
-    causal_forest
-    mst
-    clr
-    kmeans
-    gmm
     t_learner
     s_learner
     x_learner
     dr_learner
-    policytree
 )
 
 if [[ -z "${PYTHON_BIN:-}" ]]; then
@@ -56,7 +49,7 @@ if ! command -v "${PYTHON_BIN}" >/dev/null 2>&1; then
     exit 127
 fi
 
-OUTDIR="${EXP_ROOT}/${DATASET}/${TARGET}/${MU_MODEL_TYPE}/sample_frac_with_fixed_${PILOT_FRAC}_pilot_frac"
+OUTDIR="${EXP_ROOT}/meta_mu_${META_LEARNER_MU_MODEL_TYPE}/${DATASET}/${TARGET}/${MU_MODEL_TYPE}/sample_frac_with_fixed_${PILOT_FRAC}_pilot_frac"
 mkdir -p "${OUTDIR}"
 echo "[INFO] python=$(command -v "${PYTHON_BIN}")"
 echo "[INFO] outdir=${OUTDIR}"
