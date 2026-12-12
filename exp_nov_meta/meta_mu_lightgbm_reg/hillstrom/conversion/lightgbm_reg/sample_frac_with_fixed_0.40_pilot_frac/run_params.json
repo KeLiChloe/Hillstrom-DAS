@@ -17,7 +17,7 @@
     10
   ],
   "N_sim": 50,
-  "attempts_used": 0,
+  "attempts_used": 5,
   "dataset": "hillstrom",
   "eval_methods": [
     "dr",
@@ -36,7 +36,13 @@
   "reuse_seeds_from": null,
   "sample_frac": 0.5,
   "seed_sequence": 1088,
-  "seeds": [],
+  "seeds": [
+    559536,
+    688741,
+    527452,
+    509666,
+    352792
+  ],
   "stz_path": "exp_nov_meta/meta_mu_lightgbm_reg/hillstrom/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_050_stz.pkl",
   "target_col": "conversion",
   "train_frac": 0.7,
