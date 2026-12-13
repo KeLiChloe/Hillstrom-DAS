@@ -53,7 +53,7 @@ def _param_grid(mu_model_type: str) -> list[dict]:
 
     if mu_model_type in ("xgboost_reg", "xgboost_clf"):
         keys = ("n_estimators", "learning_rate", "max_depth", "min_child_weight")
-        values = [[100], [0.03, 0.05], [2, 3], [1, 5]]
+        values = [[100, 300], [0.03, 0.05], [2, 3, 5], [1, 5]]
         return [dict(zip(keys, combo)) for combo in itertools.product(*values)]
 
     if mu_model_type in ("mlp_reg", "mlp_clf"):
