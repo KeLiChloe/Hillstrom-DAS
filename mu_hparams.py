@@ -26,7 +26,6 @@ DEFAULT_LEAF_GRID = (5, 10, 20, 50)
 DAST_PROTOCOL_KEYS = (
     "value_type_dast",
     "value_type_dams",
-    "action_method",
     "mu_model_type",
     "treatment_cost",
 )
@@ -44,7 +43,6 @@ def normalize_treatment_cost(value: Any) -> float:
 def dast_config_key(
     *,
     mu_model_type: str,
-    action_method: str,
     value_type_dast: str,
     value_type_dams: str,
     treatment_cost: float = 0.0,
@@ -53,7 +51,6 @@ def dast_config_key(
     base = "|".join(
         [
             str(mu_model_type),
-            str(action_method),
             str(value_type_dast),
             str(value_type_dams),
         ]
@@ -74,31 +71,43 @@ def normalize_dast_store(dast: dict | None) -> dict[str, dict]:
     Return keyed store: {config_key: entry}.
 
     Migrates legacy flat dast (one global block) into a single keyed entry when
-    protocol.mu_model_type / method fields are present.
+    the corresponding protocol fields are present.
     """
     if not isinstance(dast, dict) or not dast:
         return {}
 
     if not _is_legacy_flat_dast(dast):
-        # Already keyed: keep only dict entries that look like leaf results.
         out: dict[str, dict] = {}
         for key, entry in dast.items():
-            if isinstance(entry, dict) and "min_leaf_size" in entry:
-                out[str(key)] = entry
+            if not isinstance(entry, dict) or "min_leaf_size" not in entry:
+                continue
+            key = str(key)
+            parts = key.split("|")
+            # Legacy keys included the action method between μ and value types.
+            if len(parts) >= 4 and parts[1] in {"diff_in_means", "gamma", "logistic"}:
+                key = "|".join([parts[0], *parts[2:]])
+            entry = dict(entry)
+            if isinstance(entry.get("protocol"), dict):
+                entry["protocol"] = {
+                    field: value for field, value in entry["protocol"].items()
+                    if field != "action_method"
+                }
+            if key in out and out[key] != entry:
+                raise ValueError(f"Multiple distinct DAST leaf results map to {key!r}.")
+            out[key] = entry
         return out
 
     protocol = dast.get("protocol") or {}
     try:
         key = dast_config_key(
             mu_model_type=str(protocol["mu_model_type"]),
-            action_method=str(protocol["action_method"]),
             value_type_dast=str(protocol["value_type_dast"]),
             value_type_dams=str(protocol["value_type_dams"]),
         )
     except KeyError:
         # Incomplete legacy protocol — keep under a placeholder so data is not lost.
         key = "_legacy_unkeyed"
-    return {key: dict(dast)}
+    return normalize_dast_store({key: dast})
 
 
 def upsert_dast_entry(
@@ -106,7 +115,6 @@ def upsert_dast_entry(
     entry: dict,
     *,
     mu_model_type: str,
-    action_method: str,
     value_type_dast: str,
     value_type_dams: str,
     treatment_cost: float = 0.0,
@@ -115,7 +123,6 @@ def upsert_dast_entry(
     store = normalize_dast_store(existing_dast)
     key = dast_config_key(
         mu_model_type=mu_model_type,
-        action_method=action_method,
         value_type_dast=value_type_dast,
         value_type_dams=value_type_dams,
         treatment_cost=treatment_cost,
@@ -128,7 +135,6 @@ def get_dast_entry(
     dast: dict | None,
     *,
     mu_model_type: str,
-    action_method: str,
     value_type_dast: str,
     value_type_dams: str,
     treatment_cost: float = 0.0,
@@ -143,7 +149,6 @@ def get_dast_entry(
     store = normalize_dast_store(dast)
     key = dast_config_key(
         mu_model_type=mu_model_type,
-        action_method=action_method,
         value_type_dast=value_type_dast,
         value_type_dams=value_type_dams,
         treatment_cost=treatment_cost,
@@ -159,7 +164,6 @@ def get_dast_entry(
     if cost != 0.0:
         fallback_key = dast_config_key(
             mu_model_type=mu_model_type,
-            action_method=action_method,
             value_type_dast=value_type_dast,
             value_type_dams=value_type_dams,
             treatment_cost=0.0,
@@ -276,21 +280,18 @@ def _require_dast_leaf(
     target: str,
     value_type_dast: str,
     value_type_dams: str,
-    action_method: str,
     mu_model_type: str,
     treatment_cost: float = 0.0,
 ) -> int:
     entry = get_dast_entry(
         payload.get("dast"),
         mu_model_type=mu_model_type,
-        action_method=action_method,
         value_type_dast=value_type_dast,
         value_type_dams=value_type_dams,
         treatment_cost=treatment_cost,
     )
     lookup_key = dast_config_key(
         mu_model_type=mu_model_type,
-        action_method=action_method,
         value_type_dast=value_type_dast,
         value_type_dams=value_type_dams,
         treatment_cost=treatment_cost,
@@ -301,7 +302,6 @@ def _require_dast_leaf(
         if lookup_key not in store:
             resolved_key = dast_config_key(
                 mu_model_type=mu_model_type,
-                action_method=action_method,
                 value_type_dast=value_type_dast,
                 value_type_dams=value_type_dams,
                 treatment_cost=0.0,
@@ -313,7 +313,7 @@ def _require_dast_leaf(
             f"hparams file {path.resolve()} missing dast entry for {key!r}.\n"
             f"  available={available}\n"
             f"  Run: python finetune_leaf.py --dataset {dataset} --target {target} "
-            f"--mu_model_type {mu_model_type} --action_method {action_method} ..."
+            f"--mu_model_type {mu_model_type}"
         )
     if entry.get("min_leaf_size") is None:
         raise KeyError(
@@ -326,13 +326,11 @@ def _require_dast_leaf(
             f"  Re-run finetune_leaf.py to completion before starting experiments."
         )
 
-    # Entry is already keyed by protocol fields; still verify embedded protocol
-    # matches (guards against hand-edited JSON).
+    # Validate the settings shared by the key and protocol.
     protocol = entry.get("protocol") or {}
     expected = {
         "value_type_dast": value_type_dast,
         "value_type_dams": value_type_dams,
-        "action_method": action_method,
         "mu_model_type": mu_model_type,
     }
     mismatches = []
@@ -368,7 +366,6 @@ def resolve_mu_hparams(
         meta_learner_mu_model_type=meta_learner_mu_model_type,
         value_type_dast="hybrid",
         value_type_dams="hybrid",
-        action_method="diff_in_means",
         explicit_path=explicit_path,
         require_leaf=False,
     )
@@ -383,7 +380,6 @@ def resolve_hparams(
     meta_learner_mu_model_type: str,
     value_type_dast: str,
     value_type_dams: str,
-    action_method: str,
     explicit_path: str | None = None,
     require_leaf: bool = True,
     treatment_cost: float = 0.0,
@@ -420,7 +416,6 @@ def resolve_hparams(
             target=target,
             value_type_dast=value_type_dast,
             value_type_dams=value_type_dams,
-            action_method=action_method,
             mu_model_type=mu_model_type,
             treatment_cost=treatment_cost,
         )

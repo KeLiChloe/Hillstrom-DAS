@@ -1603,7 +1603,6 @@ if __name__ == "__main__":
         meta_learner_mu_model_type=args.meta_learner_mu_model_type,
         value_type_dast=args.value_type_dast,
         value_type_dams=args.value_type_dams,
-        action_method=args.action_method,
         explicit_path=args.mu_hparams_json,
         require_leaf=True,
         treatment_cost=args.treatment_cost,

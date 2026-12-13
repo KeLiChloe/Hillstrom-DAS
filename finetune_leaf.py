@@ -88,8 +88,8 @@ def main():
     parser.add_argument("--value_type_dams", default="hybrid")
     parser.add_argument(
         "--action_method",
-        required=True,
         choices=["diff_in_means", "gamma", "logistic"],
+        default="diff_in_means",
     )
     parser.add_argument("--sample_frac", type=float, default=DEFAULT_SAMPLE_FRAC)
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
@@ -136,7 +136,6 @@ def main():
         )
     cfg_key = dast_config_key(
         mu_model_type=args.mu_model_type,
-        action_method=args.action_method,
         value_type_dast=args.value_type_dast,
         value_type_dams=args.value_type_dams,
         treatment_cost=args.treatment_cost,
@@ -144,7 +143,6 @@ def main():
     if get_dast_entry(
         existing.get("dast"),
         mu_model_type=args.mu_model_type,
-        action_method=args.action_method,
         value_type_dast=args.value_type_dast,
         value_type_dams=args.value_type_dams,
         treatment_cost=args.treatment_cost,
@@ -196,7 +194,6 @@ def main():
         "leaf_grid": list(leaf_grid),
         "value_type_dast": args.value_type_dast,
         "value_type_dams": args.value_type_dams,
-        "action_method": args.action_method,
         "mu_model_type": args.mu_model_type,
         "treatment_cost": float(args.treatment_cost),
         "seed": int(args.seed),
@@ -216,7 +213,6 @@ def main():
             existing.get("dast"),
             dast_entry,
             mu_model_type=args.mu_model_type,
-            action_method=args.action_method,
             value_type_dast=args.value_type_dast,
             value_type_dams=args.value_type_dams,
             treatment_cost=args.treatment_cost,

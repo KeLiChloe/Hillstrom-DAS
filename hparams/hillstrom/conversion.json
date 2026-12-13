@@ -1,6 +1,6 @@
 {
   "dast": {
-    "lightgbm_clf|diff_in_means|hybrid|hybrid": {
+    "lightgbm_clf|hybrid|hybrid": {
       "best_M": 10,
       "cv_score": 0.12959163823989878,
       "grid_results": [
@@ -38,7 +38,6 @@
           9,
           10
         ],
-        "action_method": "diff_in_means",
         "dataset": "hillstrom",
         "leaf_grid": [
           5,
@@ -56,7 +55,7 @@
       },
       "status": "complete"
     },
-    "lightgbm_reg|diff_in_means|hybrid|hybrid": {
+    "lightgbm_reg|hybrid|hybrid": {
       "best_M": 8,
       "cv_score": 0.012938348844456483,
       "grid_results": [
@@ -94,7 +93,6 @@
           9,
           10
         ],
-        "action_method": "diff_in_means",
         "dataset": "hillstrom",
         "leaf_grid": [
           5,
@@ -112,7 +110,7 @@
       },
       "status": "complete"
     },
-    "linear|diff_in_means|hybrid|hybrid": {
+    "linear|hybrid|hybrid": {
       "best_M": 3,
       "cv_score": 0.012503996378984607,
       "grid_results": [
@@ -150,7 +148,6 @@
           9,
           10
         ],
-        "action_method": "diff_in_means",
         "dataset": "hillstrom",
         "leaf_grid": [
           5,
@@ -168,7 +165,7 @@
       },
       "status": "complete"
     },
-    "logistic|diff_in_means|hybrid|hybrid": {
+    "logistic|hybrid|hybrid": {
       "best_M": 2,
       "cv_score": 0.012484769016137945,
       "grid_results": [
@@ -206,7 +203,6 @@
           9,
           10
         ],
-        "action_method": "diff_in_means",
         "dataset": "hillstrom",
         "leaf_grid": [
           5,
@@ -224,7 +220,7 @@
       },
       "status": "complete"
     },
-    "mlp_clf|diff_in_means|hybrid|hybrid": {
+    "mlp_clf|hybrid|hybrid": {
       "best_M": 2,
       "cv_score": 0.015649157366252466,
       "grid_results": [
@@ -262,7 +258,6 @@
           9,
           10
         ],
-        "action_method": "diff_in_means",
         "dataset": "hillstrom",
         "leaf_grid": [
           5,
@@ -280,7 +275,7 @@
       },
       "status": "complete"
     },
-    "mlp_reg|diff_in_means|hybrid|hybrid": {
+    "mlp_reg|hybrid|hybrid": {
       "best_M": 8,
       "cv_score": 0.013868239282570211,
       "grid_results": [
@@ -318,7 +313,6 @@
           9,
           10
         ],
-        "action_method": "diff_in_means",
         "dataset": "hillstrom",
         "leaf_grid": [
           5,
