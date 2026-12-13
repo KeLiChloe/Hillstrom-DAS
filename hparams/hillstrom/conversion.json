@@ -329,6 +329,62 @@
         "value_type_dast": "hybrid"
       },
       "status": "complete"
+    },
+    "xgboost_reg|hybrid|hybrid": {
+      "best_M": 6,
+      "cv_score": 0.01282156132091768,
+      "grid_results": [
+        {
+          "best_M": 7,
+          "cv_score": 0.012768836873350667,
+          "min_leaf_size": 5
+        },
+        {
+          "best_M": 7,
+          "cv_score": 0.012769056885852479,
+          "min_leaf_size": 10
+        },
+        {
+          "best_M": 5,
+          "cv_score": 0.012775375468721905,
+          "min_leaf_size": 20
+        },
+        {
+          "best_M": 6,
+          "cv_score": 0.01282156132091768,
+          "min_leaf_size": 50
+        }
+      ],
+      "min_leaf_size": 50,
+      "protocol": {
+        "M_candidates": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "dataset": "hillstrom",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "xgboost_reg",
+        "n_folds_dams": 5,
+        "sample_frac": 1.0,
+        "seed": 42,
+        "target": "conversion",
+        "treatment_cost": 0.0,
+        "value_type_dams": "hybrid",
+        "value_type_dast": "hybrid"
+      },
+      "status": "complete"
     }
   },
   "models": {
