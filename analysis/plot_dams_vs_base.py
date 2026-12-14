@@ -170,6 +170,8 @@ def available_pairs(runs: list[dict]) -> list[tuple[str, str]]:
 
 
 def pair_family(base: str) -> str:
+    if base == "kmeans":
+        return "$k$-means"
     return baseline_label(base)
 
 
@@ -226,8 +228,10 @@ def paired_lifts_vs(
     base: str,
     dams: str,
     eval_method: str,
+    *,
+    trim_per_tail: int = 0,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return finite base/DAMS lifts from the same simulation runs."""
+    """Get paired lifts, optionally trimming by the per-run gap closed."""
     stz_fn = STZ_EVAL_METHODS.get(eval_method)
     base_lifts, dams_lifts = [], []
     for run in runs:
@@ -250,7 +254,32 @@ def paired_lifts_vs(
         if np.isfinite(base_lift) and np.isfinite(dams_lift):
             base_lifts.append(base_lift)
             dams_lifts.append(dams_lift)
-    return np.asarray(base_lifts), np.asarray(dams_lifts)
+    base_values = np.asarray(base_lifts)
+    dams_values = np.asarray(dams_lifts)
+    if trim_per_tail < 0:
+        raise ValueError("trim_per_tail must be nonnegative")
+    if trim_per_tail:
+        n = len(base_values)
+        if n <= 2 * trim_per_tail:
+            raise ValueError(f"{base}/{eval_method}: cannot trim {trim_per_tail} from each tail of {n} paired runs")
+        order = np.argsort(base_values - dams_values, kind="stable")
+        keep = np.ones(n, dtype=bool)
+        keep[order[:trim_per_tail]] = False
+        keep[order[-trim_per_tail:]] = False
+        base_values, dams_values = base_values[keep], dams_values[keep]
+    return base_values, dams_values
+
+
+def _comparison_lifts(runs, base, dams, eval_method, trim_per_tail):
+    if trim_per_tail:
+        return paired_lifts_vs(runs, base, dams, eval_method, trim_per_tail=trim_per_tail)
+    return lifts_vs(runs, base, eval_method), lifts_vs(runs, dams, eval_method)
+
+
+def _trim_subtitle(counts, trim_per_tail):
+    lo, hi = min(counts), max(counts)
+    count_text = str(lo) if lo == hi else f"{lo}–{hi}"
+    return f"{count_text} runs per method ({trim_per_tail} trimmed per tail)"
 
 
 def closed_proportion_ci(
@@ -260,9 +289,15 @@ def closed_proportion_ci(
     eval_method: str,
     *,
     n_bootstrap: int = 10_000,
+    trim_per_tail: int = 0,
+    gap_ci_level: int = 90,
 ) -> tuple[float, float, float, int]:
-    """Estimate percent of the base gap closed, with paired bootstrap 90% CI."""
-    base_lifts, dams_lifts = paired_lifts_vs(runs, base, dams, eval_method)
+    """Estimate the percent of the base gap closed with a paired bootstrap CI."""
+    if not 0 < gap_ci_level < 100:
+        raise ValueError("gap_ci_level must be between 0 and 100")
+    base_lifts, dams_lifts = paired_lifts_vs(
+        runs, base, dams, eval_method, trim_per_tail=trim_per_tail
+    )
     n = len(base_lifts)
     if n == 0:
         return np.nan, np.nan, np.nan, 0
@@ -284,7 +319,8 @@ def closed_proportion_ci(
     ) / base_means[valid]
     if len(bootstrap_estimates) == 0:
         return estimate, np.nan, np.nan, n
-    lower, upper = np.percentile(bootstrap_estimates, [5, 95])
+    tail = (100 - gap_ci_level) / 2
+    lower, upper = np.percentile(bootstrap_estimates, [tail, 100 - tail])
     return estimate, float(lower), float(upper), n
 
 
@@ -296,14 +332,17 @@ def _family_gap_stats(
     runs: list[dict],
     pairs: list[tuple[str, str]],
     eval_method: str,
+    *,
+    trim_per_tail: int = 0,
 ) -> tuple[list[str], np.ndarray, np.ndarray, np.ndarray]:
     """Return families, gap_vs_base, remaining, closed (means only; no CI)."""
     families: list[str] = []
     base_means: list[float] = []
     dams_means: list[float] = []
     for base, dams in pairs:
-        bm, _, _, _ = mean_ci(lifts_vs(runs, base, eval_method))
-        dm, _, _, _ = mean_ci(lifts_vs(runs, dams, eval_method))
+        base_values, dams_values = _comparison_lifts(runs, base, dams, eval_method, trim_per_tail)
+        bm, _, _, _ = mean_ci(base_values)
+        dm, _, _, _ = mean_ci(dams_values)
         families.append(pair_family(base))
         base_means.append(bm)
         dams_means.append(dm)
@@ -325,16 +364,23 @@ def plot_das_improvement_stacked(
     eval_method: str,
     out_stem: Path,
     n_sims: int,
+    trim_per_tail: int = 0,
+    gap_ci_level: int = 90,
 ) -> None:
     """Stacked bars: total = gap vs standard; bottom = closed by DAMS; top = remaining."""
     families, gap_base, remaining, closed = _family_gap_stats(
-        runs, pairs, eval_method
+        runs, pairs, eval_method, trim_per_tail=trim_per_tail
     )
+    intervals = [
+        closed_proportion_ci(runs, base, dams, eval_method,
+                             trim_per_tail=trim_per_tail, gap_ci_level=gap_ci_level)
+        for base, dams in pairs
+    ]
     x = np.arange(len(pairs), dtype=float)
     width = 0.84
 
     configure_plot_style()
-    fig, ax = plt.subplots(figsize=(4.6, 4.0))
+    fig, ax = plt.subplots(figsize=(4.4, 4.0))
     closed_colors = [
         (*to_rgba(baseline_color(d))[:3], 0.40) for _, d in pairs
     ]
@@ -366,30 +412,17 @@ def plot_das_improvement_stacked(
         ax.set_xlim(x[0] - pad, x[-1] + pad)
     ax.set_ylabel("DAS improvement ratio (%)", fontweight="bold", labelpad=8)
     title = _title_with_eval(
-        "How Much of the DAS Advantage Can DAMS Alone Recover?",
+        "How Much of the DAS Advantage\nCan DAMS Alone Recover?",
         eval_method,
     )
-    ax.set_title(title, fontweight="bold", fontsize=12.0, pad=22)
-    ax.text(
-        0.5,
-        1.015,
-        f"Mean across {n_sims} runs",
-        transform=ax.transAxes,
-        ha="center",
-        va="bottom",
-        fontsize=9.5,
-        color="#444444",
-    )
+    ax.set_title(title, fontweight="bold", fontsize=12.0, pad=9)
 
     # Percent-of-gap closed labels on the bottom segment when it is tall enough.
     ymax = float(np.nanmax(gap_base)) if len(gap_base) else 1.0
     ax.set_ylim(0.0, max(20.0, ymax * 1.05 if np.isfinite(ymax) else 20.0))
-    for xi, c, g, (base, dams) in zip(x, closed, gap_base, pairs):
+    for xi, c, g, (pct, pct_lo, pct_hi, _) in zip(x, closed, gap_base, intervals):
         if not np.isfinite(c) or not np.isfinite(g) or g <= 1e-9 or c <= 0:
             continue
-        pct, pct_lo, pct_hi, _ = closed_proportion_ci(
-            runs, base, dams, eval_method
-        )
         if c < 0.08 * max(ymax, 1.0):
             continue
         ax.text(
@@ -399,7 +432,7 @@ def plot_das_improvement_stacked(
             f"[{format_pct(pct_lo)}, {format_pct(pct_hi)}]%",
             ha="center",
             va="center",
-            fontsize=10.5,
+            fontsize=9,
             color="#1a1a1a",
             fontweight="bold",
             linespacing=1.05,
@@ -451,18 +484,21 @@ def plot_das_improvement_side_by_side(
     eval_method: str,
     out_stem: Path,
     n_sims: int,
+    trim_per_tail: int = 0,
 ) -> None:
     """Side-by-side: DAS improvement vs base vs vs DAMS, per family (appendix view)."""
     families = [pair_family(b) for b, _ in pairs]
     x = np.arange(len(pairs))
     width = 0.36
 
-    base_means, dams_means = [], []
+    base_means, dams_means, counts = [], [], []
     for base, dams in pairs:
-        bm, _, _, _ = mean_ci(lifts_vs(runs, base, eval_method))
-        dm, _, _, _ = mean_ci(lifts_vs(runs, dams, eval_method))
+        base_values, dams_values = _comparison_lifts(runs, base, dams, eval_method, trim_per_tail)
+        bm, _, _, _ = mean_ci(base_values)
+        dm, _, _, _ = mean_ci(dams_values)
         base_means.append(bm)
         dams_means.append(dm)
+        counts.append(len(base_values))
 
     configure_plot_style()
     fig, ax = plt.subplots(figsize=(5.6, 4.0))
@@ -490,10 +526,10 @@ def plot_das_improvement_side_by_side(
     title = _title_with_eval(
         "Ablation study: The incremental value of DAMS", eval_method
     )
-    subtitle = (
-        f"Mean across {n_sims} runs;\n"
-        "higher = DAS better than comparator"
-    )
+    subtitle = f"Mean across {n_sims} runs"
+    if trim_per_tail:
+        subtitle = _trim_subtitle(counts, trim_per_tail)
+    subtitle += ";\nhigher = DAS better than comparator"
     ax.set_title(title, fontweight="bold", fontsize=13, pad=34)
     ax.text(
         0.5,
@@ -555,38 +591,46 @@ def plot_das_improvement(
     out_stem: Path,
     n_sims: int,
     layout: str = "stacked",
+    trim_per_tail: int = 0,
+    gap_ci_level: int = 90,
 ) -> None:
     del dataset_target  # kept for call-site compatibility
     if layout == "side_by_side":
         plot_das_improvement_side_by_side(
-            runs, pairs, eval_method=eval_method, out_stem=out_stem, n_sims=n_sims
+            runs, pairs, eval_method=eval_method, out_stem=out_stem, n_sims=n_sims,
+            trim_per_tail=trim_per_tail,
         )
     elif layout == "stacked":
         plot_das_improvement_stacked(
-            runs, pairs, eval_method=eval_method, out_stem=out_stem, n_sims=n_sims
+            runs, pairs, eval_method=eval_method, out_stem=out_stem, n_sims=n_sims,
+            trim_per_tail=trim_per_tail, gap_ci_level=gap_ci_level,
         )
     else:
         raise ValueError(f"Unknown layout={layout!r}; use 'stacked' or 'side_by_side'")
 
 
-def print_summary(runs: list[dict], pairs: list[tuple[str, str]], methods: list[str]) -> None:
+def print_summary(
+    runs: list[dict], pairs: list[tuple[str, str]], methods: list[str],
+    *, trim_per_tail: int = 0, gap_ci_level: int = 90,
+) -> None:
     n = len(runs)
     print(f"\nDAS improvement ratio: Base vs +DAMS (n={n})")
     print("-" * 72)
     for base, dams in pairs:
         print(f"\n{pair_family(base)}")
         for method in methods:
-            bm, blo, bhi, _ = mean_ci(lifts_vs(runs, base, method))
-            dm, dlo, dhi, _ = mean_ci(lifts_vs(runs, dams, method))
+            base_values, dams_values = _comparison_lifts(runs, base, dams, method, trim_per_tail)
+            bm, blo, bhi, _ = mean_ci(base_values)
+            dm, dlo, dhi, _ = mean_ci(dams_values)
             closed = bm - dm
             pct, pct_lo, pct_hi, paired_n = closed_proportion_ci(
-                runs, base, dams, method
+                runs, base, dams, method, trim_per_tail=trim_per_tail, gap_ci_level=gap_ci_level
             )
             print(
                 f"  {method:8s}  vs base={bm:+6.2f}% [{blo:+.2f},{bhi:+.2f}]  "
                 f"vs DAMS={dm:+6.2f}% [{dlo:+.2f},{dhi:+.2f}]  "
                 f"closed={closed:+.2f}pp ({format_pct(pct)}% of gap, "
-                f"90% CI [{format_pct(pct_lo)}, {format_pct(pct_hi)}]%, "
+                f"{gap_ci_level}% CI [{format_pct(pct_lo)}, {format_pct(pct_hi)}]%, "
                 f"n={paired_n})"
             )
 
@@ -634,7 +678,19 @@ def main() -> None:
         default="stacked",
         help="stacked = main-text gap decomposition; side_by_side = appendix view",
     )
+    parser.add_argument(
+        "--trim-per-tail", type=int, default=3,
+        help="Drop this many paired runs from each tail of the per-run gap closed (default: %(default)s).",
+    )
+    parser.add_argument(
+        "--gap-ci-level", type=int, default=90,
+        help="Confidence level in percent for the paired bootstrap interval (default: 90).",
+    )
     args = parser.parse_args()
+    if args.trim_per_tail < 0:
+        parser.error("--trim-per-tail must be nonnegative")
+    if not 0 < args.gap_ci_level < 100:
+        parser.error("--gap-ci-level must be between 0 and 100")
 
     pkl_arg = args.pkl_opt or args.pkl
     if not pkl_arg:
@@ -662,7 +718,8 @@ def main() -> None:
     n = len(runs)
 
     print(f"Loaded {n} runs from {pkl_path}")
-    print_summary(runs, pairs, methods)
+    print_summary(runs, pairs, methods, trim_per_tail=args.trim_per_tail,
+                  gap_ci_level=args.gap_ci_level)
 
     for method in methods:
         stem = out_dir / f"{args.prefix}_{method}"
@@ -674,6 +731,8 @@ def main() -> None:
             out_stem=stem,
             n_sims=n,
             layout=args.layout,
+            trim_per_tail=args.trim_per_tail,
+            gap_ci_level=args.gap_ci_level,
         )
 
 

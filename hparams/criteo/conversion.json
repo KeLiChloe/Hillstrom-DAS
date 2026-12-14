@@ -320,6 +320,17 @@
           32
         ]
       }
+    },
+    "xgboost_clf": {
+      "cv_score": 0.011773014924211407,
+      "metric": "log_loss",
+      "mu_model_type": "xgboost_clf",
+      "params": {
+        "learning_rate": 0.03,
+        "max_depth": 5,
+        "min_child_weight": 5,
+        "n_estimators": 300
+      }
     }
   },
   "protocol": {
@@ -330,28 +341,13 @@
     "target": "conversion",
     "tuning_on": "full_sample",
     "types_completed": [
-      "linear",
-      "mlp_reg",
-      "lightgbm_reg",
-      "logistic",
-      "mlp_clf",
-      "lightgbm_clf"
+      "xgboost_clf"
     ],
     "types_planned": [
-      "linear",
-      "mlp_reg",
-      "lightgbm_reg",
-      "logistic",
-      "mlp_clf",
-      "lightgbm_clf"
+      "xgboost_clf"
     ],
     "types_tuned": [
-      "linear",
-      "mlp_reg",
-      "lightgbm_reg",
-      "logistic",
-      "mlp_clf",
-      "lightgbm_clf"
+      "xgboost_clf"
     ]
   }
 }
