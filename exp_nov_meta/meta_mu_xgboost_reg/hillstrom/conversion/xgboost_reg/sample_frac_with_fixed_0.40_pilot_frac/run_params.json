@@ -1,5 +1,6 @@
 {
   "ALGO_LIST": [
+    "dast",
     "t_learner",
     "s_learner",
     "x_learner",
