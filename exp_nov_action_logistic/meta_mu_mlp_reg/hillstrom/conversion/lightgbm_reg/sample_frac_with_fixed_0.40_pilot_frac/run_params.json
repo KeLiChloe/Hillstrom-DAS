@@ -2,15 +2,9 @@
   "ALGO_LIST": [
     "mst",
     "dast",
-    "causal_forest",
     "clr",
     "kmeans",
-    "gmm",
-    "t_learner",
-    "s_learner",
-    "x_learner",
-    "dr_learner",
-    "policytree"
+    "gmm"
   ],
   "M_candidates": [
     2,
@@ -24,7 +18,7 @@
     10
   ],
   "N_sim": 50,
-  "attempts_used": 0,
+  "attempts_used": 3,
   "dataset": "hillstrom",
   "eval_methods": [
     "dr",
@@ -95,7 +89,11 @@
   "sample_frac": 0.5,
   "seed_failures": {},
   "seed_sequence": 1088,
-  "seeds": [],
+  "seeds": [
+    559536,
+    688741,
+    527452
+  ],
   "stz_path": "exp_nov_action_logistic/meta_mu_mlp_reg/hillstrom/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_050_stz.pkl",
   "target_col": "conversion",
   "train_frac": 0.7,
