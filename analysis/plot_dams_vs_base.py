@@ -421,7 +421,8 @@ def plot_das_improvement_stacked(
     if annotate_all:
         ax.tick_params(axis="y", labelsize=13)
     title = _title_with_eval(
-        "How Much of the DAS Advantage\nCan DAMS Alone Recover?",
+        "How Much of the DAS Advantage Does DAMS Recover?"
+        if annotate_all else "How Much of the DAS Advantage\nCan DAMS Alone Recover?",
         eval_method,
     )
     ax.set_title(title, loc="center", fontweight="bold",
@@ -489,8 +490,8 @@ def plot_das_improvement_stacked(
     ]
     if annotate_all:
         comparison_labels = (
-            ("#1764CF", "-", "vs. baseline"),
-            ("#C53160", "--", "vs. baseline + DAMS"),
+            ("#1764CF", "-", "vs. comparator + standard criterion"),
+            ("#C53160", "--", "vs. comparator + DAMS"),
         )
         arrow_handles = [
             Line2D([], [], linestyle=linestyle, lw=1.5, color=color, label=label)
@@ -519,7 +520,7 @@ def plot_das_improvement_stacked(
         legends = []
         for handles, heading in (
             (arrow_handles, "DAS improvement"),
-            (legend_handles, "Baseline gap decomposition"),
+            (legend_handles, "Comparator gap decomposition"),
         ):
             legend = ax.legend(
                 handles=handles, title=heading, loc="upper left",
