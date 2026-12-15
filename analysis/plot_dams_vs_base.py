@@ -424,7 +424,8 @@ def plot_das_improvement_stacked(
         "How Much of the DAS Advantage\nCan DAMS Alone Recover?",
         eval_method,
     )
-    ax.set_title(title, fontweight="bold", fontsize=20 if annotate_all else 12, pad=9)
+    ax.set_title(title, loc="center", fontweight="bold",
+                 fontsize=20 if annotate_all else 12, pad=9)
 
     # Percent-of-gap closed labels on the bottom segment when it is tall enough.
     ymax = float(np.nanmax(gap_base)) if len(gap_base) else 1.0
@@ -515,17 +516,19 @@ def plot_das_improvement_stacked(
                     rotation=60,
                     fontsize=13, color=color, fontweight="bold",
                 )
-        for handles, heading, anchor_x in (
-            (arrow_handles, "DAS improvement", 0.19),
-            (legend_handles, "Baseline gap decomposition", 0.57),
+        legends = []
+        for handles, heading in (
+            (arrow_handles, "DAS improvement"),
+            (legend_handles, "Baseline gap decomposition"),
         ):
             legend = ax.legend(
                 handles=handles, title=heading, loc="upper left",
-                bbox_to_anchor=(anchor_x, 0.99), frameon=False,
-                alignment="left", fontsize=12, title_fontsize=13,
+                bbox_to_anchor=(0.5, 0.99), frameon=False, borderaxespad=0,
+                alignment="left", fontsize=13, title_fontsize=14,
                 handlelength=2.3, labelspacing=0.35,
             )
             legend.get_title().set_fontweight("bold")
+            legends.append(legend)
             if handles is arrow_handles:
                 ax.add_artist(legend)
     else:
@@ -547,6 +550,13 @@ def plot_das_improvement_stacked(
     ax.grid(True, axis="y", linestyle=":", linewidth=0.5, alpha=0.55)
     sns.despine(ax=ax, top=True, right=True)
     fig.tight_layout()
+    if annotate_all:
+        widths = [legend.get_window_extent().width / ax.bbox.width for legend in legends]
+        gap = 0.075
+        left = (1 - sum(widths) - gap) / 2
+        for legend, width in zip(legends, widths):
+            legend.set_bbox_to_anchor((left, 0.96), transform=ax.transAxes)
+            left += width + gap
     for ext in ("pdf",):
         out = Path(f"{out_stem}.{ext}")
         fig.savefig(out, dpi=300, bbox_inches="tight", facecolor="white")
