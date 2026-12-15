@@ -18,7 +18,7 @@
     10
   ],
   "N_sim": 50,
-  "attempts_used": 22,
+  "attempts_used": 25,
   "dataset": "hillstrom",
   "eval_methods": [
     "dr",
@@ -111,7 +111,10 @@
     381427,
     199280,
     670762,
-    150662
+    150662,
+    822280,
+    66345,
+    22927
   ],
   "stz_path": "exp_nov_action_logistic/meta_mu_mlp_reg/hillstrom/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_055_stz.pkl",
   "target_col": "conversion",
