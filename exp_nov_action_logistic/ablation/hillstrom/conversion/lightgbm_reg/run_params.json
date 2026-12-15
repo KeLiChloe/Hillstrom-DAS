@@ -20,7 +20,7 @@
     10
   ],
   "N_sim": 50,
-  "attempts_used": 37,
+  "attempts_used": 41,
   "dataset": "hillstrom",
   "eval_methods": [
     "dr",
@@ -128,7 +128,11 @@
     496517,
     516897,
     543240,
-    933700
+    933700,
+    538771,
+    96879,
+    765180,
+    157045
   ],
   "stz_path": "exp_nov_action_logistic/ablation/hillstrom/conversion/lightgbm_reg/sample_frac_050_stz.pkl",
   "target_col": "conversion",
