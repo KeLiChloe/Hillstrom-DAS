@@ -18,7 +18,7 @@
     10
   ],
   "N_sim": 50,
-  "attempts_used": 24,
+  "attempts_used": 25,
   "criteo_csv_path": "/home/5880.li/Hillstrom-DAS/data/criteo10.csv.gz",
   "criteo_source": "local",
   "dataset": "criteo",
@@ -115,7 +115,8 @@
     670762,
     150662,
     822280,
-    66345
+    66345,
+    22927
   ],
   "stz_path": "exp_nov_action_logistic/meta_mu_mlp_reg/criteo/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_002.5_stz.pkl",
   "target_col": "conversion",
