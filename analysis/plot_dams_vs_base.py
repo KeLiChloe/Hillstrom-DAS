@@ -27,6 +27,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from scipy import stats
 
@@ -366,6 +367,8 @@ def plot_das_improvement_stacked(
     n_sims: int,
     trim_per_tail: int = 0,
     gap_ci_level: int = 90,
+    annotate_kmeans: bool = False,
+    annotate_all: bool = False,
 ) -> None:
     """Stacked bars: total = gap vs standard; bottom = closed by DAMS; top = remaining."""
     families, gap_base, remaining, closed = _family_gap_stats(
@@ -377,10 +380,13 @@ def plot_das_improvement_stacked(
         for base, dams in pairs
     ]
     x = np.arange(len(pairs), dtype=float)
-    width = 0.84
+    width = 0.68 if annotate_all else 0.84
+    if annotate_all:
+        x *= 1.39
 
     configure_plot_style()
-    fig, ax = plt.subplots(figsize=(4.4, 4.0))
+    figsize = (8.6, 5.5) if annotate_all else (8.0, 4.0) if annotate_kmeans else (4.4, 4.0)
+    fig, ax = plt.subplots(figsize=figsize)
     closed_colors = [
         (*to_rgba(baseline_color(d))[:3], 0.40) for _, d in pairs
     ]
@@ -406,20 +412,23 @@ def plot_das_improvement_stacked(
     )
     ax.axhline(0.0, color="#C1121F", linestyle="--", linewidth=1.2, alpha=0.85)
     ax.set_xticks(x)
-    ax.set_xticklabels(families, fontweight="bold", fontsize=11)
+    ax.set_xticklabels(families, fontweight="bold", fontsize=14 if annotate_all else 11)
     if len(x) > 0:
-        pad = 0.55
+        pad = 0.83 if annotate_all else 0.55
         ax.set_xlim(x[0] - pad, x[-1] + pad)
-    ax.set_ylabel("DAS improvement ratio (%)", fontweight="bold", labelpad=8)
+    ax.set_ylabel("DAS improvement ratio (%)", fontweight="bold", labelpad=8,
+                  fontsize=15 if annotate_all else None)
+    if annotate_all:
+        ax.tick_params(axis="y", labelsize=13)
     title = _title_with_eval(
         "How Much of the DAS Advantage\nCan DAMS Alone Recover?",
         eval_method,
     )
-    ax.set_title(title, fontweight="bold", fontsize=12.0, pad=9)
+    ax.set_title(title, fontweight="bold", fontsize=20 if annotate_all else 12, pad=9)
 
     # Percent-of-gap closed labels on the bottom segment when it is tall enough.
     ymax = float(np.nanmax(gap_base)) if len(gap_base) else 1.0
-    ax.set_ylim(0.0, max(20.0, ymax * 1.05 if np.isfinite(ymax) else 20.0))
+    ax.set_ylim(0.0, max(20.0, ymax * (1.29 if annotate_all else 1.05) if np.isfinite(ymax) else 20.0))
     for xi, c, g, (pct, pct_lo, pct_hi, _) in zip(x, closed, gap_base, intervals):
         if not np.isfinite(c) or not np.isfinite(g) or g <= 1e-9 or c <= 0:
             continue
@@ -432,11 +441,37 @@ def plot_das_improvement_stacked(
             f"[{format_pct(pct_lo)}, {format_pct(pct_hi)}]%",
             ha="center",
             va="center",
-            fontsize=9,
+            fontsize=12.5 if annotate_all else 9,
             color="#1a1a1a",
             fontweight="bold",
             linespacing=1.05,
         )
+
+    if annotate_kmeans:
+        kmeans_index = next(i for i, (base, _) in enumerate(pairs) if base == "kmeans")
+        center = x[kmeans_index]
+        bar_left = center - width / 2
+        top = gap_base[kmeans_index]
+        split = closed[kmeans_index]
+        full_arrow = bar_left - 1.28
+        remaining_arrow = bar_left - 0.13
+        ax.set_xlim(x[0] - 3.08, x[-1] + 0.55)
+        ax.hlines(top, full_arrow, bar_left, color="#555555", linestyle=":", linewidth=0.8)
+        ax.hlines(split, remaining_arrow, bar_left, color="#555555", linestyle=":", linewidth=0.8)
+        for xpos, bottom, label in (
+            (full_arrow, 0.0, "k-means + silhouette"),
+            (remaining_arrow, split, "k-means + DAMS"),
+        ):
+            ax.annotate(
+                "", xy=(xpos, top), xytext=(xpos, bottom),
+                arrowprops=dict(arrowstyle="<->", color="#222222", lw=1.2,
+                                shrinkA=0, shrinkB=0),
+            )
+            ax.text(
+                xpos - 0.09, (bottom + top) / 2,
+                f"DAS improvement over\n{label}\n{top - bottom:.2f}%",
+                ha="right", va="center", fontsize=9, color="#1a1a1a",
+            )
 
     legend_handles = [
         Patch(
@@ -451,21 +486,63 @@ def plot_das_improvement_stacked(
             label="Remaining advantage",
         ),
     ]
-    ax.legend(
-        handles=legend_handles,
-        loc="upper left",
-        bbox_to_anchor=(0.02, 0.98),
-        frameon=True,
-        framealpha=0.92,
-        edgecolor="#D0D0D0",
-        fancybox=False,
-        fontsize=10.0,
-        title=None,
-        borderpad=0.4,
-        labelspacing=0.55,
-        handletextpad=0.5,
-        handlelength=2.3,
-    )
+    if annotate_all:
+        comparison_labels = (
+            ("#1764CF", "-", "vs. baseline"),
+            ("#C53160", "--", "vs. baseline + DAMS"),
+        )
+        arrow_handles = [
+            Line2D([], [], linestyle=linestyle, lw=1.5, color=color, label=label)
+            for color, linestyle, label in comparison_labels
+        ]
+        for center, top, split in zip(x, gap_base, closed):
+            for side, bottom, (color, linestyle, _) in zip((-1, 1), (0.0, split), comparison_labels):
+                if not np.isfinite(top) or top <= bottom:
+                    continue
+                edge = center + side * width / 2
+                xpos = edge + side * 0.06
+                ax.annotate(
+                    "", xy=(xpos, top), xytext=(xpos, bottom),
+                    arrowprops=dict(arrowstyle="<->", color=color, lw=1.5, linestyle=linestyle,
+                                    shrinkA=0, shrinkB=0),
+                )
+                ax.hlines([bottom, top], min(edge, xpos), max(edge, xpos),
+                          color=color, lw=0.6)
+                ax.annotate(
+                    f"{top - bottom:.2f}%", (xpos, (top + bottom) / 2),
+                    xytext=(4 * side, 0), textcoords="offset points",
+                    ha="right" if side < 0 else "left", va="center",
+                    rotation=60,
+                    fontsize=13, color=color, fontweight="bold",
+                )
+        for handles, heading, anchor_x in (
+            (arrow_handles, "DAS improvement", 0.19),
+            (legend_handles, "Baseline gap decomposition", 0.57),
+        ):
+            legend = ax.legend(
+                handles=handles, title=heading, loc="upper left",
+                bbox_to_anchor=(anchor_x, 0.99), frameon=False,
+                alignment="left", fontsize=12, title_fontsize=13,
+                handlelength=2.3, labelspacing=0.35,
+            )
+            legend.get_title().set_fontweight("bold")
+            if handles is arrow_handles:
+                ax.add_artist(legend)
+    else:
+        ax.legend(
+            handles=legend_handles,
+            loc="upper left",
+            bbox_to_anchor=(0.02, 0.98),
+            frameon=True,
+            framealpha=0.92,
+            edgecolor="#D0D0D0",
+            fancybox=False,
+            fontsize=10,
+            borderpad=0.4,
+            labelspacing=0.55,
+            handletextpad=0.5,
+            handlelength=2.3,
+        )
     ax.set_axisbelow(True)
     ax.grid(True, axis="y", linestyle=":", linewidth=0.5, alpha=0.55)
     sns.despine(ax=ax, top=True, right=True)
@@ -593,6 +670,8 @@ def plot_das_improvement(
     layout: str = "stacked",
     trim_per_tail: int = 0,
     gap_ci_level: int = 90,
+    annotate_kmeans: bool = False,
+    annotate_all: bool = False,
 ) -> None:
     del dataset_target  # kept for call-site compatibility
     if layout == "side_by_side":
@@ -604,6 +683,8 @@ def plot_das_improvement(
         plot_das_improvement_stacked(
             runs, pairs, eval_method=eval_method, out_stem=out_stem, n_sims=n_sims,
             trim_per_tail=trim_per_tail, gap_ci_level=gap_ci_level,
+            annotate_kmeans=annotate_kmeans,
+            annotate_all=annotate_all,
         )
     else:
         raise ValueError(f"Unknown layout={layout!r}; use 'stacked' or 'side_by_side'")
@@ -686,6 +767,15 @@ def main() -> None:
         "--gap-ci-level", type=int, default=90,
         help="Confidence level in percent for the paired bootstrap interval (default: 90).",
     )
+    annotations = parser.add_mutually_exclusive_group()
+    annotations.add_argument(
+        "--annotate-kmeans", action="store_true",
+        help="Label the full and remaining k-means gaps in the stacked plot.",
+    )
+    annotations.add_argument(
+        "--annotate-all", action="store_true",
+        help="Label the full and remaining gaps for all stacked bars.",
+    )
     args = parser.parse_args()
     if args.trim_per_tail < 0:
         parser.error("--trim-per-tail must be nonnegative")
@@ -711,6 +801,10 @@ def main() -> None:
     pairs = available_pairs(runs)
     if not pairs:
         raise SystemExit("No (base, *_dams) pairs found in results.")
+    if args.annotate_kmeans and (args.layout != "stacked" or not any(base == "kmeans" for base, _ in pairs)):
+        parser.error("--annotate-kmeans requires a stacked plot with a k-means pair.")
+    if args.annotate_all and args.layout != "stacked":
+        parser.error("--annotate-all requires the stacked layout.")
 
     dataset = str(params.get("dataset", "unknown")).replace("_", " ").title()
     target = str(params.get("target_col", "unknown")).replace("_", " ").title()
@@ -733,6 +827,8 @@ def main() -> None:
             layout=args.layout,
             trim_per_tail=args.trim_per_tail,
             gap_ci_level=args.gap_ci_level,
+            annotate_kmeans=args.annotate_kmeans,
+            annotate_all=args.annotate_all,
         )
 
 
