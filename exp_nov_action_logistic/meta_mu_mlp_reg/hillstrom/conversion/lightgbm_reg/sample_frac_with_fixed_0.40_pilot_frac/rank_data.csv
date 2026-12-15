@@ -16,63 +16,63 @@ mean_rank_sample_frac,causal_forest,Causal Forest,3,dm,,,2.0
 mean_rank_sample_frac,mst,MST,4,dm,,,4.0
 mean_rank_sample_frac,kmeans,K-Means,5,dm,,,5.666666666666667
 mean_rank_sample_frac,gmm,GMM,6,dm,,,5.333333333333333
-mean_rank_sample_frac,x_learner,X-Learner,7,dm,,,7.333333333333333
-mean_rank_sample_frac,clr,CLR,8,dm,,,9.0
+mean_rank_sample_frac,x_learner,X-Learner,7,dm,,,7.0
+mean_rank_sample_frac,clr,CLR,8,dm,,,9.333333333333334
 mean_rank_sample_frac,s_learner,S-Learner,9,dm,,,8.666666666666666
-mean_rank_sample_frac,t_learner,T-Learner,10,dm,,,9.333333333333334
-mean_rank_sample_frac,dr_learner,DR-Learner,11,dm,,,10.666666666666666
-mean_rank_sample_frac,dast,DAS,1,ipw,,,1.3333333333333333
-mean_rank_sample_frac,policytree,Policy Tree,2,ipw,,,4.0
+mean_rank_sample_frac,t_learner,T-Learner,10,dm,,,9.0
+mean_rank_sample_frac,dr_learner,DR-Learner,11,dm,,,11.0
+mean_rank_sample_frac,dast,DAS,1,ipw,,,1.0
+mean_rank_sample_frac,policytree,Policy Tree,2,ipw,,,3.3333333333333335
 mean_rank_sample_frac,causal_forest,Causal Forest,3,ipw,,,6.666666666666667
-mean_rank_sample_frac,mst,MST,4,ipw,,,2.3333333333333335
-mean_rank_sample_frac,kmeans,K-Means,5,ipw,,,4.333333333333333
+mean_rank_sample_frac,mst,MST,4,ipw,,,2.0
+mean_rank_sample_frac,kmeans,K-Means,5,ipw,,,4.0
 mean_rank_sample_frac,gmm,GMM,6,ipw,,,4.666666666666667
 mean_rank_sample_frac,x_learner,X-Learner,7,ipw,,,8.666666666666666
-mean_rank_sample_frac,clr,CLR,8,ipw,,,4.666666666666667
+mean_rank_sample_frac,clr,CLR,8,ipw,,,6.333333333333333
 mean_rank_sample_frac,s_learner,S-Learner,9,ipw,,,8.333333333333334
 mean_rank_sample_frac,t_learner,T-Learner,10,ipw,,,10.0
 mean_rank_sample_frac,dr_learner,DR-Learner,11,ipw,,,11.0
-mean_rank_sample_frac,dast,DAS,1,stz,,,1.3333333333333333
-mean_rank_sample_frac,policytree,Policy Tree,2,stz,,,4.0
+mean_rank_sample_frac,dast,DAS,1,stz,,,1.0
+mean_rank_sample_frac,policytree,Policy Tree,2,stz,,,3.3333333333333335
 mean_rank_sample_frac,causal_forest,Causal Forest,3,stz,,,6.666666666666667
-mean_rank_sample_frac,mst,MST,4,stz,,,2.3333333333333335
-mean_rank_sample_frac,kmeans,K-Means,5,stz,,,4.333333333333333
+mean_rank_sample_frac,mst,MST,4,stz,,,2.0
+mean_rank_sample_frac,kmeans,K-Means,5,stz,,,4.0
 mean_rank_sample_frac,gmm,GMM,6,stz,,,4.666666666666667
 mean_rank_sample_frac,x_learner,X-Learner,7,stz,,,8.666666666666666
-mean_rank_sample_frac,clr,CLR,8,stz,,,4.666666666666667
+mean_rank_sample_frac,clr,CLR,8,stz,,,6.333333333333333
 mean_rank_sample_frac,s_learner,S-Learner,9,stz,,,8.333333333333334
 mean_rank_sample_frac,t_learner,T-Learner,10,stz,,,10.0
 mean_rank_sample_frac,dr_learner,DR-Learner,11,stz,,,11.0
 mean_rank_sample_frac_by_sample_size,dast,DAS,1,average_over_methods,0.5,32000,1.0
-mean_rank_sample_frac_by_sample_size,mst,MST,2,average_over_methods,0.5,32000,3.0
-mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,3,average_over_methods,0.5,32000,3.0
-mean_rank_sample_frac_by_sample_size,clr,CLR,4,average_over_methods,0.5,32000,8.25
-mean_rank_sample_frac_by_sample_size,gmm,GMM,5,average_over_methods,0.5,32000,5.25
-mean_rank_sample_frac_by_sample_size,causal_forest,Causal Forest,6,average_over_methods,0.5,32000,4.0
-mean_rank_sample_frac_by_sample_size,kmeans,K-Means,7,average_over_methods,0.5,32000,4.75
+mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,2,average_over_methods,0.5,32000,3.0
+mean_rank_sample_frac_by_sample_size,mst,MST,3,average_over_methods,0.5,32000,3.0
+mean_rank_sample_frac_by_sample_size,gmm,GMM,4,average_over_methods,0.5,32000,5.25
+mean_rank_sample_frac_by_sample_size,causal_forest,Causal Forest,5,average_over_methods,0.5,32000,4.0
+mean_rank_sample_frac_by_sample_size,kmeans,K-Means,6,average_over_methods,0.5,32000,4.75
+mean_rank_sample_frac_by_sample_size,clr,CLR,7,average_over_methods,0.5,32000,8.25
 mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,8,average_over_methods,0.5,32000,8.0
 mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,9,average_over_methods,0.5,32000,8.0
 mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,10,average_over_methods,0.5,32000,9.75
 mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,11,average_over_methods,0.5,32000,11.0
 mean_rank_sample_frac_by_sample_size,dast,DAS,1,average_over_methods,0.55,35200,1.0
-mean_rank_sample_frac_by_sample_size,mst,MST,2,average_over_methods,0.55,35200,3.0
-mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,3,average_over_methods,0.55,35200,3.25
-mean_rank_sample_frac_by_sample_size,clr,CLR,4,average_over_methods,0.55,35200,7.5
-mean_rank_sample_frac_by_sample_size,gmm,GMM,5,average_over_methods,0.55,35200,5.5
-mean_rank_sample_frac_by_sample_size,causal_forest,Causal Forest,6,average_over_methods,0.55,35200,4.75
-mean_rank_sample_frac_by_sample_size,kmeans,K-Means,7,average_over_methods,0.55,35200,4.0
+mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,2,average_over_methods,0.55,35200,3.25
+mean_rank_sample_frac_by_sample_size,mst,MST,3,average_over_methods,0.55,35200,3.0
+mean_rank_sample_frac_by_sample_size,gmm,GMM,4,average_over_methods,0.55,35200,5.5
+mean_rank_sample_frac_by_sample_size,causal_forest,Causal Forest,5,average_over_methods,0.55,35200,4.75
+mean_rank_sample_frac_by_sample_size,kmeans,K-Means,6,average_over_methods,0.55,35200,4.0
+mean_rank_sample_frac_by_sample_size,clr,CLR,7,average_over_methods,0.55,35200,7.5
 mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,8,average_over_methods,0.55,35200,8.0
 mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,9,average_over_methods,0.55,35200,8.5
 mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,10,average_over_methods,0.55,35200,9.5
 mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,11,average_over_methods,0.55,35200,11.0
-mean_rank_sample_frac_by_sample_size,dast,DAS,1,average_over_methods,0.6,38400,1.5
-mean_rank_sample_frac_by_sample_size,mst,MST,2,average_over_methods,0.6,38400,3.5
-mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,3,average_over_methods,0.6,38400,3.75
-mean_rank_sample_frac_by_sample_size,clr,CLR,4,average_over_methods,0.6,38400,4.0
-mean_rank_sample_frac_by_sample_size,gmm,GMM,5,average_over_methods,0.6,38400,4.5
-mean_rank_sample_frac_by_sample_size,causal_forest,Causal Forest,6,average_over_methods,0.6,38400,4.75
-mean_rank_sample_frac_by_sample_size,kmeans,K-Means,7,average_over_methods,0.6,38400,6.0
-mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,8,average_over_methods,0.6,38400,8.0
+mean_rank_sample_frac_by_sample_size,dast,DAS,1,average_over_methods,0.6,38400,1.0
+mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,2,average_over_methods,0.6,38400,2.75
+mean_rank_sample_frac_by_sample_size,mst,MST,3,average_over_methods,0.6,38400,3.0
+mean_rank_sample_frac_by_sample_size,gmm,GMM,4,average_over_methods,0.6,38400,4.5
+mean_rank_sample_frac_by_sample_size,causal_forest,Causal Forest,5,average_over_methods,0.6,38400,4.75
+mean_rank_sample_frac_by_sample_size,kmeans,K-Means,6,average_over_methods,0.6,38400,5.5
+mean_rank_sample_frac_by_sample_size,clr,CLR,7,average_over_methods,0.6,38400,6.75
+mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,8,average_over_methods,0.6,38400,7.75
 mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,9,average_over_methods,0.6,38400,9.0
-mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,10,average_over_methods,0.6,38400,10.25
-mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,11,average_over_methods,0.6,38400,10.75
+mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,10,average_over_methods,0.6,38400,10.0
+mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,11,average_over_methods,0.6,38400,11.0
