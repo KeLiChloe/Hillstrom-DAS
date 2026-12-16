@@ -387,6 +387,17 @@
         "min_child_weight": 5,
         "n_estimators": 300
       }
+    },
+    "xgboost_reg": {
+      "cv_score": 0.0025042148959028097,
+      "metric": "mse",
+      "mu_model_type": "xgboost_reg",
+      "params": {
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_child_weight": 1,
+        "n_estimators": 100
+      }
     }
   },
   "protocol": {
@@ -397,13 +408,13 @@
     "target": "conversion",
     "tuning_on": "full_sample",
     "types_completed": [
-      "xgboost_clf"
+      "xgboost_reg"
     ],
     "types_planned": [
-      "xgboost_clf"
+      "xgboost_reg"
     ],
     "types_tuned": [
-      "xgboost_clf"
+      "xgboost_reg"
     ]
   }
 }

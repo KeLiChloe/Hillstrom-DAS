@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Rerun the Hillstrom conversion sample_frac=1 experiment for runtime analysis.
-# Resume the historical fold5 timing experiment:
+# Rerun the Hillstrom conversion fold5 timing experiment with logistic actions:
 # DAST 5 folds, MST independently fixed at 5 folds, Causal Forest 1000 trees.
 # Each algorithm records its total fit/selection/prediction/OPE time in "time".
 # Usage (after activating the Python environment):
@@ -13,8 +12,8 @@ cd "${ROOT}"
 
 N_SIM="${N_SIM:-50}"
 N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
-OUTDIR="${OUTDIR:-exp_aug_larger_M/computational_time}"
-OUTPATH="${OUTDIR}/n_fold_dams_${N_FOLDS_DAMS}.pkl"
+OUTDIR="${OUTDIR:-exp_nov/computational_time/logistic}"
+OUTPATH="${OUTDIR}/n_fold_dams_${N_FOLDS_DAMS}_logistic.pkl"
 
 # Match the algorithm list saved in the original sample_frac_100.pkl,
 # including PolicyTree, which is absent from run_sims.py's default list.
@@ -24,7 +23,7 @@ ALGO_LIST=(
 )
 
 if [[ "${N_FOLDS_DAMS}" != "5" ]]; then
-    echo "[ERROR] This script is configured to resume the historical fold5 experiment." >&2
+    echo "[ERROR] This script matches the historical fold5 timing configuration." >&2
     exit 1
 fi
 
@@ -52,8 +51,10 @@ echo "[OUT] ${OUTPATH}"
 echo "[DAST] ${N_FOLDS_DAMS}-fold CV for DAMS (n_folds_dams=${N_FOLDS_DAMS})."
 echo "[PROFILE] MST 5 folds; Causal Forest 1000 trees."
 if [[ -f "${OUTPATH}" ]]; then
-    echo "[RESUME] Keeping saved results; continuing to ${N_SIM} successful simulations."
+    echo "[SKIP] ${OUTPATH} already exists. Use a new OUTDIR to rerun."
+    exit 0
 fi
+echo "[ACTION] Logistic regression for segment-level action estimation."
 echo "[TIME] Saving total runtime per algorithm in time (seconds)."
 
 "${PYTHON_BIN}" -u - \
@@ -63,6 +64,7 @@ echo "[TIME] Saving total runtime per algorithm in time (seconds)."
     --pilot_frac 0.40 \
     --mu_model_type lightgbm_reg \
     --meta_learner_mu_model_type mlp_reg \
+    --action_method logistic \
     --treatment_cost 0 \
     --seed_sequence 1088 \
     --N_sim "${N_SIM}" \
