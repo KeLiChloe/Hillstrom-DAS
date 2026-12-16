@@ -397,13 +397,11 @@ def select_dast_M_via_dams(
     """
     Pick M by K-fold DAMS on the full pilot set.
 
-    For each candidate M:
-      - fit DAST + segment policy on each training fold
-      - score with dams_score on the held-out fold
-      - average fold scores
-    Tie-break: larger M wins (same as the previous single hold-out DAMS).
-    Threshold grid H_full is computed once on the full pilot (unchanged).
+    Grow one best-first tree per training fold, scoring each candidate M
+    on the corresponding held-out fold. On ties, the last candidate wins.
+    Threshold grid H_full is computed once on the full pilot.
     """
+    M_candidates = tuple(M_candidates)
     X_pilot, D_pilot, y_pilot, Gamma_pilot, fold_splits = _prepare_dams_kfold(
         X_pilot,
         D_pilot,
@@ -422,33 +420,32 @@ def select_dast_M_via_dams(
     print(
         f"\nTesting M candidates with {n_folds}-fold DAMS: {list(M_candidates)}"
     )
-    for M in M_candidates:
-        fold_scores = []
-        fold_leaves = []
-        for fold_id, (tr_idx, va_idx) in enumerate(fold_splits):
-            X_tr = X_pilot[tr_idx]
-            D_tr = D_pilot[tr_idx]
-            y_tr = y_pilot[tr_idx]
-            Gamma_tr = Gamma_pilot[tr_idx]
+    scores_by_M = {M: [] for M in M_candidates}
+    leaves_by_M = {M: [] for M in M_candidates}
+    for tr_idx, va_idx in fold_splits:
+        X_tr = X_pilot[tr_idx]
+        D_tr = D_pilot[tr_idx]
+        y_tr = y_pilot[tr_idx]
+        Gamma_tr = Gamma_pilot[tr_idx]
 
-            X_va = X_pilot[va_idx]
-            D_va = D_pilot[va_idx]
-            y_va = y_pilot[va_idx]
-            Gamma_va = Gamma_pilot[va_idx]
+        X_va = X_pilot[va_idx]
+        D_va = D_pilot[va_idx]
+        y_va = y_pilot[va_idx]
+        Gamma_va = Gamma_pilot[va_idx]
 
-            tree = DASTree(
-                x=X_tr,
-                y=y_tr,
-                D=D_tr,
-                gamma=Gamma_tr,
-                candidate_thresholds=H_full,
-                min_leaf_size=min_leaf_size,
-                value_type_dast=value_type_dast,
-                action_method=action_method,
-                treatment_cost=treatment_cost,
-            )
-            tree.build(M)
-            fold_leaves.append(len(tree._get_leaf_nodes()))
+        tree = DASTree(
+            x=X_tr,
+            y=y_tr,
+            D=D_tr,
+            gamma=Gamma_tr,
+            candidate_thresholds=H_full,
+            min_leaf_size=min_leaf_size,
+            value_type_dast=value_type_dast,
+            action_method=action_method,
+            treatment_cost=treatment_cost,
+        )
+        for M in tree.iter_leaf_counts(M_candidates):
+            leaves_by_M[M].append(len(tree.leaf_nodes))
 
             labels_train = tree.assign(X_tr)
             action_M = estimate_segment_policy(
@@ -470,15 +467,18 @@ def select_dast_M_via_dams(
                 value_type_dams=value_type_dams,
                 treatment_cost=treatment_cost,
             )
-            fold_scores.append(float(score_fold))
+            scores_by_M[M].append(float(score_fold))
 
+    for M in M_candidates:
+        fold_scores = scores_by_M[M]
+        fold_leaves = leaves_by_M[M]
         score_M = float(np.mean(fold_scores))
         print(
             f"  M={M}: mean DAMS={score_M:.6f} "
             f"(folds={[f'{s:.6f}' for s in fold_scores]}, "
             f"leaves={fold_leaves})"
         )
-        if score_M >= best_score:  # tie break by larger M
+        if score_M >= best_score:
             best_score = score_M
             best_M = M
 

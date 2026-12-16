@@ -115,15 +115,35 @@ class DASTree:
         M     : target number of leaves
         debug : print split details when True
         """
-        all_indices = np.arange(self.x.shape[0])
-        self.root = DASTNode(all_indices, depth=0)
-        self.leaf_nodes = [self.root]
+        self._reset_tree()
 
         if debug:
             print(f"\n{'='*60}")
-            print(f"Building DAST Tree  (N={len(all_indices)}, target M={M})")
+            print(f"Building DAST Tree  (N={self.x.shape[0]}, target M={M})")
             print(f"{'='*60}")
 
+        self._grow_to(M)
+        self._finalize_leaves()
+
+    def iter_leaf_counts(self, candidates):
+        """Grow one tree and yield each target in increasing order.
+
+        The caller must score the current tree before advancing the iterator.
+        If growth stalls, later targets use the same terminal tree.
+        """
+        self._reset_tree()
+        can_grow = True
+        for M in sorted(set(candidates)):
+            if can_grow:
+                can_grow = self._grow_to(M)
+                self._finalize_leaves()
+            yield M
+
+    def _reset_tree(self):
+        self.root = DASTNode(np.arange(self.x.shape[0]), depth=0)
+        self.leaf_nodes = [self.root]
+
+    def _grow_to(self, M: int) -> bool:
         while len(self.leaf_nodes) < M:
             best_global_gain = -np.inf
             best_leaf = None
@@ -146,15 +166,7 @@ class DASTree:
                     f"(target M={M}): no admissible split satisfies min_leaf_size constraints.",
                     stacklevel=2,
                 )
-                break
-            
-            # Soft warning: best available gain is non-positive, but we keep splitting
-            # if best_global_gain <= 0:
-            #     warnings.warn(
-            #         f"DAST: non-positive gain split (gain={best_global_gain:.4f}) at "
-            #         f"{len(self.leaf_nodes)} leaves (target M={M}).",
-            #         stacklevel=2,
-            #     )
+                return False
 
             # Apply the best split
             feat, thresh, left_idx, right_idx = best_split
@@ -162,6 +174,7 @@ class DASTree:
             right_node = DASTNode(right_idx, depth=best_leaf.depth + 1)
 
             best_leaf.is_leaf = False
+            best_leaf.segment_id = None
             best_leaf.split_feature = feat
             best_leaf.split_threshold = thresh
             best_leaf.left = left_node
@@ -171,7 +184,9 @@ class DASTree:
             self.leaf_nodes.append(left_node)
             self.leaf_nodes.append(right_node)
 
+        return True
 
+    def _finalize_leaves(self):
         # The two newly-created leaves from the last split have value=None
         # (they were appended after the inner loop ran). Also handles M=1.
         for leaf in self.leaf_nodes:
