@@ -1294,6 +1294,19 @@ def run_multiple_experiments(
         criteo_csv_path = os.path.abspath(os.path.expanduser(criteo_csv_path or
             os.path.join(os.path.dirname(__file__), "data", "criteo10.csv.gz")))
 
+    if reuse_seeds_from is not None and reuse_seeds is None:
+        reference = _pkl_load(reuse_seeds_from)
+        params = reference["params"]
+        for key, value in (
+            ("dataset", dataset), ("target_col", target_col),
+            ("sample_frac", sample_frac), ("pilot_frac", pilot_frac),
+        ):
+            if not _param_equal(params.get(key), value):
+                raise ValueError(f"Seed reference {reuse_seeds_from} has incompatible {key}")
+        reuse_seeds = [row["seed"] for row in reference["results"]]
+        if params.get("seeds", reuse_seeds) != reuse_seeds:
+            raise ValueError(f"Successful seeds disagree with results in {reuse_seeds_from}")
+
     fixed_seeds = None
     if reuse_seeds is not None:
         fixed_seeds = [int(s) for s in reuse_seeds]
@@ -1302,6 +1315,9 @@ def run_multiple_experiments(
                 f"reuse_seeds has {len(fixed_seeds)} entries but N_sim={N_sim}"
             )
         fixed_seeds = fixed_seeds[: int(N_sim)]
+        if len(set(fixed_seeds)) != len(fixed_seeds):
+            raise ValueError("Duplicate seeds in the requested reference runs")
+        print(f"Reusing {len(fixed_seeds)} successful seeds from {reuse_seeds_from}")
 
     expected_params = {
         "seed_sequence": seed_sequence,
@@ -1331,10 +1347,20 @@ def run_multiple_experiments(
         expected_params["criteo_source"] = criteo_source
         if criteo_source == "local":
             expected_params["criteo_csv_path"] = criteo_csv_path
-    # 成功完成的 simulation 所用 seed 顺序写入 params["seeds"]（失败会重试新 seed，直到满 N_sim 条结果）
     experiment_data, already_complete = _load_experiment_checkpoint(
         out_path, expected_params
     )
+    if fixed_seeds is not None:
+        completed = [row["seed"] for row in experiment_data["results"]]
+        completed_set = set(completed)
+        if completed != experiment_data["params"]["seeds"] or completed != [
+            seed for seed in fixed_seeds if seed in completed_set
+        ]:
+            raise ValueError(f"Checkpoint seeds do not match the reference order: {out_path}")
+        # Retry missing seeds once per invocation, including failures from older runs.
+        pending = iter(seed for seed in fixed_seeds if seed not in completed_set)
+        seed_order = {seed: i for i, seed in enumerate(fixed_seeds)}
+        failures = experiment_data["params"].setdefault("seed_failures", {})
     experiment_data["params"]["out_path"] = out_path
     if dataset == "criteo":
         experiment_data["params"].setdefault("criteo_source", criteo_source)
@@ -1360,14 +1386,14 @@ def run_multiple_experiments(
         else:
             print(f"  {k:15s}: {v}")
 
-    # 串行：直到凑满 N_sim 条成功结果（单次失败则换新 seed 重试）；最多 max_attempts 次单次运行
+    # Random runs draw replacements. Paired runs only use the reference list.
     attempts_used = int(experiment_data["params"].get("attempts_used", 0))
     seed_rng = random if seed_sequence is None else random.Random(seed_sequence)
-    if seed_sequence is not None:
+    if fixed_seeds is None and seed_sequence is not None:
         for _ in range(attempts_used):
             seed_rng.randint(0, 1_000_000)
     while len(experiment_data["results"]) < N_sim:
-        if attempts_used >= max_attempts:
+        if fixed_seeds is None and attempts_used >= max_attempts:
             experiment_data["params"]["attempts_used"] = attempts_used
             _save_experiment_checkpoints(
                 out_path, stz_path, experiment_data, save_offline_data=save_offline_data
@@ -1377,9 +1403,16 @@ def run_multiple_experiments(
                 f"only {len(experiment_data['results'])}/{N_sim} successes. "
                 f"Partial results saved to {out_path!r}."
             )
+        if fixed_seeds is None:
+            seed = seed_rng.randint(0, 1_000_000)
+        else:
+            seed = next(pending, None)
+            if seed is None:
+                print(f"[WARN] Saved {len(experiment_data['results'])}/{N_sim} runs. "
+                      f"Failed reference seeds: {list(failures)}")
+                return
         attempts_used += 1
         experiment_data["params"]["attempts_used"] = attempts_used
-        seed = seed_rng.randint(0, 1_000_000)
         try:
             res = run_single_experiment(
                 sample_frac=sample_frac,
@@ -1403,21 +1436,26 @@ def run_multiple_experiments(
                 criteo_source=criteo_source,
                 criteo_csv_path=criteo_csv_path,
             )
-            experiment_data["results"].append(res)
-            experiment_data["params"]["seeds"].append(int(seed))
-            _save_experiment_checkpoints(
-                out_path, stz_path, experiment_data, save_offline_data=save_offline_data
-            )
-            print(f'[SIM {len(experiment_data["results"])}/{N_sim}] saved → {out_path}')
-            print("-" * 60)
-        except Exception:
+        except Exception as exc:
             import traceback
 
             traceback.print_exc()
-            _save_experiment_checkpoints(
-                out_path, stz_path, experiment_data, save_offline_data=save_offline_data
-            )
-            continue
+            if fixed_seeds is not None:
+                failures[str(seed)] = f"{type(exc).__name__}: {exc}"
+                print(f"[WARN] Skipping failed reference seed {seed}")
+        else:
+            experiment_data["results"].append(res)
+            experiment_data["params"]["seeds"].append(int(seed))
+            if fixed_seeds is not None:
+                failures.pop(str(seed), None)
+                experiment_data["results"].sort(key=lambda row: seed_order[row["seed"]])
+                experiment_data["params"]["seeds"].sort(key=seed_order.get)
+
+        _save_experiment_checkpoints(
+            out_path, stz_path, experiment_data, save_offline_data=save_offline_data
+        )
+        print(f'[SIM {len(experiment_data["results"])}/{N_sim}] saved → {out_path}')
+        print("-" * 60)
 
     print("\nALL SIMULATIONS DONE.")
     print(f"Results saved in '{out_path}'")
@@ -1484,7 +1522,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--meta_learner_mu_model_type",
         type=str,
-        required=True,
+        default="mlp_reg",
         choices=[
             "linear",
             "mlp_reg",
@@ -1495,7 +1533,7 @@ if __name__ == "__main__":
             "xgboost_reg",
             "xgboost_clf",
         ],
-        help="μ model type for meta-learners (t/s/x/dr_learner); required",
+        help="μ model type for meta-learners (t/s/x/dr_learner)",
     )
 
     parser.add_argument(
@@ -1517,6 +1555,10 @@ if __name__ == "__main__":
         "--seed_sequence",
         type=int,
         help="Seed sequence for reproducibility",
+    )
+    parser.add_argument(
+        "--reuse_seeds_from",
+        help="Use successful seeds in order from this experiment checkpoint.",
     )
 
     parser.add_argument(
@@ -1593,7 +1635,7 @@ if __name__ == "__main__":
     pilot_frac = args.pilot_frac  # fraction of data for pilot
     train_frac = 0.7  # 70% pilot for training
     
-    if args.seed_sequence is not None:
+    if args.seed_sequence is not None and args.reuse_seeds_from is None:
         print(f"Using fixed sequence seed: {args.seed_sequence}")
 
     mu_hparams_path, ope_mu_hparams, meta_mu_hparams, min_leaf_size = resolve_hparams(
@@ -1625,6 +1667,7 @@ if __name__ == "__main__":
         value_type_dast=args.value_type_dast,
         value_type_dams=args.value_type_dams,
         seed_sequence=args.seed_sequence if args.seed_sequence is not None else None,
+        reuse_seeds_from=args.reuse_seeds_from,
         action_method=args.action_method,
         n_folds_dams=args.n_folds_dams,
         mu_hparams_json=mu_hparams_path,
