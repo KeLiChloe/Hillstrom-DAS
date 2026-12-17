@@ -324,6 +324,7 @@ def _draw_rank_heatmap(
 
     ax.set_xticks(np.arange(n_cols))
     ax.set_yticks(np.arange(len(order)))
+    ax.grid(False, which="both", axis="both")
     if rotate_xticks:
         ax.set_xticklabels(col_labels, rotation=40, ha="right", rotation_mode="anchor")
     else:
