@@ -1425,7 +1425,7 @@ def run_multiple_experiments(
         print(f"STZ sidecar saved in '{stz_path}'")
 
 
-if __name__ == "__main__":
+def main(*, save_offline_data: bool = True):
     import argparse
 
     parser = argparse.ArgumentParser(
@@ -1618,6 +1618,7 @@ if __name__ == "__main__":
         pilot_frac=pilot_frac,
         train_frac=train_frac,
         out_path=args.outpath,
+        save_offline_data=save_offline_data,
         dataset=args.dataset,
         target_col=args.target,
         mu_model_type=args.mu_model_type,
@@ -1636,3 +1637,7 @@ if __name__ == "__main__":
         criteo_source=args.criteo_source,
         criteo_csv_path=args.criteo_csv_path,
     )
+
+
+if __name__ == "__main__":
+    main()
