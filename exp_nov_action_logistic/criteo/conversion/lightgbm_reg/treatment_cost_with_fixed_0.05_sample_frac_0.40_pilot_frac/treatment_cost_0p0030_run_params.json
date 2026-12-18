@@ -24,7 +24,7 @@
     10
   ],
   "N_sim": 50,
-  "attempts_used": 16,
+  "attempts_used": 17,
   "criteo_source": "sklift",
   "dataset": "criteo",
   "eval_methods": [
@@ -60,7 +60,8 @@
     368317,
     365314,
     573425,
-    273015
+    273015,
+    978228
   ],
   "stz_path": "exp_nov_action_logistic/criteo/conversion/lightgbm_reg/treatment_cost_with_fixed_0.05_sample_frac_0.40_pilot_frac/treatment_cost_0p0030_stz.pkl",
   "target_col": "conversion",
