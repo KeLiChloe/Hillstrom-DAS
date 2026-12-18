@@ -14,7 +14,7 @@
     10
   ],
   "N_sim": 50,
-  "attempts_used": 16,
+  "attempts_used": 14,
   "dataset": "hillstrom",
   "eval_methods": [
     "dr",
@@ -27,7 +27,7 @@
   "mu_hparams_json": "/home/5880.li/Hillstrom-DAS/hparams/hillstrom/conversion.json",
   "mu_model_type": "xgboost_clf",
   "n_folds_dams": 5,
-  "out_path": "exp_nov_meta/meta_mu_xgboost_clf/hillstrom/conversion/xgboost_clf/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_050.pkl",
+  "out_path": "exp_nov_meta/meta_mu_xgboost_clf/hillstrom/conversion/xgboost_clf/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_100.pkl",
   "pilot_frac": 0.4,
   "reuse_seeds": [
     559536,
@@ -81,8 +81,8 @@
     399101,
     35511
   ],
-  "reuse_seeds_from": "exp_nov/hillstrom/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_050.pkl",
-  "sample_frac": 0.5,
+  "reuse_seeds_from": "exp_nov/hillstrom/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_100.pkl",
+  "sample_frac": 1.0,
   "seed_failures": {},
   "seed_sequence": 1088,
   "seeds": [
@@ -99,11 +99,9 @@
     698890,
     843530,
     368317,
-    365314,
-    573425,
-    273015
+    365314
   ],
-  "stz_path": "exp_nov_meta/meta_mu_xgboost_clf/hillstrom/conversion/xgboost_clf/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_050_stz.pkl",
+  "stz_path": "exp_nov_meta/meta_mu_xgboost_clf/hillstrom/conversion/xgboost_clf/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_100_stz.pkl",
   "target_col": "conversion",
   "train_frac": 0.7,
   "treatment_action_order": [
