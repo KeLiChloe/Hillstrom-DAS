@@ -1,6 +1,16 @@
 {
   "ALGO_LIST": [
-    "dast"
+    "dast",
+    "t_learner",
+    "s_learner",
+    "x_learner",
+    "dr_learner",
+    "mst",
+    "kmeans",
+    "gmm",
+    "clr",
+    "causal_forest",
+    "policytree"
   ],
   "M_candidates": [
     2,
@@ -22,6 +32,36 @@
     "ipw",
     "dm"
   ],
+  "merged_baselines": {
+    "algorithms": [
+      "mst",
+      "kmeans",
+      "gmm",
+      "clr",
+      "causal_forest",
+      "policytree"
+    ],
+    "evaluation_mu_model_type": "xgboost_clf",
+    "matched_runs": 50,
+    "skipped_seeds": {},
+    "source": "exp_nov/hillstrom/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_100.pkl",
+    "source_only_seeds": [],
+    "source_stz": "exp_nov/hillstrom/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_100_stz.pkl"
+  },
+  "merged_meta_learners": {
+    "algorithms": [
+      "t_learner",
+      "s_learner",
+      "x_learner",
+      "dr_learner"
+    ],
+    "evaluation_mu_model_type": "xgboost_clf",
+    "matched_runs": 50,
+    "skipped_seeds": {},
+    "source": "exp_nov_meta/meta_mu_xgboost_clf/hillstrom/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_100.pkl",
+    "source_only_seeds": [],
+    "source_stz": "exp_nov_meta/meta_mu_xgboost_clf/hillstrom/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_100_stz.pkl"
+  },
   "min_leaf_size": 20,
   "mu_crossfit_folds": null,
   "mu_hparams_json": "/home/5880.li/Hillstrom-DAS/hparams/hillstrom/conversion.json",

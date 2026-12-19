@@ -1,6 +1,15 @@
 {
   "ALGO_LIST": [
-    "dast"
+    "dast",
+    "t_learner",
+    "s_learner",
+    "x_learner",
+    "dr_learner",
+    "kmeans",
+    "gmm",
+    "clr",
+    "causal_forest",
+    "policytree"
   ],
   "M_candidates": [
     2,
@@ -24,6 +33,34 @@
     "ipw",
     "dm"
   ],
+  "merged_baselines": {
+    "algorithms": [
+      "kmeans",
+      "gmm",
+      "clr",
+      "causal_forest",
+      "policytree"
+    ],
+    "evaluation_mu_model_type": "mlp_clf",
+    "matched_runs": 48,
+    "skipped_seeds": {
+      "140395": "seed absent from source",
+      "875672": "seed absent from source"
+    },
+    "source": "exp_nov/criteo/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_005.pkl",
+    "source_only_seeds": [
+      698890,
+      869762
+    ],
+    "source_stz": "exp_nov/criteo/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_005_stz.pkl"
+  },
+  "merged_meta_learners": {
+    "evaluation_mu_model_type": "mlp_clf",
+    "matched_runs": 50,
+    "skipped_runs": 0,
+    "source": "exp_nov_meta/meta_mu_mlp_clf/criteo/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_005.pkl",
+    "source_stz": "exp_nov_meta/meta_mu_mlp_clf/criteo/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_005_stz.pkl"
+  },
   "min_leaf_size": 5,
   "mu_crossfit_folds": null,
   "mu_hparams_json": "/home/5880.li/Hillstrom-DAS/hparams/criteo/conversion.json",
