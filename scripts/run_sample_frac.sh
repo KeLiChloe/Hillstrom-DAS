@@ -1,132 +1,227 @@
 #!/usr/bin/env bash
-# Hillstrom conversion: rerun meta-learners with a linear head (sample_frac=0.50:0.05:1.00).
-# Use a separate root so existing experiment files are not skipped or replaced.
 set -euo pipefail
 
-# Always run from repo root (this file lives in scripts/).
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "${ROOT}"
-
-EXP_ROOT="${EXP_ROOT:-exp_nov_meta_linear}"
-DATASET="${DATASET:-hillstrom}"
-CRITEO_SOURCE="${CRITEO_SOURCE:-local}"  # local or sklift
-CRITEO_CSV_PATH="${CRITEO_CSV_PATH:-${ROOT}/data/criteo10.csv.gz}"
+# Edit these settings to choose what to run. Sample sizes are percentages.
+EXP_ROOT="${EXP_ROOT:-exp_nov_meta}"
+DEFAULT_DATASET=criteo
+CRITEO_SAMPLE_PCTS=(10 15)
+HILLSTROM_SAMPLE_PCTS=(50 75 100)
+MAX_JOBS="${MAX_JOBS:-1}"
 TARGET="${TARGET:-conversion}"
+MU_MODEL_TYPE="${MU_MODEL_TYPE:-mlp_clf}"
+META_LEARNER_MU_MODEL_TYPE=mlp_clf
 PILOT_FRAC="${PILOT_FRAC:-0.40}"
-MU_MODEL_TYPE="${MU_MODEL_TYPE:-lightgbm_reg}"
-META_LEARNER_MU_MODEL_TYPE="${META_LEARNER_MU_MODEL_TYPE:-linear}"
-VALUE_TYPE_DAST="${VALUE_TYPE_DAST:-hybrid}"
-VALUE_TYPE_DAMS="${VALUE_TYPE_DAMS:-hybrid}"
 TREATMENT_COST="${TREATMENT_COST:-0}"
 SEED_SEQUENCE="${SEED_SEQUENCE:-1088}"
 N_SIM="${N_SIM:-50}"
 N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
+MU_CROSSFIT_FOLDS="${MU_CROSSFIT_FOLDS:-}"
+ALGORITHMS=(dast)
+ACTION_METHOD=diff_in_means
 
-SAMPLE_PCT_START="${SAMPLE_PCT_START:-50}"
-SAMPLE_PCT_STEP="${SAMPLE_PCT_STEP:-5}"
-SAMPLE_PCT_END="${SAMPLE_PCT_END:-100}"
+seed_dir=""
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if (( $# > 0 )); then
+    if (( $# != 2 )) || [[ "$1" != "--reuse-seeds-dir" || -z "${2:-}" ]]; then
+        echo "Usage: bash scripts/run_sample_frac.sh [--reuse-seeds-dir DIR]" >&2
+        exit 2
+    fi
+    seed_dir="$2"
+    if [[ "$seed_dir" != /* && "$PWD" != "$repo_root" ]]; then
+        seed_dir="$PWD/$seed_dir"
+    fi
+fi
 
-# Rerun only meta-learners; retain the simulation seeds for later merging.
-ALGO_LIST=(
-    t_learner
-    s_learner
-    x_learner
-    dr_learner
+cd "$repo_root"
+case "/${seed_dir%/}/" in
+    */hillstrom/conversion/*) seed_dataset=hillstrom ;;
+    */criteo/conversion/*) seed_dataset=criteo ;;
+    *) seed_dataset="" ;;
+esac
+DATASET="${DATASET:-${seed_dataset:-$DEFAULT_DATASET}}"
+if [[ -n "$seed_dataset" && "$DATASET" != "$seed_dataset" ]]; then
+    echo "[ERROR] DATASET=$DATASET does not match the seed directory ($seed_dataset)." >&2
+    exit 2
+fi
+
+case "$DATASET" in
+    criteo) sample_pcts=("${CRITEO_SAMPLE_PCTS[@]}"); default_step=5 ;;
+    hillstrom) sample_pcts=("${HILLSTROM_SAMPLE_PCTS[@]}"); default_step=25 ;;
+    *) echo "[ERROR] Unsupported dataset: $DATASET" >&2; exit 2 ;;
+esac
+if [[ -n "${SAMPLE_PCT_START:-}${SAMPLE_PCT_STEP:-}${SAMPLE_PCT_END:-}" ]]; then
+    last_index=$((${#sample_pcts[@]} - 1))
+    sample_range=$(seq "${SAMPLE_PCT_START:-${sample_pcts[0]}}" \
+        "${SAMPLE_PCT_STEP:-$default_step}" \
+        "${SAMPLE_PCT_END:-${sample_pcts[$last_index]}}")
+    sample_pcts=()
+    while IFS= read -r sample_pct; do
+        [[ -n "$sample_pct" ]] && sample_pcts+=("$sample_pct")
+    done <<< "$sample_range"
+fi
+if (( ${#sample_pcts[@]} == 0 )); then
+    echo "[ERROR] No sample percentages selected." >&2
+    exit 2
+fi
+if [[ ! "$MAX_JOBS" =~ ^[1-9][0-9]*$ ]]; then
+    echo "[ERROR] MAX_JOBS must be a positive integer." >&2
+    exit 2
+fi
+if (( MAX_JOBS > 1 && (BASH_VERSINFO[0] < 5 ||
+    (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] < 1)) )); then
+    echo "[ERROR] Parallel runs require Bash 5.1 or newer." >&2
+    exit 2
+fi
+
+sweep_dir="sample_frac_with_fixed_${PILOT_FRAC}_pilot_frac"
+output_dir="${EXP_ROOT}/meta_mu_${META_LEARNER_MU_MODEL_TYPE}/${DATASET}/${TARGET}/${MU_MODEL_TYPE}"
+if [[ -n "$MU_CROSSFIT_FOLDS" ]]; then
+    if [[ ! "$MU_CROSSFIT_FOLDS" =~ ^([2-9]|[1-9][0-9]+)$ ]]; then
+        echo '[ERROR] MU_CROSSFIT_FOLDS must be an integer >= 2.' >&2
+        exit 2
+    fi
+    output_dir+="_mu_crossfit_${MU_CROSSFIT_FOLDS}"
+fi
+output_dir+="/$sweep_dir"
+
+if [[ -n "$seed_dir" && ! -d "$seed_dir" ]]; then
+    echo "[ERROR] Seed directory not found: $seed_dir" >&2
+    exit 2
+fi
+
+default_python="$HOME/miniconda3/envs/hillstrom/bin/python3"
+[[ -x "$default_python" ]] || default_python=python3
+PYTHON_BIN="${PYTHON_BIN:-$default_python}"
+python_prefix=$("$PYTHON_BIN" -c 'import sys
+if sys.version_info < (3, 10):
+    sys.exit("run_sims.py requires Python 3.10 or newer.")
+print(sys.prefix)')
+# Keep Python and R in the same environment and limit native thread pools.
+export PATH="$python_prefix/bin:$PATH"
+export LOKY_MAX_CPU_COUNT=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+export MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+
+common_args=(
+    --dataset "$DATASET"
+    --target "$TARGET"
+    --mu_model_type "$MU_MODEL_TYPE"
+    --meta_learner_mu_model_type "$META_LEARNER_MU_MODEL_TYPE"
+    --action_method "$ACTION_METHOD"
+    --pilot_frac "$PILOT_FRAC"
+    --treatment_cost "$TREATMENT_COST"
+    --seed_sequence "$SEED_SEQUENCE"
+    --N_sim "$N_SIM"
+    --n_folds_dams "$N_FOLDS_DAMS"
+    --algo_list "${ALGORITHMS[@]}"
 )
-
-if [[ -z "${PYTHON_BIN:-}" ]]; then
-    if command -v python >/dev/null 2>&1; then
-        PYTHON_BIN=python
-    elif command -v python3 >/dev/null 2>&1; then
-        PYTHON_BIN=python3
-    else
-        echo "[ERROR] No Python found. Activate your environment or set PYTHON_BIN." >&2
-        exit 127
-    fi
+if [[ -n "$MU_CROSSFIT_FOLDS" ]]; then
+    common_args+=(--mu-crossfit-folds "$MU_CROSSFIT_FOLDS")
 fi
-if ! command -v "${PYTHON_BIN}" >/dev/null 2>&1; then
-    echo "[ERROR] Python interpreter not found: ${PYTHON_BIN}" >&2
-    exit 127
-fi
-
-OUTDIR="${EXP_ROOT}/meta_mu_${META_LEARNER_MU_MODEL_TYPE}/${DATASET}/${TARGET}/${MU_MODEL_TYPE}/sample_frac_with_fixed_${PILOT_FRAC}_pilot_frac"
-mkdir -p "${OUTDIR}"
-echo "[INFO] python=$(command -v "${PYTHON_BIN}")"
-echo "[INFO] outdir=${OUTDIR}"
-echo "[INFO] sample_pct=${SAMPLE_PCT_START}:${SAMPLE_PCT_STEP}:${SAMPLE_PCT_END}  pilot_frac=${PILOT_FRAC}  seed=${SEED_SEQUENCE}  N_sim=${N_SIM}"
-CRITEO_ARGS=()
-if [[ "${DATASET}" == "criteo" ]]; then
-    if [[ "${CRITEO_SOURCE}" != "local" && "${CRITEO_SOURCE}" != "sklift" ]]; then
-        echo "[ERROR] CRITEO_SOURCE must be local or sklift"
-        exit 1
-    fi
-    CRITEO_ARGS=(--criteo_source "${CRITEO_SOURCE}")
-    if [[ "${CRITEO_SOURCE}" == "local" ]]; then
-        if [[ ! -f "${CRITEO_CSV_PATH}" ]]; then
-            echo "[ERROR] Local Criteo file not found: ${CRITEO_CSV_PATH}"
-            exit 1
+if [[ "$DATASET" == criteo ]]; then
+    criteo_source="${CRITEO_SOURCE:-local}"
+    common_args+=(--criteo_source "$criteo_source")
+    if [[ "$criteo_source" == local ]]; then
+        criteo_csv="${CRITEO_CSV_PATH:-$PWD/data/criteo10.csv.gz}"
+        if [[ ! -f "$criteo_csv" ]]; then
+            echo "[ERROR] Local Criteo file not found: $criteo_csv" >&2
+            exit 2
         fi
-        CRITEO_ARGS+=(--criteo_csv_path "${CRITEO_CSV_PATH}")
+        common_args+=(--criteo_csv_path "$criteo_csv")
     fi
-    echo "[INFO] criteo_source=${CRITEO_SOURCE}"
 fi
 
-for sample_pct in $(seq "${SAMPLE_PCT_START}" "${SAMPLE_PCT_STEP}" "${SAMPLE_PCT_END}"); do
-    # percent → fraction: 2.5 → 0.025, 15 → 0.15
-    sample_frac=$(awk -v p="${sample_pct}" 'BEGIN {
-        x = p / 100.0
-        if (p == int(p)) printf "%.2f", x
-        else printf "%.3f", x
-    }')
-    # filename tag in percent units: 2.5 → 002.5, 5 → 005, 15 → 015
-    sample_tag=$(awk -v p="${sample_pct}" 'BEGIN {
-        if (p == int(p)) printf "%03d", p
-        else printf "%05.1f", p
-    }')
-    outpath="${OUTDIR}/sample_frac_${sample_tag}.pkl"
+mkdir -p "$output_dir"
+echo "[INFO] $DATASET / $TARGET | ${ALGORITHMS[*]} | $MU_MODEL_TYPE | $ACTION_METHOD"
+echo "[INFO] meta-learner mu: $META_LEARNER_MU_MODEL_TYPE"
+echo "[INFO] sample percentages: ${sample_pcts[*]} ($N_SIM runs per size)"
+echo "[INFO] max parallel jobs: $MAX_JOBS"
+echo "[INFO] seeds: ${seed_dir:-sequence $SEED_SEQUENCE}"
+echo "[INFO] output: $output_dir"
 
-    if [[ -f "${outpath}" ]]; then
-        if [[ "${DATASET}" == "criteo" ]]; then
-            "${PYTHON_BIN}" - "${outpath}" "${CRITEO_SOURCE}" "${CRITEO_CSV_PATH}" <<'PY'
-import gzip
-import pickle
-import sys
-from pathlib import Path
-
-path, source, csv_path = sys.argv[1:]
-try:
-    with gzip.open(path, "rb") as stream:
-        saved = pickle.load(stream)["params"]
-except gzip.BadGzipFile:
-    with open(path, "rb") as stream:
-        saved = pickle.load(stream)["params"]
-matches = saved.get("criteo_source", "sklift") == source
-if source == "local":
-    matches = matches and saved.get("criteo_csv_path") == str(Path(csv_path).expanduser().resolve())
-    matches = matches and "criteo_subset_seed" not in saved
-if not matches:
-    raise SystemExit(f"[ERROR] {path} uses a different Criteo source/subset. Set a new EXP_ROOT.")
-PY
-        fi
-        echo "[SKIP] ${outpath} already exists"
-        continue
+sample_fractions=()
+checkpoints=()
+seen_checkpoints=" "
+for sample_pct in "${sample_pcts[@]}"; do
+    # Examples: 50% → 0.50 and 050, 2.5% → 0.025 and 002.5.
+    read -r sample_frac sample_tag < <(awk -v pct="$sample_pct" 'BEGIN {
+        if (pct == int(pct)) printf "%.2f %03d\n", pct / 100, pct
+        else                 printf "%.3f %05.1f\n", pct / 100, pct
+    }')
+    checkpoint="sample_frac_${sample_tag}.pkl"
+    if [[ "$seen_checkpoints" == *" $checkpoint "* ]]; then
+        echo "[ERROR] Multiple sample percentages resolve to $checkpoint." >&2
+        exit 2
     fi
-
-    echo "[RUN ] sample_frac=${sample_frac} -> ${outpath}"
-    "${PYTHON_BIN}" -u run_sims.py \
-        --mu_model_type "${MU_MODEL_TYPE}" \
-        --meta_learner_mu_model_type "${META_LEARNER_MU_MODEL_TYPE}" \
-        --value_type_dast "${VALUE_TYPE_DAST}" \
-        --value_type_dams "${VALUE_TYPE_DAMS}" \
-        --seed_sequence "${SEED_SEQUENCE}" \
-        --dataset "${DATASET}" \
-        ${CRITEO_ARGS[@]+"${CRITEO_ARGS[@]}"} \
-        --target "${TARGET}" \
-        --sample_frac "${sample_frac}" \
-        --pilot_frac "${PILOT_FRAC}" \
-        --treatment_cost "${TREATMENT_COST}" \
-        --N_sim "${N_SIM}" \
-        --n_folds_dams "${N_FOLDS_DAMS}" \
-        --algo_list "${ALGO_LIST[@]}" \
-        --outpath "${outpath}"
+    seen_checkpoints+="$checkpoint "
+    sample_fractions+=("$sample_frac")
+    checkpoints+=("$checkpoint")
+    if [[ -n "$seed_dir" && ! -f "${seed_dir%/}/$checkpoint" ]]; then
+        echo "[ERROR] Seed file not found: ${seed_dir%/}/$checkpoint" >&2
+        exit 2
+    fi
 done
+
+sample_args() {
+    local index="$1"
+    local checkpoint="${checkpoints[$index]}"
+    run_args=("${common_args[@]}" --sample_frac "${sample_fractions[$index]}")
+    if [[ -n "$seed_dir" ]]; then
+        run_args+=(--reuse_seeds_from "${seed_dir%/}/$checkpoint")
+    fi
+    run_args+=(--outpath "$output_dir/$checkpoint")
+    echo "[RUN ] ${sample_pcts[$index]}% -> $checkpoint"
+}
+
+if (( MAX_JOBS == 1 )); then
+    for index in "${!checkpoints[@]}"; do
+        sample_args "$index"
+        "$PYTHON_BIN" -u run_sims.py "${run_args[@]}"
+    done
+    exit 0
+fi
+
+declare -A running=()
+running_count=0
+failed=0
+wait_for_sample() {
+    local pid status=0
+    wait -n -p pid "${!running[@]}" 2>/dev/null || status=$?
+    if [[ -z "${pid:-}" ]]; then
+        # Collect a worker that Bash already marked as finished.
+        local -a pids=("${!running[@]}")
+        pid="${pids[0]}"
+        status=0
+        wait "$pid" || status=$?
+    fi
+    if (( status == 0 )); then
+        echo "[DONE] ${running[$pid]}"
+    else
+        echo "[ERROR] ${running[$pid]} failed (exit $status)." >&2
+        failed=1
+    fi
+    unset 'running[$pid]'
+    running_count=$((running_count - 1))
+}
+
+stop_workers() {
+    if (( running_count > 0 )); then
+        kill -TERM "${!running[@]}" 2>/dev/null || true
+        wait "${!running[@]}" 2>/dev/null || true
+    fi
+}
+trap 'stop_workers; exit 130' INT
+trap 'stop_workers; exit 143' TERM
+
+for index in "${!checkpoints[@]}"; do
+    sample_args "$index"
+    RUN_PARAMS_PER_CHECKPOINT=1 "$PYTHON_BIN" -u run_sims.py "${run_args[@]}" &
+    running[$!]="${sample_pcts[$index]}% (${checkpoints[$index]})"
+    running_count=$((running_count + 1))
+    if (( running_count >= MAX_JOBS )); then
+        wait_for_sample
+    fi
+done
+while (( running_count > 0 )); do
+    wait_for_sample
+done
+exit "$failed"

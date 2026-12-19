@@ -28,15 +28,20 @@ def json_safe(obj):
     return obj
 
 
-def write_run_params_json(out_path: str | os.PathLike, params: dict) -> str:
+def write_run_params_json(out_path: str | os.PathLike, params: dict) -> str | None:
     """
-    Write experiment params to <outdir>/run_params.json next to the pkl.
+    Write experiment params next to the pkl.
 
-    Returns the JSON path written.
+    Returns the JSON path, or None for treatment cost checkpoints.
     """
-    out_dir = Path(out_path).expanduser().resolve().parent
-    out_dir.mkdir(parents=True, exist_ok=True)
-    json_path = out_dir / "run_params.json"
+    checkpoint = Path(out_path).expanduser().resolve()
+    if checkpoint.stem.startswith("treatment_cost_"):
+        return None
+    checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    if os.environ.get("RUN_PARAMS_PER_CHECKPOINT") == "1":
+        json_path = checkpoint.with_name(f"{checkpoint.stem}_run_params.json")
+    else:
+        json_path = checkpoint.with_name("run_params.json")
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(json_safe(params), f, indent=2, sort_keys=True)
         f.write("\n")

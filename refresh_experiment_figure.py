@@ -1,0 +1,249 @@
+"""Refresh figures from an experiment folder or a tree of experiment folders."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import pickle
+import shutil
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import sleep
+
+os.environ.setdefault("MPLBACKEND", "Agg")
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+from analysis import plot_algo_ranking as ranking
+from analysis import plot_dams_vs_base as ablation
+from analysis import plot_trend as trend
+
+
+REPO_ROOT = Path(__file__).resolve().parent
+SWEEP_PREFIXES = ("sample_frac_", "pilot_frac_", "treatment_cost_")
+
+
+def experiment_folders(root: Path) -> dict[Path, list[Path]]:
+    groups: dict[Path, list[Path]] = {}
+    for path in sorted(root.rglob("*.pkl")):
+        if (
+            path.name.startswith(SWEEP_PREFIXES)
+            and not path.stem.endswith("_stz")
+            and not any(part.startswith(".") for part in path.relative_to(root).parts)
+        ):
+            groups.setdefault(path.parent, []).append(path)
+    return groups
+
+
+def rows_by_seed(rows: list[dict]) -> dict:
+    indexed = {row["seed"]: row for row in rows}
+    if len(indexed) != len(rows):
+        raise ValueError("Duplicate seeds in checkpoint")
+    return indexed
+
+
+def snapshot_checkpoint(path: Path, snapshot: Path) -> None:
+    """Copy a main/sidecar pair and retry if a checkpoint is being written."""
+    sidecar = path.with_stem(path.stem + "_stz")
+    files = [path, sidecar] if sidecar.is_file() else [path]
+    for attempt in range(5):
+        try:
+            for file in files:
+                shutil.copyfile(file, snapshot / file.name)
+            main = trend._pkl_load(snapshot / path.name)
+            if len(files) == 2:
+                side = trend._pkl_load(snapshot / sidecar.name)
+                if rows_by_seed(main["results"]).keys() != rows_by_seed(side["results"]).keys():
+                    raise ValueError("Main and STZ checkpoints have different seeds")
+            return
+        except (OSError, EOFError, pickle.UnpicklingError, ValueError) as exc:
+            if attempt == 4:
+                raise RuntimeError(f"Could not read a consistent snapshot of {path}: {exc}") from exc
+            sleep(0.3)
+
+
+def attach_logistic_comparators(experiments: list[dict], reference_root: Path) -> None:
+    """Reuse historical comparator policies on the logistic experiment's evaluation data."""
+    for exp in experiments:
+        params = exp["params"]
+        reference = (
+            reference_root / params["dataset"] / params["target_col"]
+            / params["mu_model_type"] / exp["path"].parent.name / exp["path"].name
+        )
+        source = trend._pkl_load(reference)
+        side = trend._pkl_load(reference.with_stem(reference.stem + "_stz"))
+        source_rows = rows_by_seed(source["results"])
+        source_impl = rows_by_seed(side["results"])
+        cost = float(params.get("treatment_cost", 0))
+        if cost != 0 or float(source["params"].get("treatment_cost", 0)) != 0:
+            raise ValueError("Historical sample sweep backfill requires zero treatment cost")
+        paired, skipped = [], []
+        for row in exp["results"]:
+            seed = row["seed"]
+            current = row.get("implementation")
+            past = source_impl.get(seed, {}).get("implementation")
+            if seed not in source_rows or current is None or past is None or not all(
+                np.array_equal(current[k], past[k]) for k in ("customer_id", "D", "y")
+            ):
+                skipped.append(seed)
+                continue
+            for algo in trend.REQUESTED_BASELINES:
+                if algo in row or algo not in source_rows[seed] or algo not in past["actions"]:
+                    continue
+                actions = past["actions"][algo]
+                current["actions"][algo] = actions
+                dm = float(np.mean(current["mu_impl"][np.arange(len(actions)), actions], dtype=np.float64))
+                row[algo] = {
+                    "dm": dm,
+                    **{
+                        metric: trend.compute_net_ope_value(row, algo, f"{metric}_net", 0)
+                        for metric in ("dr", "dual_dr", "ipw")
+                    },
+                }
+                if not all(np.isfinite(value) for value in row[algo].values()):
+                    raise ValueError(f"Cannot evaluate {algo} for seed {seed} in {exp['path'].name}")
+            paired.append(row)
+        print(f"{exp['path'].name}: {len(paired)}/{len(exp['results'])} paired with exp_nov")
+        if skipped:
+            print(f"  Skipped seeds: {', '.join(map(str, skipped))}")
+        exp["results"] = paired
+        exp["n_sims"] = len(paired)
+
+
+def refresh_ablation(paths: list[Path], figures: Path, min_sims: int) -> None:
+    for path in paths:
+        runs, _ = ablation.load_runs(path, min_sims=min_sims)
+        pairs = ablation.available_pairs(runs)
+        if not pairs:
+            raise ValueError(f"No standard/DAMS comparator pairs in {path.name}")
+        methods = list(ablation.EVAL_METHODS)
+        if path.with_stem(path.stem + "_stz").is_file():
+            ablation.attach_stz_sidecar(runs, path)
+            methods.extend(ablation.STZ_EVAL_METHODS)
+        prefix = "ablation_dams" if len(paths) == 1 else f"ablation_dams_{path.stem}"
+        panels = [(key, title) for key, title in trend.EVAL_PANELS if key in methods]
+        ablation.configure_plot_style()
+        fig, axes = plt.subplots(2, 3, figsize=(21.9, 11))
+        fig.suptitle("How Much of the DAS Advantage Does DAMS Recover?", fontweight="bold")
+        for ax, letter, (method, title) in zip(axes.flat, "abcdef", panels):
+            ablation.plot_das_improvement_stacked(
+                runs, pairs, eval_method=method, out_stem=None,
+                n_sims=len(runs), annotate_all=True, trim_per_tail=0, gap_ci_level=95,
+                ax=ax, panel_title=f"({letter}) {title}",
+            )
+        for ax in list(axes.flat)[len(panels):]:
+            ax.set_visible(False)
+        trend._save_fig(fig, figures, f"{prefix}_panels")
+
+
+def refresh_sweep(
+    folder: Path, snapshot: Path, figures: Path, reference_root: Path, min_sims: int
+) -> None:
+    trend.configure_plot_style()
+    kind = trend.detect_sweep_kind(snapshot)
+    experiments, incomplete = trend.load_experiment_pkls(snapshot, min_sims, kind)
+    trend.print_incomplete_pkl_warning(incomplete, experiments, min_sims)
+    has_impl = trend._ensure_implementation_data(experiments)
+    if (
+        kind == "sample_frac"
+        and "exp_nov_action_logistic" in folder.parts
+        and any(part.startswith("meta_mu_") for part in folder.parts)
+    ):
+        attach_logistic_comparators(experiments, reference_root)
+        experiments = [exp for exp in experiments if exp["n_sims"] >= min_sims]
+        if not experiments:
+            raise ValueError("No sample points meet the minimum after seed pairing")
+    params, sweep = trend.assert_consistent_experiment_meta(experiments, kind)
+    available = set().union(*(trend.discover_baselines(exp["results"]) for exp in experiments))
+    comparators = [algo for algo in trend.REQUESTED_BASELINES if algo in available]
+    if not comparators:
+        raise ValueError("No DAS comparators found in the saved results")
+    title = trend.format_plot_title(params)
+    settings = dict(
+        sweep=sweep, plot_title=title, slug=title.lower().replace(" – ", "_").replace(" ", "_"),
+        n_sims=int(params.get("N_sim", 100)), fig_dir=figures, filter_outliers=False,
+        outlier_method="nstd", n_std=3, iqr_k=1.5,
+    )
+    if kind == "treatment_cost":
+        trend._run_treatment_cost_plots(experiments, comparators, **settings)
+        return
+    summaries = trend._run_improvement_plots(
+        experiments, comparators, **settings, separate_figures=False,
+    )
+    if has_impl:
+        summaries.update(trend._run_advantage_plots(
+            experiments, comparators, **settings, separate_figures=False,
+        ))
+    trend.plot_evaluation_panels(
+        summaries, sweep=sweep, plot_title=title, fig_dir=figures,
+        out_stem=f"{kind}_{settings['slug']}_panels",
+    )
+    if kind == "sample_frac":
+        ranking.plot_experiment_rankings(experiments, figures / "mean_rank_sample_frac")
+
+
+def refresh_folder(
+    folder: Path, paths: list[Path], destination: Path, reference_root: Path, min_sims: int
+) -> int:
+    destination.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=destination, prefix=".refresh-") as temp:
+        stage = Path(temp)
+        snapshot = stage / "input" / folder.name
+        figures = stage / "figures"
+        snapshot.mkdir(parents=True)
+        figures.mkdir()
+        for path in paths:
+            snapshot_checkpoint(path, snapshot)
+        if "ablation" in folder.parts:
+            refresh_ablation([snapshot / path.name for path in paths], figures, min_sims)
+        else:
+            refresh_sweep(folder, snapshot, figures, reference_root, min_sims)
+        outputs = [path for path in figures.rglob("*") if path.suffix in {".pdf", ".csv"}]
+        if not any(path.suffix == ".pdf" for path in outputs):
+            raise ValueError("No figures were generated")
+        for path in outputs:
+            output = destination / path.relative_to(figures)
+            output.parent.mkdir(parents=True, exist_ok=True)
+            path.replace(output)
+            if output.name.endswith("_panels.pdf"):
+                trend.remove_single_evaluation_figures(output)
+    return len(outputs)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path, help="Experiment group or directory containing multiple groups")
+    parser.add_argument("--reference-root", type=Path, default=REPO_ROOT / "exp_nov",
+                        help="Historical results for the logistic sample sweeps")
+    parser.add_argument("--output-root", type=Path, help="Write figures to a separate directory tree")
+    parser.add_argument("--min-sims", type=int, default=1, help="Minimum saved simulations per point")
+    parser.add_argument("--dry-run", action="store_true", help="List groups without redrawing")
+    args = parser.parse_args()
+    root = args.root.expanduser().resolve()
+    if not root.is_dir() or args.min_sims < 1:
+        parser.error("ROOT must be a directory and --min-sims must be positive")
+    groups = experiment_folders(root)
+    if not groups:
+        parser.error(f"No sample, pilot, or treatment-cost checkpoints in {root}")
+    reference = args.reference_root.expanduser().resolve()
+    output_root = args.output_root.expanduser().resolve() if args.output_root else root
+    failures = []
+    for folder, paths in groups.items():
+        print(f"[GROUP] {folder} ({len(paths)} checkpoints)", flush=True)
+        if args.dry_run:
+            continue
+        try:
+            count = refresh_folder(folder, paths, output_root / folder.relative_to(root), reference, args.min_sims)
+            print(f"[OK] Updated {count} files")
+        except (OSError, EOFError, pickle.UnpicklingError, RuntimeError, ValueError, KeyError) as exc:
+            failures.append(folder)
+            print(f"[ERROR] {folder}: {exc}", file=sys.stderr, flush=True)
+    if failures:
+        print(f"{len(failures)} of {len(groups)} groups failed", file=sys.stderr)
+    return int(bool(failures))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

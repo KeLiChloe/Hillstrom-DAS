@@ -63,7 +63,6 @@ echo "[TIME] Saving total runtime per algorithm in time (seconds)."
     --sample_frac 1.0 \
     --pilot_frac 0.40 \
     --mu_model_type lightgbm_reg \
-    --meta_learner_mu_model_type mlp_reg \
     --action_method logistic \
     --treatment_cost 0 \
     --seed_sequence 1088 \

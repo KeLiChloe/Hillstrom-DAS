@@ -495,6 +495,14 @@ def main() -> None:
     if not experiments:
         raise SystemExit(f"No sample_frac pickles found under {exp_dir}")
 
+    out_stem = Path(args.out_stem).expanduser().resolve() if args.out_stem else (
+        exp_dir / "mean_rank_sample_frac"
+    )
+    plot_experiment_rankings(experiments, out_stem)
+
+
+def plot_experiment_rankings(experiments: list[dict], out_a: Path) -> None:
+    """Draw both ranking figures from an already loaded sample-size sweep."""
     methods = [m for m, _ in METHOD_SPECS]
     method_labels = dict(METHOD_SPECS)
     algos, point_ranks = collect_pointwise_ranks(experiments, methods)
@@ -529,11 +537,6 @@ def main() -> None:
         )
         print(f"  N={_format_n_tick(n_k)}k: top {summary}")
 
-    out_a = (
-        Path(args.out_stem).expanduser().resolve()
-        if args.out_stem
-        else exp_dir / "mean_rank_sample_frac"
-    )
     out_b = out_a.with_name(out_a.name + "_by_sample_size")
 
     save_rank_data(algos, mean_rank, x_values, mean_by_algo,

@@ -363,12 +363,14 @@ def plot_das_improvement_stacked(
     pairs: list[tuple[str, str]],
     *,
     eval_method: str,
-    out_stem: Path,
+    out_stem: Path | None,
     n_sims: int,
     trim_per_tail: int = 0,
     gap_ci_level: int = 90,
     annotate_kmeans: bool = False,
     annotate_all: bool = False,
+    ax=None,
+    panel_title: str | None = None,
 ) -> None:
     """Stacked bars: total = gap vs standard; bottom = closed by DAMS; top = remaining."""
     families, gap_base, remaining, closed = _family_gap_stats(
@@ -380,13 +382,18 @@ def plot_das_improvement_stacked(
         for base, dams in pairs
     ]
     x = np.arange(len(pairs), dtype=float)
-    width = 0.68 if annotate_all else 0.84
+    width = 0.58 if annotate_all else 0.84
     if annotate_all:
-        x *= 1.39
+        x *= 1.08
+        if len(x) == 3:
+            x[0] -= 0.11
+            x[-1] += 0.11
 
-    configure_plot_style()
-    figsize = (8.6, 5.5) if annotate_all else (8.0, 4.0) if annotate_kmeans else (4.4, 4.0)
-    fig, ax = plt.subplots(figsize=figsize)
+    if ax is None:
+        configure_plot_style()
+        figsize = (7.3, 5.5) if annotate_all else (8.0, 4.0) if annotate_kmeans else (4.4, 4.0)
+        _, ax = plt.subplots(figsize=figsize)
+    fig = ax.figure
     closed_colors = [
         (*to_rgba(baseline_color(d))[:3], 0.40) for _, d in pairs
     ]
@@ -414,18 +421,18 @@ def plot_das_improvement_stacked(
     ax.set_xticks(x)
     ax.set_xticklabels(families, fontweight="bold", fontsize=14 if annotate_all else 11)
     if len(x) > 0:
-        pad = 0.83 if annotate_all else 0.55
-        ax.set_xlim(x[0] - pad, x[-1] + pad)
+        left_pad, right_pad = (0.89, 0.65) if annotate_all else (0.55, 0.55)
+        ax.set_xlim(x[0] - left_pad, x[-1] + right_pad)
     ax.set_ylabel("DAS improvement ratio (%)", fontweight="bold", labelpad=8,
                   fontsize=15 if annotate_all else None)
     if annotate_all:
         ax.tick_params(axis="y", labelsize=13)
     title = _title_with_eval(
-        "How Much of the DAS Advantage Does DAMS Recover?"
+        "How Much of the DAS Advantage\nDoes DAMS Recover?"
         if annotate_all else "How Much of the DAS Advantage\nCan DAMS Alone Recover?",
         eval_method,
     )
-    ax.set_title(title, loc="center", fontweight="bold",
+    ax.set_title(panel_title or title, loc="center", fontweight="bold",
                  fontsize=20 if annotate_all else 12, pad=9)
 
     # Percent-of-gap closed labels on the bottom segment when it is tall enough.
@@ -436,14 +443,18 @@ def plot_das_improvement_stacked(
             continue
         if c < 0.08 * max(ymax, 1.0):
             continue
+        interval = f"[{format_pct(pct_lo)}, {format_pct(pct_hi)}]%"
+        label = (
+            f"{format_pct(pct)}% {interval}\nrecovered"
+            if annotate_all else f"{format_pct(pct)}% recovered\n{interval}"
+        )
         ax.text(
             xi,
             c / 2.0,
-            f"{format_pct(pct)}% recovered\n"
-            f"[{format_pct(pct_lo)}, {format_pct(pct_hi)}]%",
+            label,
             ha="center",
             va="center",
-            fontsize=12.5 if annotate_all else 9,
+            fontsize=11.5 if annotate_all else 9,
             color="#1a1a1a",
             fontweight="bold",
             linespacing=1.05,
@@ -490,8 +501,8 @@ def plot_das_improvement_stacked(
     ]
     if annotate_all:
         comparison_labels = (
-            ("#1764CF", "-", "vs. comparator + standard criterion"),
-            ("#C53160", "--", "vs. comparator + DAMS"),
+            ("#1764CF", "-", "vs. comparator with the standard criterion"),
+            ("#C53160", "--", "vs. comparator with DAMS"),
         )
         arrow_handles = [
             Line2D([], [], linestyle=linestyle, lw=1.5, color=color, label=label)
@@ -520,12 +531,12 @@ def plot_das_improvement_stacked(
         legends = []
         for handles, heading in (
             (arrow_handles, "DAS improvement"),
-            (legend_handles, "Comparator gap decomposition"),
+            (legend_handles, "DAS advantage decomposition"),
         ):
             legend = ax.legend(
                 handles=handles, title=heading, loc="upper left",
                 bbox_to_anchor=(0.5, 0.99), frameon=False, borderaxespad=0,
-                alignment="left", fontsize=13, title_fontsize=14,
+                alignment="left", fontsize=14, title_fontsize=15,
                 handlelength=2.3, labelspacing=0.35,
             )
             legend.get_title().set_fontweight("bold")
@@ -550,19 +561,19 @@ def plot_das_improvement_stacked(
     ax.set_axisbelow(True)
     ax.grid(True, axis="y", linestyle=":", linewidth=0.5, alpha=0.55)
     sns.despine(ax=ax, top=True, right=True)
-    fig.tight_layout()
+    if out_stem is not None:
+        fig.tight_layout()
     if annotate_all:
-        widths = [legend.get_window_extent().width / ax.bbox.width for legend in legends]
-        gap = 0.075
-        left = (1 - sum(widths) - gap) / 2
-        for legend, width in zip(legends, widths):
-            legend.set_bbox_to_anchor((left, 0.96), transform=ax.transAxes)
-            left += width + gap
-    for ext in ("pdf",):
-        out = Path(f"{out_stem}.{ext}")
+        top = 0.96
+        for legend in legends:
+            height = legend.get_window_extent().height / ax.bbox.height
+            legend.set_bbox_to_anchor((0.035, top), transform=ax.transAxes)
+            top -= height + 0.035
+    if out_stem is not None:
+        out = Path(f"{out_stem}.pdf")
         fig.savefig(out, dpi=300, bbox_inches="tight", facecolor="white")
         print(f"Wrote {out}")
-    plt.close(fig)
+        plt.close(fig)
 
 
 def plot_das_improvement_side_by_side(

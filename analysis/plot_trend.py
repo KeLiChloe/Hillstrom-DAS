@@ -85,6 +85,14 @@ DAST_ALGO = "dast"  # algorithm compared against baselines (CI_plot.py)
 DAST_LABEL = "DAST"
 DAST_COLOR = "#EF660A99"
 DEFAULT_EVAL_METHODS = ["dual_dr", "dr", "ipw", "dm"]
+EVAL_PANELS = (
+    ("dual_dr", "Dual DR"),
+    ("dr", "AIPW"),
+    ("ipw", "IPW"),
+    ("dm", "Direct Method"),
+    ("stz", "STZ (Matched-Action)"),
+    ("stz_vr", "STZ-VR (Matched-Action-VR)"),
+)
 OPE_NET_EVAL_METHODS = ["dual_dr_net", "dr_net", "ipw_net", "dm_net"]
 OPE_NET_FILE_NAMES = {
     "dual_dr_net": "dual_dr",
@@ -1228,10 +1236,10 @@ def _save_plot_csv(stats_df, fig_dir, out_stem, sweep, title, n_sims, metric):
     print(f"[OK] Updated: {path} ({out_stem})")
 
 
-def _save_fig(fig, fig_dir: Path, out_stem: str) -> None:
+def _save_fig(fig, fig_dir: Path, out_stem: str, *, layout_rect=None) -> None:
     """Save a vector PDF only."""
     fig_dir.mkdir(parents=True, exist_ok=True)
-    fig.tight_layout()
+    fig.tight_layout(rect=layout_rect)
     out_path = fig_dir / f"{out_stem}.pdf"
     fig.savefig(out_path, dpi=300, bbox_inches="tight", facecolor="white")
     print(f"[OK] Saved: {out_path}")
@@ -1803,6 +1811,78 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def plot_evaluation_panels(
+    summaries: dict[str, pd.DataFrame],
+    *,
+    sweep: SweepConfig,
+    plot_title: str,
+    fig_dir: Path,
+    out_stem: str,
+    net: bool = False,
+) -> None:
+    """Draw the evaluation methods for a sweep on one page."""
+    if not summaries:
+        return
+
+    sweep_values = sorted({value for frame in summaries.values() for value in frame["x_value"]})
+    ticks = [sweep.to_display_x(value) for value in sweep_values]
+    legend_handles = {}
+    fig, axes = plt.subplots(2, 3, figsize=(14, 8), sharex=True)
+
+    for ax, letter, (method, title) in zip(axes.flat, "abcdef", EVAL_PANELS):
+        ax.set_title(f"({letter}) {title}", loc="left")
+        key = f"{method}_net" if net and method in DEFAULT_EVAL_METHODS else method
+        frame = summaries.get(key)
+        if frame is None:
+            ax.text(0.5, 0.5, "No data", transform=ax.transAxes, ha="center", va="center")
+        else:
+            for label, rows in frame.groupby("Baseline_Label"):
+                rows = rows.sort_values("x_value")
+                _plot_mean_with_ci_band(
+                    ax,
+                    rows["x_value"].map(sweep.to_display_x).to_numpy(),
+                    rows["Mean"],
+                    rows["CI"],
+                    color=to_rgba(COMPARATOR_COLORS.get(label, "#333333AF")),
+                    label=label,
+                )
+                legend_handles[label] = ax.lines[-1]
+
+        ax.axhline(0, color="#C1121F", linestyle="--", linewidth=1.0, alpha=0.85, zorder=1)
+        ax.set_xticks(ticks)
+        ax.xaxis.set_major_formatter(ticker.FuncFormatter(_x_tick_formatter(sweep)))
+        if len(ticks) > 8:
+            ax.tick_params(axis="x", labelrotation=45)
+        ax.yaxis.set_major_locator(ticker.MaxNLocator(nbins=5))
+        ax.set_axisbelow(True)
+        ax.grid(True, linestyle=":", linewidth=0.5, alpha=0.55)
+        sns.despine(ax=ax)
+
+    labels = ordered_labels(list(legend_handles))
+    fig.suptitle(plot_title, fontweight="bold")
+    fig.supylabel("DAS improvement ratio (%)", fontweight="bold", x=0.012)
+    fig.supxlabel(sweep.x_label, fontweight="bold", y=0.100)
+    fig.legend(
+        [legend_handles[label] for label in labels],
+        labels,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.012),
+        ncol=5,
+        frameon=False,
+        title="Comparator",
+    )
+    _save_fig(fig, fig_dir, out_stem, layout_rect=(0.025, 0.11, 1, 1))
+
+
+def remove_single_evaluation_figures(panel_pdf: Path) -> None:
+    """Remove the legacy single panels after the combined PDF is published."""
+    prefix = panel_pdf.stem.removesuffix("_panels")
+    if panel_pdf.parent.name in ("gross", "net"):
+        prefix = prefix.removesuffix(f"_{panel_pdf.parent.name}")
+    for method, _ in EVAL_PANELS:
+        panel_pdf.with_name(f"{prefix}_{method}.pdf").unlink(missing_ok=True)
+
+
 def _run_improvement_plots(
     experiments: list[dict],
     baselines: list[str],
@@ -1819,7 +1899,9 @@ def _run_improvement_plots(
     eval_methods: list[str] | None = None,
     file_eval_names: dict[str, str] | None = None,
     offline_net: bool = False,
-) -> None:
+    separate_figures: bool = True,
+) -> dict[str, pd.DataFrame]:
+    summaries = {}
     methods = eval_methods or DEFAULT_EVAL_METHODS
     for ev in methods:
         if offline_net:
@@ -1852,15 +1934,20 @@ def _run_improvement_plots(
             continue
         file_ev = (file_eval_names or {}).get(ev, ev)
         out_stem = f"{sweep.out_stem_prefix}_{slug}_{file_ev}"
-        plot_trend(
-            stats_df,
-            dataset_target=plot_title,
-            sweep=sweep,
-            n_sims=n_sims,
-            out_stem=out_stem,
-            fig_dir=fig_dir,
-            eval_method=ev,
-        )
+        if separate_figures:
+            plot_trend(
+                stats_df,
+                dataset_target=plot_title,
+                sweep=sweep,
+                n_sims=n_sims,
+                out_stem=out_stem,
+                fig_dir=fig_dir,
+                eval_method=ev,
+            )
+        else:
+            _save_plot_csv(stats_df, fig_dir, out_stem, sweep, plot_title, n_sims, ev)
+        summaries[ev] = stats_df
+    return summaries
 
 
 def _run_advantage_plots(
@@ -1878,7 +1965,9 @@ def _run_advantage_plots(
     iqr_k: float,
     stz_variants=STZ_VARIANTS,
     net_stz: bool = False,
-) -> None:
+    separate_figures: bool = True,
+) -> dict[str, pd.DataFrame]:
+    summaries = {}
     for stz_key, stz_fn in stz_variants:
         stz_df, n_kept, n_filtered = summarize_stz_by_sweep(
             experiments,
@@ -1899,15 +1988,20 @@ def _run_advantage_plots(
             print(f"[WARN] {stz_key} returned no finite values; skip plot.")
             continue
         out_stem = f"{sweep.out_stem_prefix}_{slug}_{stz_key}"
-        plot_stz_trend(
-            stz_df,
-            dataset_target=plot_title,
-            sweep=sweep,
-            n_sims=n_sims,
-            out_stem=out_stem,
-            fig_dir=fig_dir,
-            eval_method=stz_key,
-        )
+        if separate_figures:
+            plot_stz_trend(
+                stz_df,
+                dataset_target=plot_title,
+                sweep=sweep,
+                n_sims=n_sims,
+                out_stem=out_stem,
+                fig_dir=fig_dir,
+                eval_method=stz_key,
+            )
+        else:
+            _save_plot_csv(stz_df, fig_dir, out_stem, sweep, plot_title, n_sims, stz_key)
+        summaries[stz_key] = stz_df
+    return summaries
 
 
 def _run_treatment_cost_plots(
@@ -1935,7 +2029,7 @@ def _run_treatment_cost_plots(
             print(f"[INFO] Removed legacy figure: {old.name}")
 
     print("=== gross/ (all treatment_cost points) ===")
-    _run_improvement_plots(
+    gross_ope = _run_improvement_plots(
         experiments,
         baselines,
         sweep=sweep,
@@ -1947,8 +2041,9 @@ def _run_treatment_cost_plots(
         outlier_method=outlier_method,
         n_std=n_std,
         iqr_k=iqr_k,
+        separate_figures=False,
     )
-    _run_advantage_plots(
+    gross_stz = _run_advantage_plots(
         experiments,
         baselines,
         sweep=sweep,
@@ -1960,10 +2055,21 @@ def _run_treatment_cost_plots(
         outlier_method=outlier_method,
         n_std=n_std,
         iqr_k=iqr_k,
+        separate_figures=False,
     )
+    panel_stem = f"treatment_cost_{slug}_gross_panels"
+    plot_evaluation_panels(
+        gross_ope | gross_stz,
+        sweep=sweep,
+        plot_title=f"{plot_title} (gross)",
+        fig_dir=gross_dir,
+        out_stem=panel_stem,
+    )
+    if gross_ope or gross_stz:
+        remove_single_evaluation_figures(gross_dir / f"{panel_stem}.pdf")
 
     print("=== net/ (all treatment_cost points) ===")
-    _run_improvement_plots(
+    net_ope = _run_improvement_plots(
         experiments,
         baselines,
         sweep=sweep,
@@ -1978,8 +2084,9 @@ def _run_treatment_cost_plots(
         eval_methods=OPE_NET_EVAL_METHODS,
         file_eval_names=OPE_NET_FILE_NAMES,
         offline_net=True,
+        separate_figures=False,
     )
-    _run_advantage_plots(
+    net_stz = _run_advantage_plots(
         experiments,
         baselines,
         sweep=sweep,
@@ -1993,7 +2100,19 @@ def _run_treatment_cost_plots(
         iqr_k=iqr_k,
         stz_variants=STZ_NET_VARIANTS,
         net_stz=True,
+        separate_figures=False,
     )
+    panel_stem = f"treatment_cost_{slug}_net_panels"
+    plot_evaluation_panels(
+        net_ope | net_stz,
+        sweep=sweep,
+        plot_title=f"{plot_title} (net)",
+        fig_dir=net_dir,
+        out_stem=panel_stem,
+        net=True,
+    )
+    if net_ope or net_stz:
+        remove_single_evaluation_figures(net_dir / f"{panel_stem}.pdf")
 
 
 def _run_net_profit_plots(

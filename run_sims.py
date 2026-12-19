@@ -1369,7 +1369,8 @@ def run_multiple_experiments(
     if save_offline_data and stz_path and os.path.isfile(stz_path):
         _merge_stz_into_results(experiment_data, _pkl_load(stz_path))
     json_path = write_run_params_json(out_path, experiment_data["params"])
-    print(f"Wrote run params → {json_path}")
+    if json_path is not None:
+        print(f"Wrote run params → {json_path}")
     if already_complete:
         return
 

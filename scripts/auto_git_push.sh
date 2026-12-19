@@ -4,8 +4,8 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-RESULTS=(exp_nov_meta_linear/)
-INTERVAL=7200
+RESULTS=(exp_nov_meta/ exp_nov_action_logistic/)
+INTERVAL=1800
 EXPIRES="${EXPIRES:-2026-12-31}"
 
 if [[ ${1:-} == --dry-run ]]; then
