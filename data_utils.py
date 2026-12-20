@@ -6,6 +6,8 @@ import pandas as pd
 from sklearn.preprocessing import StandardScaler
 from functools import lru_cache
 from pathlib import Path
+from hashlib import sha256
+from cohort_split import cohort_indices, split_metadata
 
 def split_pilot_impl(X, D, y, pilot_frac, random_state=0, return_indices=False):
     """
@@ -181,7 +183,7 @@ HILLSTROM_ACTION_ORDER = (
 )
 
 
-def load_hillstrom(sample_frac, seed, target_col):
+def load_hillstrom(sample_frac, seed, target_col, *, tuning=False, full_cohort=False):
     np.random.seed(seed)
     print("Loading Hillstrom dataset ...")
     print("(Using random seed =", seed, ")")
@@ -192,25 +194,19 @@ def load_hillstrom(sample_frac, seed, target_col):
     )
 
     # 子采样
-    n_samples = int(len(X) * sample_frac)
-    indices = np.random.choice(len(X), size=n_samples, replace=False)
+    split = split_metadata("hillstrom", full_cohort=full_cohort)
+    if full_cohort:
+        print(f"Full cohort: {split['experiment_rows']:,} rows, including {split['tuning_rows']:,} tuning rows")
+    else:
+        print(f"Fixed split: tuning={split['tuning_rows']:,}, experiment={split['experiment_rows']:,}")
+    indices = cohort_indices(
+        "hillstrom", len(X), sample_frac, seed, tuning=tuning, full_cohort=full_cohort,
+    )
     X, y, D = X.iloc[indices].copy(), y.iloc[indices].copy(), D.iloc[indices].copy()
 
-    # ====== 移除包含空值的行 ======
-    # 先重置索引，确保对齐
-    X = X.reset_index(drop=True)
-    y = y.reset_index(drop=True)
-    D = D.reset_index(drop=True)
-    
-    # 创建掩码并过滤
-    mask_notnull = X.notnull().all(axis=1) & y.notnull() & D.notnull()
-    n_removed = (~mask_notnull).sum()
-    if n_removed > 0:
-        print(f"Removing {n_removed} rows with null values ({n_removed/len(X)*100:.2f}%)")
-        X = X[mask_notnull].reset_index(drop=True)
-        y = y[mask_notnull].reset_index(drop=True)
-        D = D[mask_notnull].reset_index(drop=True)
-    
+    if X.isna().any().any() or y.isna().any() or D.isna().any():
+        raise ValueError("Missing data in fixed partition. Check the original scikit-uplift file.")
+    X, y, D = X.reset_index(drop=True), y.reset_index(drop=True), D.reset_index(drop=True)
     print(f"Final sample size: {len(X)}")
 
     # Remove history_segment (to avoid parsing strings)
@@ -261,6 +257,13 @@ def load_hillstrom(sample_frac, seed, target_col):
 def _read_local_criteo(csv_path, file_size, modified_ns):
     """Read the existing 10% CSV verbatim; cache until the file signature changes."""
     binary_dtypes = {name: "Int8" for name in ("treatment", "conversion", "visit", "exposure")}
+    # Local mode must have exactly the sklift release's row order.
+    digest = sha256()
+    with open(csv_path, "rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != "020cfae1dab2ab02fa3d0cea89eccbc6f1e8ad32de43afbe142fbce4aa8f8b44":
+        raise ValueError("Use the original scikit-uplift criteo10.csv.gz for the fixed split.")
     data = pd.read_csv(csv_path, dtype=binary_dtypes)
     required = [f"f{i}" for i in range(12)] + list(binary_dtypes)
     missing = set(required) - set(data.columns)
@@ -290,7 +293,7 @@ def read_criteo_data(target_col, *, source="sklift", csv_path=None):
 
 
 def load_criteo(sample_frac, seed, target_col, *, criteo_source="sklift",
-                criteo_csv_path=None):
+                criteo_csv_path=None, tuning=False):
     np.random.seed(seed)
     print("Loading Criteo uplift dataset ...")
     print("(Using random seed =", seed, ")")
@@ -302,26 +305,14 @@ def load_criteo(sample_frac, seed, target_col, *, criteo_source="sklift",
     )
     
 
-    n_samples = int(len(X) * sample_frac)
-    indices = np.random.choice(len(X), size=n_samples, replace=False)
+    split = split_metadata("criteo")
+    print(f"Fixed split: tuning={split['tuning_rows']:,}, experiment={split['experiment_rows']:,}")
+    indices = cohort_indices("criteo", len(X), sample_frac, seed, tuning=tuning)
     X, y, D = X.iloc[indices].copy(), y.iloc[indices].copy(), D.iloc[indices].copy()
     
-    # ====== 移除包含空值的行 ======
-    # 先重置索引，确保对齐
-    X = X.reset_index(drop=True)
-    y = y.reset_index(drop=True)
-    D = D.reset_index(drop=True)
-    
-    # 创建掩码并过滤
-    mask_notnull = X.notnull().all(axis=1) & y.notnull() & D.notnull()
-    n_removed = (~mask_notnull).sum()
-    if n_removed > 0:
-        print(f"Removing {n_removed} rows with null values ({n_removed/len(X)*100:.2f}%)")
-        X = X[mask_notnull].reset_index(drop=True)
-        y = y[mask_notnull].reset_index(drop=True)
-        D = D[mask_notnull].reset_index(drop=True)
-    
-    # 打印基本信息
+    if X.isna().any().any() or y.isna().any() or D.isna().any():
+        raise ValueError("Missing data in fixed partition. Check the original scikit-uplift file.")
+    X, y, D = X.reset_index(drop=True), y.reset_index(drop=True), D.reset_index(drop=True)
     print(f"Final sample size: {len(X)}")
     print(f"Positive ratio of y: {y.mean():.6f}")
 

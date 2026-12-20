@@ -23,6 +23,7 @@ from analysis import plot_trend as trend
 
 REPO_ROOT = Path(__file__).resolve().parent
 SWEEP_PREFIXES = ("sample_frac_", "pilot_frac_", "treatment_cost_")
+EXP_DEC_PANELS = (("dr", "AIPW"), ("stz", "STZ"), ("dual_dr", "Mixed"))
 
 
 def experiment_folders(root: Path) -> dict[Path, list[Path]]:
@@ -55,8 +56,10 @@ def snapshot_checkpoint(path: Path, snapshot: Path) -> None:
             main = trend._pkl_load(snapshot / path.name)
             if len(files) == 2:
                 side = trend._pkl_load(snapshot / sidecar.name)
-                if rows_by_seed(main["results"]).keys() != rows_by_seed(side["results"]).keys():
-                    raise ValueError("Main and STZ checkpoints have different seeds")
+                main_seeds = rows_by_seed(main["results"]).keys()
+                side_seeds = rows_by_seed(side["results"]).keys()
+                if not main_seeds <= side_seeds:
+                    raise ValueError("STZ checkpoint is missing seeds from the main checkpoint")
             return
         except (OSError, EOFError, pickle.UnpicklingError, ValueError) as exc:
             if attempt == 4:
@@ -113,8 +116,9 @@ def attach_logistic_comparators(experiments: list[dict], reference_root: Path) -
 
 
 def refresh_ablation(paths: list[Path], figures: Path, min_sims: int) -> None:
+    experiments = []
     for path in paths:
-        runs, _ = ablation.load_runs(path, min_sims=min_sims)
+        runs, params = ablation.load_runs(path, min_sims=min_sims)
         pairs = ablation.available_pairs(runs)
         if not pairs:
             raise ValueError(f"No standard/DAMS comparator pairs in {path.name}")
@@ -136,6 +140,12 @@ def refresh_ablation(paths: list[Path], figures: Path, min_sims: int) -> None:
         for ax in list(axes.flat)[len(panels):]:
             ax.set_visible(False)
         trend._save_fig(fig, figures, f"{prefix}_panels")
+        experiments.append({"params": params, "results": runs, "x_value": params["sample_frac"]})
+    ranking.plot_conversion_ranks(experiments, figures / "estimated_conversion_rank.pdf", "sample_frac")
+
+
+def uses_exp_dec_rankings(folder: Path, sweep_kind: str) -> bool:
+    return "exp_dec" in folder.parts and sweep_kind == "sample_frac"
 
 
 def refresh_sweep(
@@ -148,6 +158,7 @@ def refresh_sweep(
     has_impl = trend._ensure_implementation_data(experiments)
     if (
         kind == "sample_frac"
+        and not experiments[0]["params"].get("data_split")
         and "exp_nov_action_logistic" in folder.parts
         and any(part.startswith("meta_mu_") for part in folder.parts)
     ):
@@ -156,32 +167,84 @@ def refresh_sweep(
         if not experiments:
             raise ValueError("No sample points meet the minimum after seed pairing")
     params, sweep = trend.assert_consistent_experiment_meta(experiments, kind)
-    available = set().union(*(trend.discover_baselines(exp["results"]) for exp in experiments))
-    comparators = [algo for algo in trend.REQUESTED_BASELINES if algo in available]
-    if not comparators:
-        raise ValueError("No DAS comparators found in the saved results")
-    title = trend.format_plot_title(params)
+    title = trend.sweep_display_title(experiments) if params.get("data_split") else None
+    if title:
+        print(f"[SWEEP] {title}")
+        for exp in experiments:
+            p = exp["params"]
+            print(f"  {exp['path'].name}: N={exp['n_cohort']:,}, saved {exp['n_sims']}/{p.get('N_sim', '?')}")
+    exp_dec_rankings = uses_exp_dec_rankings(folder, kind)
+    ranking.plot_conversion_ranks(
+        experiments, figures / "estimated_conversion_rank.pdf", kind, experiment_title=title,
+        aipw_only=exp_dec_rankings,
+    )
+    if kind == "sample_frac":
+        ranking.plot_experiment_rankings(
+            experiments, figures / "mean_rank_sample_frac", experiment_title=title,
+            method_specs=ranking.EXP_DEC_METHOD_SPECS if exp_dec_rankings else ranking.METHOD_SPECS,
+        )
+    panels = EXP_DEC_PANELS if exp_dec_rankings else trend.EVAL_PANELS
+    for ref, baselines, title in trend.das_comparisons(experiments):
+        if exp_dec_rankings:
+            baselines = [
+                algo for algo in baselines
+                if algo != trend.DAST_ALGO and algo not in trend.DAS_ACTIONS
+                and not algo.startswith("uniform_")
+            ]
+        if baselines:
+            refresh_comparison(experiments, sweep, figures, ref, baselines, title, has_impl, panels=panels)
+
+
+def refresh_comparison(experiments, sweep, figures, ref, comparators, title, has_impl, *, panels):
+    kind = sweep.kind
+    params = experiments[0]["params"]
+    slug = trend.comparison_slug(params, ref)
     settings = dict(
-        sweep=sweep, plot_title=title, slug=title.lower().replace(" – ", "_").replace(" ", "_"),
+        sweep=sweep, plot_title=title, slug=slug, das_algo=ref,
         n_sims=int(params.get("N_sim", 100)), fig_dir=figures, filter_outliers=False,
         outlier_method="nstd", n_std=3, iqr_k=1.5,
     )
     if kind == "treatment_cost":
         trend._run_treatment_cost_plots(experiments, comparators, **settings)
         return
+    methods = {method for method, _ in panels}
     summaries = trend._run_improvement_plots(
         experiments, comparators, **settings, separate_figures=False,
+        eval_methods=[method for method in trend.DEFAULT_EVAL_METHODS if method in methods],
     )
     if has_impl:
         summaries.update(trend._run_advantage_plots(
             experiments, comparators, **settings, separate_figures=False,
+            stz_variants=tuple((key, fn) for key, fn in trend.STZ_VARIANTS if key in methods),
         ))
     trend.plot_evaluation_panels(
         summaries, sweep=sweep, plot_title=title, fig_dir=figures,
-        out_stem=f"{kind}_{settings['slug']}_panels",
+        out_stem=f"{kind}_{settings['slug']}_panels", panels=panels,
+        vertical=panels == EXP_DEC_PANELS,
     )
-    if kind == "sample_frac":
-        ranking.plot_experiment_rankings(experiments, figures / "mean_rank_sample_frac")
+
+
+def remove_replaced_variant_outputs(destination: Path, published: list[Path]) -> None:
+    """Remove only old generated files with newly published replacements."""
+    folders = set()
+    for panel in published:
+        if not panel.name.endswith("_panels.pdf"):
+            continue
+        for variant in trend.DAS_ACTIONS:
+            suffix = f"_{variant}_"
+            if suffix not in panel.name:
+                continue
+            old_root = destination / variant
+            old_dir = old_root / panel.parent.relative_to(destination)
+            old_panel = old_dir / panel.name.replace(suffix, "_", 1)
+            if old_panel.is_file() and old_panel.resolve() == old_panel:
+                old_panel.unlink()
+                if panel.with_name("plot_data.csv") in published:
+                    (old_dir / "plot_data.csv").unlink(missing_ok=True)
+                folders.update((old_dir, old_root))
+    for folder in sorted(folders, key=lambda p: -len(p.parts)):
+        if folder.is_dir() and not folder.is_symlink() and not any(folder.iterdir()):
+            folder.rmdir()
 
 
 def refresh_folder(
@@ -203,12 +266,15 @@ def refresh_folder(
         outputs = [path for path in figures.rglob("*") if path.suffix in {".pdf", ".csv"}]
         if not any(path.suffix == ".pdf" for path in outputs):
             raise ValueError("No figures were generated")
+        published = []
         for path in outputs:
             output = destination / path.relative_to(figures)
             output.parent.mkdir(parents=True, exist_ok=True)
             path.replace(output)
+            published.append(output)
             if output.name.endswith("_panels.pdf"):
                 trend.remove_single_evaluation_figures(output)
+        remove_replaced_variant_outputs(destination, published)
     return len(outputs)
 
 

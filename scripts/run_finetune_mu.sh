@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Permanent μ finetune over (dataset, target) pairs.
-# Writes/overwrites models in hparams/{dataset}/{target}.json (dast preserved).
+# Writes/overwrites models in hparams_separate/{dataset}/{target}.json (dast preserved).
 #
 # Usage:
 #   ./scripts/run_finetune_mu.sh
@@ -10,15 +10,20 @@
 #   DATASET=hillstrom TARGET=conversion ./scripts/run_finetune_mu.sh
 #       → single pair
 #
-# Optional: SAMPLE_FRAC SEED
+# Set MU_MODEL_TYPE for one model.
+# Tuning only: Hillstrom 20% (12,800), Criteo 10% of sklift percent10 (139,796).
 set -euo pipefail
 
 # Always run from repo root (this file lives in scripts/).
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
-SAMPLE_FRAC="${SAMPLE_FRAC:-1}"
 SEED="${SEED:-42}"
+
+model_args=()
+if [[ -n "${MU_MODEL_TYPE:-}" ]]; then
+    model_args=(--mu_model_types "$MU_MODEL_TYPE")
+fi
 
 ALL_DATASETS=(hillstrom criteo)
 
@@ -60,7 +65,7 @@ build_pairs() {
 }
 
 build_pairs
-echo "[finetune_mu] pairs=${PAIRS_LIST[*]} sample_frac=${SAMPLE_FRAC} seed=${SEED}"
+echo "[finetune_mu] pairs=${PAIRS_LIST[*]} seed=${SEED}"
 
 fail_count=0
 for pair in "${PAIRS_LIST[@]}"; do
@@ -73,8 +78,7 @@ for pair in "${PAIRS_LIST[@]}"; do
     if python finetune_mu.py \
         --dataset "${DATASET}" \
         --target "${TARGET}" \
-        --sample_frac "${SAMPLE_FRAC}" \
-        --seed "${SEED}"
+        --seed "${SEED}" "${model_args[@]}"
     then
         echo "[finetune_mu] DONE  ${DATASET}/${TARGET}"
     else

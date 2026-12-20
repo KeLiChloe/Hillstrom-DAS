@@ -8,6 +8,9 @@ import matplotlib.colors as mcolors
 # Colors (8-digit hex includes alpha)
 # ------------------------------------------------------------------
 DEFAULT_COLORS = {
+    "dast-logistic-action": "#165A86",
+    "dast-dim-action": "#A52963",
+    "dast-dr-action": "#11856D",
     "kmeans-standard": "#FFD22FAF",
     "kmeans-dams": "#C9A000AF",
     "gmm-standard": "#006135AF",
@@ -22,12 +25,22 @@ DEFAULT_COLORS = {
     "dr_learner": "#7A5CFFAF",
     "policy_tree": "#9E9E9E",
     "causal_forest": "#0097A7AF",
+    "causal_forest_100": "#0097A7AF",
+    "causal_forest_1000": "#225271",
+    "uniform_mens_email": "#4D5057",
+    "uniform_womens_email": "#8A6477",
+    "uniform_control": "#4D5057",
+    "uniform_treatment": "#8A6477",
+    "uniform_no_email": "#00855D",
 }
 
 # ------------------------------------------------------------------
 # Display labels
 # ------------------------------------------------------------------
 LABEL_MAP = {
+    "dast-logistic-action": "DAS (Logistic)",
+    "dast-dim-action": "DAS (DiM)",
+    "dast-dr-action": "DAS (DR)",
     "kmeans-standard": "K-Means",
     "kmeans-dams": "K-Means + DAMS",
     "gmm-standard": "GMM",
@@ -42,6 +55,13 @@ LABEL_MAP = {
     "dr_learner": "DR-Learner",
     "policy_tree": "Policy Tree",
     "causal_forest": "Causal Forest",
+    "causal_forest_100": "Causal Forest (100 trees)",
+    "causal_forest_1000": "Causal Forest (1000 trees)",
+    "uniform_mens_email": "All Men's Email",
+    "uniform_womens_email": "All Women's Email",
+    "uniform_control": "All Control",
+    "uniform_treatment": "All Treatment",
+    "uniform_no_email": "No Email",
 }
 
 # Pickle / run_sims.py keys -> DEFAULT_COLORS keys
@@ -69,6 +89,9 @@ EXTRA_LABEL_MAP = {
 }
 
 PREFERRED_ORDER = [
+    "DAS (Logistic)",
+    "DAS (DiM)",
+    "DAS (DR)",
     "Random",
     "K-Means",
     "K-Means + DAMS",
@@ -78,11 +101,18 @@ PREFERRED_ORDER = [
     "CLR + DAMS",
     "MST",
     "Causal Forest",
+    "Causal Forest (100 trees)",
+    "Causal Forest (1000 trees)",
     "T-Learner",
     "S-Learner",
     "X-Learner",
     "DR-Learner",
     "Policy Tree",
+    "No Email",
+    "All Men's Email",
+    "All Women's Email",
+    "All Control",
+    "All Treatment",
     "DAST (old)",
 ]
 

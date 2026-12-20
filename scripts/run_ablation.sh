@@ -1,21 +1,19 @@
 #!/usr/bin/env bash
 # DAMS ablation: segment baselines ± DAMS M-selection vs DAST.
-# Default: Criteo conversion, sample_frac=0.025 (~N=35k on percent10 base).
+# Default: Criteo conversion, sample_frac=0.025 (N=31,454 from the experiment pool).
 set -euo pipefail
 
 # Always run from repo root (this file lives in scripts/).
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
-EXP_ROOT="${EXP_ROOT:-exp_aug/ablation}"
+EXP_ROOT="${EXP_ROOT:-exp_fixed_split/ablation}"
 DATASET="${DATASET:-criteo}"
 TARGET="${TARGET:-conversion}"
 SAMPLE_FRAC="${SAMPLE_FRAC:-0.025}"
 PILOT_FRAC="${PILOT_FRAC:-0.40}"
 MU_MODEL_TYPE="${MU_MODEL_TYPE:-lightgbm_reg}"
-META_LEARNER_MU_MODEL_TYPE="${META_LEARNER_MU_MODEL_TYPE:-mlp_reg}"
-VALUE_TYPE_DAST="${VALUE_TYPE_DAST:-hybrid}"
-VALUE_TYPE_DAMS="${VALUE_TYPE_DAMS:-hybrid}"
+VALUE_TYPE="${VALUE_TYPE:-auto}"
 ACTION_METHOD="${ACTION_METHOD:-diff_in_means}"
 TREATMENT_COST="${TREATMENT_COST:-0}"
 SEED_SEQUENCE="${SEED_SEQUENCE:-1088}"
@@ -35,7 +33,7 @@ ALGO_LIST=(
 OUTDIR="${EXP_ROOT}/${DATASET}/${TARGET}/${MU_MODEL_TYPE}"
 mkdir -p "${OUTDIR}"
 
-# Tag = percent of loader base: 0.05→005, 0.025→002.5 (same rule as scripts/run_sample_frac.sh).
+# Tag = percent of the experiment pool: 0.05→005, 0.025→002.5 (same rule as scripts/run_sample_frac.sh).
 sample_tag=$(awk -v f="${SAMPLE_FRAC}" 'BEGIN {
     pct = f * 100.0
     if (pct == int(pct)) printf "%03d", pct
@@ -54,9 +52,7 @@ fi
 echo "[RUN ] sample_frac=${SAMPLE_FRAC} -> ${outpath}"
 python run_sims.py \
     --mu_model_type "${MU_MODEL_TYPE}" \
-    --meta_learner_mu_model_type "${META_LEARNER_MU_MODEL_TYPE}" \
-    --value_type_dast "${VALUE_TYPE_DAST}" \
-    --value_type_dams "${VALUE_TYPE_DAMS}" \
+    --value_type "${VALUE_TYPE}" \
     --seed_sequence "${SEED_SEQUENCE}" \
     --dataset "${DATASET}" \
     --target "${TARGET}" \

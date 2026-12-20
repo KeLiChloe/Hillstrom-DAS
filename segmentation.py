@@ -9,6 +9,7 @@ from estimation import estimate_segment_policy
 from clr import CLRSeg, clr_bic_score
 from mst import MSTree
 
+DEFAULT_M_CANDIDATES = tuple(range(1, 9))
 
 
 class BaseSegmentation:
@@ -92,7 +93,7 @@ def run_kmeans_segmentation(X_pilot, M_candidates, random_state):
 
         score = kmeans_silhouette_score(seg_model=seg, X_pilot=X_pilot)
 
-        if score > best_score:
+        if best_seg is None or score > best_score:
             best_score = score
             best_M = M
             best_seg = seg
@@ -757,7 +758,7 @@ def run_mst_dams(
     min_leaf_size,
     value_type_dams,
     action_method,
-    n_folds: int = 1,
+    n_folds: int = 5,
     cv_random_state: int = 0,
     treatment_cost: float = 0.0,
 ):
@@ -796,69 +797,38 @@ def run_mst_dams(
 
     print(f"Candidate thresholds computed for {d} features.")
 
-    # Per-fold cache: depth -> unpruned MSTree built on that fold's train set
-    tree_cache_by_fold = {fold_id: {} for fold_id in range(len(fold_splits))}
-
+    depths = {M: int(np.ceil(np.log2(M))) for M in M_candidates}
+    max_depth = max(depths.values())
+    scores = {M: [] for M in depths}
     best_M = None
     best_score = -np.inf
     cv_label = _dams_cv_label(n_folds)
 
     print(f"\nTesting M candidates for MST with {cv_label} DAMS: {list(M_candidates)}")
-    for M in M_candidates:
-        if M == 1:
-            depth = 0
-        else:
-            depth = int(np.ceil(np.log2(M)))
-
-        fold_scores = []
-        for fold_id, (tr_idx, va_idx) in enumerate(fold_splits):
-            X_tr = X_pilot[tr_idx]
-            D_tr = D_pilot[tr_idx]
-            y_tr = y_pilot[tr_idx]
-            Gamma_tr = Gamma_pilot[tr_idx]
-
-            fold_cache = tree_cache_by_fold[fold_id]
-            if depth not in fold_cache:
-                tree_original = MSTree(
-                    x=X_tr,
-                    y=y_tr,
-                    D=D_tr,
-                    candidate_thresholds=H_full,
-                    min_leaf_size=min_leaf_size,
-                    max_depth=depth,
-                    epsilon=0.0,
-                )
-                tree_original.build()
-                fold_cache[depth] = tree_original
-
-            tree = fold_cache[depth].copy()
+    for tr_idx, va_idx in fold_splits:
+        X_tr, X_val = X_pilot[tr_idx], X_pilot[va_idx]
+        D_tr, D_val = D_pilot[tr_idx], D_pilot[va_idx]
+        y_tr, y_val = y_pilot[tr_idx], y_pilot[va_idx]
+        Gamma_tr, Gamma_val = Gamma_pilot[tr_idx], Gamma_pilot[va_idx]
+        full_tree = MSTree(
+            X_tr, y_tr, D_tr, H_full, min_leaf_size, max_depth=max_depth,
+        )
+        full_tree.build()
+        for M, depth in depths.items():
+            # Depth truncation retains the original candidate definition for M.
+            tree = full_tree.at_depth(depth)
             tree.prune_to_M(M)
-
-            labels_train = tree.assign(X_tr)
             action_M = estimate_segment_policy(
-                X_tr,
-                y_tr,
-                D_tr,
-                labels_train,
-                method=action_method,
-                Gamma=Gamma_tr,
+                X_tr, y_tr, D_tr, tree.assign(X_tr), method=action_method,
+                Gamma=Gamma_tr, treatment_cost=treatment_cost,
+            )
+            scores[M].append(float(dams_score(
+                seg_model=tree, X_val=X_val, D_val=D_val, y_val=y_val,
+                Gamma_val=Gamma_val, action=action_M, value_type_dams=value_type_dams,
                 treatment_cost=treatment_cost,
-            )
-            fold_scores.append(
-                float(
-                    dams_score(
-                        seg_model=tree,
-                        X_val=X_pilot[va_idx],
-                        D_val=D_pilot[va_idx],
-                        y_val=y_pilot[va_idx],
-                        Gamma_val=Gamma_pilot[va_idx],
-                        action=action_M,
-                        value_type_dams=value_type_dams,
-                        treatment_cost=treatment_cost,
-                    )
-                )
-            )
+            )))
 
+    for M, fold_scores in scores.items():
         score_M = float(np.mean(fold_scores))
         print(
             f"  M={M}: mean DAMS={score_M:.6f} "
@@ -882,7 +852,7 @@ def run_mst_dams(
         D=D_pilot,
         candidate_thresholds=H_full,
         min_leaf_size=min_leaf_size,
-        max_depth=0 if best_M == 1 else int(np.ceil(np.log2(best_M))),
+        max_depth=depths[best_M],
         epsilon=0.0,
     )
     tree_final.build()

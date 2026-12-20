@@ -1,0 +1,793 @@
+evaluation_method,comparator,comparator_label,sample_frac,sample_size,mean_pct,ci_half_width_pct,ci_lower_pct,ci_upper_pct,n_simulations,sweep_parameter,fixed_pilot_frac,dataset,plot_title,figure_stem
+dual_dr,kmeans,K-Means,0.5,25600,2.0431404796260932,0.7798680729202295,1.2632724067058638,2.8230085525463227,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,gmm,GMM,0.5,25600,1.9362159471519682,0.6618997096884172,1.274316237463551,2.5981156568403856,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,clr,CLR,0.5,25600,6.2479983451105054,7.0707993588756315,-0.822801013765126,13.318797703986137,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,mst,MST,0.5,25600,1.292971105520376,0.5893814700634464,0.7035896354569297,1.8823525755838224,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,causal_forest_100,Causal Forest (100 trees),0.5,25600,4.327613486429121,0.5062444040802092,3.8213690823489124,4.83385789050933,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,causal_forest_1000,Causal Forest (1000 trees),0.5,25600,2.86891910126411,0.4031060224169939,2.465813078847116,3.2720251236811038,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,t_learner,T-Learner,0.5,25600,-0.969775632009129,0.43075528214731185,-1.4005309141564408,-0.5390203498618171,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,s_learner,S-Learner,0.5,25600,1.2001191200315917,0.7472185547627742,0.4529005652688175,1.9473376747943658,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,x_learner,X-Learner,0.5,25600,-0.5653802879820412,0.4497989250839836,-1.0151792130660249,-0.1155813628980576,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,dr_learner,DR-Learner,0.5,25600,1.0427118340963792,0.5511649044388247,0.49154692965755453,1.593876738535204,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,policytree,Policy Tree,0.5,25600,2.2169196172887347,0.8318421753654685,1.3850774419232663,3.048761792654203,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,kmeans,K-Means,0.75,38400,1.7279340836720487,0.5801421632458028,1.147791920426246,2.3080762469178513,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,gmm,GMM,0.75,38400,1.4731855814149064,0.9704185433821508,0.5027670380327556,2.4436041247970572,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,clr,CLR,0.75,38400,2.35285569726174,2.3495847565778427,0.0032709406838971056,4.702440453839582,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,mst,MST,0.75,38400,0.7842050746362041,0.3723323736280867,0.41187270100811746,1.1565374482642907,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,causal_forest_100,Causal Forest (100 trees),0.75,38400,4.65192518467494,0.7259647693029327,3.925960415372007,5.377889953977872,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,causal_forest_1000,Causal Forest (1000 trees),0.75,38400,3.4211700692727263,0.7081745089860659,2.7129955602866604,4.1293445782587925,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,t_learner,T-Learner,0.75,38400,-0.9887466918747886,0.37118621964172216,-1.3599329115165109,-0.6175604722330664,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,s_learner,S-Learner,0.75,38400,0.6217672947437627,0.5000325879239952,0.1217347068197675,1.1217998826677578,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,x_learner,X-Learner,0.75,38400,-0.505947558563793,0.4079640796079109,-0.913911638171704,-0.09798347895588211,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,dr_learner,DR-Learner,0.75,38400,0.7732688352811465,0.41040577108343057,0.36286306419771597,1.183674606364577,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,policytree,Policy Tree,0.75,38400,1.4356093862450128,0.7022295545442777,0.7333798317007351,2.1378389407892904,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,kmeans,K-Means,1.0,51200,1.252113355311965,0.717048499528028,0.535064855783937,1.969161854839993,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,gmm,GMM,1.0,51200,1.136168342595995,0.7203244487855054,0.4158438938104896,1.8564927913815004,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,clr,CLR,1.0,51200,1.0036606305132199,0.8205941161056896,0.1830665144075303,1.8242547466189094,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,mst,MST,1.0,51200,0.2214668180447866,0.7724011024297095,-0.5509342843849229,0.9938679204744961,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,causal_forest_100,Causal Forest (100 trees),1.0,51200,4.840808371371321,0.8693812171430286,3.9714271542282926,5.71018958851435,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,causal_forest_1000,Causal Forest (1000 trees),1.0,51200,3.5635059560305193,0.6491784426343443,2.914327513396175,4.212684398664864,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,t_learner,T-Learner,1.0,51200,-0.8971761952631827,0.749739569059101,-1.6469157643222836,-0.1474366262040817,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,s_learner,S-Learner,1.0,51200,0.8315078414969025,0.5905062611737368,0.24100158032316565,1.4220141026706394,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,x_learner,X-Learner,1.0,51200,-0.7513082871888954,0.8958038931359585,-1.647112180324854,0.14449560594706312,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,dr_learner,DR-Learner,1.0,51200,0.26316617052535757,0.45917502152282047,-0.1960088509974629,0.722341192048178,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,policytree,Policy Tree,1.0,51200,1.2072129168472885,0.6831493307786196,0.5240635860686689,1.890362247625908,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,kmeans,K-Means,1.25,64000,0.9421072636591324,0.4813547133935768,0.4607525502655556,1.4234619770527093,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,gmm,GMM,1.25,64000,0.721720337894146,0.39241460039303927,0.32930573750110675,1.1141349382871852,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,clr,CLR,1.25,64000,0.806661356125912,0.2443175377515766,0.5623438183743354,1.0509788938774887,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,mst,MST,1.25,64000,0.4985806906243943,0.45403965819638853,0.04454103242800578,0.9526203488207828,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,causal_forest_100,Causal Forest (100 trees),1.25,64000,4.947024304027884,0.42623730979696633,4.520786994230917,5.37326161382485,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,causal_forest_1000,Causal Forest (1000 trees),1.25,64000,3.961165117899458,0.623022130195786,3.338142987703672,4.584187248095244,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,t_learner,T-Learner,1.25,64000,-0.7231043785510965,0.2298770912059014,-0.9529814697569979,-0.49322728734519516,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,s_learner,S-Learner,1.25,64000,0.5946402512114951,0.4288630148898317,0.1657772363216634,1.0235032661013268,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,x_learner,X-Learner,1.25,64000,-0.5229520055863599,0.42996852486789294,-0.9529205304542528,-0.09298348071846696,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,dr_learner,DR-Learner,1.25,64000,0.3149391554000484,0.3287302069563745,-0.013791051556326095,0.6436693623564229,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dual_dr,policytree,Policy Tree,1.25,64000,0.9978042300485055,0.8190512220680543,0.17875300798045124,1.8168554521165596,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dual_dr
+dr,kmeans,K-Means,0.5,25600,1.5932452334559835,1.49134572826444,0.10189950519154345,3.0845909617204237,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,gmm,GMM,0.5,25600,0.7653284383255907,1.4326340935521862,-0.6673056552265955,2.197962531877777,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,clr,CLR,0.5,25600,4.815950867001565,7.653049870603835,-2.83709900360227,12.469000737605398,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,mst,MST,0.5,25600,0.6200447279023581,1.2102797459479469,-0.5902350180455888,1.8303244738503048,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,causal_forest_100,Causal Forest (100 trees),0.5,25600,6.51569675739789,1.3614486796693752,5.154248077728515,7.8771454370672656,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,causal_forest_1000,Causal Forest (1000 trees),0.5,25600,4.525232124210557,1.0451277915142296,3.4801043326963277,5.5703599157247865,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,t_learner,T-Learner,0.5,25600,2.359834941931692,1.1464522163683983,1.2133827255632936,3.5062871583000903,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,s_learner,S-Learner,0.5,25600,0.4899804598547034,1.267363976506741,-0.7773835166520376,1.7573444363614446,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,x_learner,X-Learner,0.5,25600,0.8304320119599553,1.0622245229068303,-0.23179251094687503,1.8926565348667856,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,dr_learner,DR-Learner,0.5,25600,2.1327681925644275,1.6357080141537974,0.4970601784106301,3.768476206718225,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,policytree,Policy Tree,0.5,25600,3.192053770168059,1.6971776978479813,1.4948760723200778,4.889231468016041,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,kmeans,K-Means,0.75,38400,2.102043986049961,1.1127683027108033,0.9892756833391576,3.214812288760764,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,gmm,GMM,0.75,38400,1.257507518997775,1.9980005185032754,-0.7404929995055005,3.25550803750105,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,clr,CLR,0.75,38400,0.6484993053829713,2.924288856603017,-2.275789551220046,3.5727881619859883,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,mst,MST,0.75,38400,-0.2460068874809259,1.8545685634494786,-2.1005754509304047,1.6085616759685528,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,causal_forest_100,Causal Forest (100 trees),0.75,38400,6.124553942225754,1.7884806199610013,4.3360733222647525,7.9130345621867555,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,causal_forest_1000,Causal Forest (1000 trees),0.75,38400,4.713902485240132,1.827603328212844,2.8862991570272873,6.541505813452976,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,t_learner,T-Learner,0.75,38400,1.1085491702376915,1.3850355100251552,-0.27648633978746373,2.4935846802628467,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,s_learner,S-Learner,0.75,38400,0.002868757774273173,1.5373131539663365,-1.5344443961920633,1.5401819117406097,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,x_learner,X-Learner,0.75,38400,0.4483412870096553,1.3001200925994791,-0.8517788055898239,1.7484613796091344,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,dr_learner,DR-Learner,0.75,38400,1.430417261986954,1.083947602551623,0.3464696594353309,2.514364864538577,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,policytree,Policy Tree,0.75,38400,1.779022061811759,1.1197282390182053,0.6592938227935536,2.898750300829964,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,kmeans,K-Means,1.0,51200,0.6715781452023778,0.9639891373513624,-0.2924109921489846,1.6355672825537402,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,gmm,GMM,1.0,51200,0.27332987124292163,1.1865579573511134,-0.9132280861081917,1.4598878285940349,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,clr,CLR,1.0,51200,0.0162999441308797,1.0296028546671192,-1.0133029105362394,1.045902798797999,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,mst,MST,1.0,51200,0.3546496198633141,1.7117637380410078,-1.3571141181776936,2.066413357904322,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,causal_forest_100,Causal Forest (100 trees),1.0,51200,6.094443854122687,1.7648918633703514,4.329551990752336,7.859335717493039,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,causal_forest_1000,Causal Forest (1000 trees),1.0,51200,4.6909395828110565,1.3833282677688206,3.307611315042236,6.0742678505798775,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,t_learner,T-Learner,1.0,51200,0.45686772120058156,1.549001142300418,-1.0921334210998364,2.0058688635009996,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,s_learner,S-Learner,1.0,51200,-0.1392673583782353,1.093033403394409,-1.2323007617726442,0.9537660450161736,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,x_learner,X-Learner,1.0,51200,-0.6528188975752657,1.6423301699644,-2.2951490675396657,0.9895112723891343,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,dr_learner,DR-Learner,1.0,51200,0.6053457750242411,1.3073927687558022,-0.7020469937315611,1.9127385437800433,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,policytree,Policy Tree,1.0,51200,1.449567810351552,1.2744062722361116,0.17516153811544033,2.7239740825876635,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,kmeans,K-Means,1.25,64000,1.3279017158404087,0.4310707631231771,0.8968309527172316,1.7589724789635859,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,gmm,GMM,1.25,64000,0.6478922119423682,0.67505302624811,-0.0271608143057418,1.3229452381904783,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,clr,CLR,1.25,64000,0.4722021656372431,0.6392196221875059,-0.16701745655026284,1.111421787824749,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,mst,MST,1.25,64000,0.4312946661795358,0.5067769117449429,-0.07548224556540706,0.9380715779244787,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,causal_forest_100,Causal Forest (100 trees),1.25,64000,6.680311494628792,1.2325031434921927,5.447808351136599,7.9128146381209845,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,causal_forest_1000,Causal Forest (1000 trees),1.25,64000,5.345163284121267,1.3537237480110451,3.991439536110222,6.698887032132312,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,t_learner,T-Learner,1.25,64000,0.9390029249846826,0.9047233284448096,0.034279596539873,1.8437262534294923,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,s_learner,S-Learner,1.25,64000,0.24485417167209186,0.3471821892562275,-0.10232801758413565,0.5920363609283193,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,x_learner,X-Learner,1.25,64000,0.014818170354874724,0.9761872050347189,-0.9613690346798441,0.9910053753895937,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,dr_learner,DR-Learner,1.25,64000,1.00701761358622,0.6141162705974013,0.39290134298881885,1.6211338841836214,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+dr,policytree,Policy Tree,1.25,64000,1.869699936688643,1.6151792628668693,0.2545206738217738,3.4848791995555124,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_dr
+stz,kmeans,K-Means,0.5,25600,1.6802005752825835,1.43094121478855,0.2492593604940334,3.111141790071134,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,gmm,GMM,0.5,25600,0.8995333752103956,1.4255780902086,-0.5260447149982044,2.3251114654189955,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,clr,CLR,0.5,25600,4.894276119439846,7.714131456729227,-2.819855337289381,12.608407576169073,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,mst,MST,0.5,25600,0.6939863351081642,1.1975290689202316,-0.5035427338120674,1.8915154040283957,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,causal_forest_100,Causal Forest (100 trees),0.5,25600,6.604451185152147,1.3244825983349267,5.279968586817221,7.928933783487073,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,causal_forest_1000,Causal Forest (1000 trees),0.5,25600,4.6645109922781485,1.0160224512273288,3.6484885410508197,5.680533443505477,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,t_learner,T-Learner,0.5,25600,2.345459551260946,1.085387317502621,1.2600722337583252,3.430846868763567,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,s_learner,S-Learner,0.5,25600,0.5484241341443079,1.2436904705990721,-0.6952663364547642,1.79211460474338,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,x_learner,X-Learner,0.5,25600,0.8187207524118965,1.0090507154216442,-0.1903299630097477,1.8277714678335406,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,dr_learner,DR-Learner,0.5,25600,2.2383807580014654,1.701557439819561,0.5368233181819044,3.9399381978210264,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,policytree,Policy Tree,0.5,25600,3.259449009022035,1.7032164020569438,1.5562326069650914,4.962665411078979,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,kmeans,K-Means,0.75,38400,2.1721621186786164,1.1713644817443278,1.0007976369342886,3.343526600422944,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,gmm,GMM,0.75,38400,1.2600369324106744,2.0204530538885863,-0.7604161214779119,3.2804899862992607,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,clr,CLR,0.75,38400,0.4902745409463987,2.9143258243984427,-2.424051283452044,3.4046003653448413,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,mst,MST,0.75,38400,-0.35800715098748137,1.9477627127023402,-2.3057698636898216,1.5897555617148589,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,causal_forest_100,Causal Forest (100 trees),0.75,38400,6.181212526945645,1.891604240106509,4.289608286839136,8.072816767052153,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,causal_forest_1000,Causal Forest (1000 trees),0.75,38400,4.6557191378231435,1.8957471800506005,2.7599719577725432,6.551466317873744,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,t_learner,T-Learner,0.75,38400,1.1874209976744865,1.5027588643892411,-0.3153378667147546,2.6901798620637276,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,s_learner,S-Learner,0.75,38400,-0.10930267848070294,1.584634874840077,-1.6939375533207799,1.475332196359374,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,x_learner,X-Learner,0.75,38400,0.42866140300602573,1.3064296098126582,-0.8777682068066325,1.735091012818684,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,dr_learner,DR-Learner,0.75,38400,1.3096513752371632,1.0825409046222099,0.22711047061495337,2.392192279859373,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,policytree,Policy Tree,0.75,38400,1.777137127641498,1.1389383165082672,0.6381988111332308,2.916075444149765,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,kmeans,K-Means,1.0,51200,0.6833842838669053,0.9453371590038631,-0.26195287513695775,1.6287214428707684,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,gmm,GMM,1.0,51200,0.4305610105156909,1.191579542113702,-0.7610185315980111,1.622140552629393,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,clr,CLR,1.0,51200,0.012410709072569486,1.035893107640478,-1.0234823985679085,1.0483038167130476,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,mst,MST,1.0,51200,0.40184958182720826,1.6299446089984069,-1.2280950271711986,2.031794190825615,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,causal_forest_100,Causal Forest (100 trees),1.0,51200,6.092952369146744,1.8271024599613892,4.265849909185355,7.920054829108133,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,causal_forest_1000,Causal Forest (1000 trees),1.0,51200,4.6211358181852376,1.4821814260108621,3.1389543921743757,6.1033172441960994,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,t_learner,T-Learner,1.0,51200,0.48718269734249137,1.5056897850703708,-1.0185070877278795,1.992872482412862,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,s_learner,S-Learner,1.0,51200,-0.13731527196626225,1.0943907758532552,-1.2317060478195174,0.9570755038869929,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,x_learner,X-Learner,1.0,51200,-0.6500585201150121,1.5970541014253004,-2.2471126215403125,0.9469955813102883,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,dr_learner,DR-Learner,1.0,51200,0.62531439151198,1.2245232978745713,-0.5992089063625913,1.8498376893865514,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,policytree,Policy Tree,1.0,51200,1.550980986623285,1.3207339570272567,0.23024702959602839,2.8717149436505416,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,kmeans,K-Means,1.25,64000,1.4306646471792634,0.4123028722126557,1.0183617749666078,1.842967519391919,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,gmm,GMM,1.25,64000,0.6832289566521762,0.7046350000762089,-0.02140604342403274,1.3878639567283853,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,clr,CLR,1.25,64000,0.5221455132353277,0.6199496286643541,-0.09780411542902645,1.1420951418996816,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,mst,MST,1.25,64000,0.46752721582722306,0.5463330393542322,-0.0788058235270091,1.0138602551814553,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,causal_forest_100,Causal Forest (100 trees),1.25,64000,6.803930750736285,1.1943056840962474,5.609625066640038,7.998236434832532,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,causal_forest_1000,Causal Forest (1000 trees),1.25,64000,5.469155473588277,1.3911842019970084,4.077971271591268,6.860339675585285,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,t_learner,T-Learner,1.25,64000,0.9988483646677548,0.8893128733727135,0.10953549129504137,1.8881612380404684,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,s_learner,S-Learner,1.25,64000,0.31907446530368033,0.34358114347753643,-0.0245066781738561,0.6626556087812168,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,x_learner,X-Learner,1.25,64000,0.07972366684371573,1.0007155328522463,-0.9209918660085306,1.0804391996959621,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,dr_learner,DR-Learner,1.25,64000,1.103655462531074,0.6960927037517354,0.40756275877933856,1.7997481662828094,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+stz,policytree,Policy Tree,1.25,64000,1.9646863017021794,1.6723400796132095,0.2923462220889699,3.6370263813153887,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (Logistic)",sample_frac_hillstrom_visit_dast-logistic-action_stz
+dual_dr,kmeans,K-Means,0.5,25600,2.0090883284844088,0.7786752231040552,1.2304131053803535,2.787763551588464,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,gmm,GMM,0.5,25600,1.902172322441479,0.6584466071977721,1.243725715243707,2.560618929639251,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,clr,CLR,0.5,25600,6.214251722962515,7.082793350582492,-0.8685416276199769,13.297045073545007,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,mst,MST,0.5,25600,1.2592314788504713,0.5929705639169575,0.6662609149335138,1.8522020427674288,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,causal_forest_100,Causal Forest (100 trees),0.5,25600,4.292957751126451,0.5202841600194376,3.7726735911070137,4.813241911145889,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,causal_forest_1000,Causal Forest (1000 trees),0.5,25600,2.8347967469053033,0.42606879553416355,2.40872795137114,3.2608655424394666,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,t_learner,T-Learner,0.5,25600,-1.002626406569046,0.4504913983945915,-1.4531178049636375,-0.5521350081744545,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,s_learner,S-Learner,0.5,25600,1.1664932916436044,0.7556809520805642,0.4108123395630402,1.9221742437241685,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,x_learner,X-Learner,0.5,25600,-0.5983032294698695,0.4752504437924942,-1.0735536732623636,-0.12305278567737526,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,dr_learner,DR-Learner,0.5,25600,1.0092528847665325,0.5725872965319966,0.43666558823453594,1.5818401812985292,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,policytree,Policy Tree,0.5,25600,2.1828893207875733,0.8355836397672487,1.3473056810203246,3.018472960554822,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,kmeans,K-Means,0.75,38400,1.6833710994920654,0.5404316909876942,1.1429394085043714,2.2238027904797595,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,gmm,GMM,0.75,38400,1.4292911489940012,0.9938285906882869,0.43546255830571434,2.423119739682288,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,clr,CLR,0.75,38400,2.3089723869367083,2.372758120287363,-0.06378573335065463,4.681730507224071,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,mst,MST,0.75,38400,0.7403217643111726,0.37160736919010545,0.36871439512106713,1.111929133501278,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,causal_forest_100,Causal Forest (100 trees),0.75,38400,4.6062531353363685,0.7133738595353035,3.892879275801065,5.319626994871672,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,causal_forest_1000,Causal Forest (1000 trees),0.75,38400,3.3760112674177494,0.6927095400775384,2.683301727340211,4.068720807495287,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,t_learner,T-Learner,0.75,38400,-1.0319300261210056,0.3547523450562473,-1.386682371177253,-0.6771776810647583,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,s_learner,S-Learner,0.75,38400,0.5778839844187311,0.4879604032894678,0.0899235811292633,1.065844387708199,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,x_learner,X-Learner,0.75,38400,-0.549315564083068,0.39814149951591377,-0.9474570635989819,-0.15117406456715426,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,dr_learner,DR-Learner,0.75,38400,0.7296738660779907,0.46180002188466696,0.2678738441933237,1.1914738879626576,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,policytree,Policy Tree,0.75,38400,1.391277799025274,0.6824925921846973,0.7087852068405768,2.073770391209971,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,kmeans,K-Means,1.0,51200,1.2442354873897992,0.7329154708244453,0.5113200165653539,1.9771509582142444,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,gmm,GMM,1.0,51200,1.128451028732471,0.7564075660229586,0.3720434627095124,1.8848585947554295,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,clr,CLR,1.0,51200,0.9958903637863706,0.8447977367084312,0.15109262707793947,1.840688100494802,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,mst,MST,1.0,51200,0.213889543752108,0.8138535723424077,-0.5999640285902997,1.0277431160945159,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,causal_forest_100,Causal Forest (100 trees),1.0,51200,4.832963139325455,0.9192380139590405,3.913725125366414,5.752201153284495,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,causal_forest_1000,Causal Forest (1000 trees),1.0,51200,3.5555856662574397,0.6880242684835698,2.86756139777387,4.243609934741009,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,t_learner,T-Learner,1.0,51200,-0.9046741137027919,0.7907550488982464,-1.6954291626010383,-0.1139190648045455,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,s_learner,S-Learner,1.0,51200,0.8237430947895096,0.6224550121231264,0.2012880826663832,1.446198106912636,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,x_learner,X-Learner,1.0,51200,-0.7587202024552597,0.9404461375161831,-1.699166339971443,0.18172593506092338,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,dr_learner,DR-Learner,1.0,51200,0.25545306259453,0.500795578312156,-0.24534251571762605,0.756248640906686,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,policytree,Policy Tree,1.0,51200,1.1994969289483641,0.7218339353647906,0.47766299358357356,1.9213308643131546,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,kmeans,K-Means,1.25,64000,0.8487963684722416,0.5758408386131353,0.2729555298591063,1.424637207085377,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,gmm,GMM,1.25,64000,0.6284400120245915,0.4552888632614497,0.17315114876314186,1.0837288752860412,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,clr,CLR,1.25,64000,0.7132987220159211,0.33534629958219087,0.3779524224337303,1.048645021598112,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,mst,MST,1.25,64000,0.40519818164870514,0.4214491602716621,-0.01625097862295699,0.8266473419203673,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,causal_forest_100,Causal Forest (100 trees),1.25,64000,4.8497118949156635,0.4548544382709856,4.394857456644678,5.304566333186649,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,causal_forest_1000,Causal Forest (1000 trees),1.25,64000,3.8645566300019216,0.5954155004233294,3.269141129578592,4.459972130425251,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,t_learner,T-Learner,1.25,64000,-0.8151780415251725,0.265754249878775,-1.0809322914039474,-0.5494237916463975,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,s_learner,S-Learner,1.25,64000,0.5012915772540194,0.43374082130423214,0.06755075594978727,0.9350323985582516,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,x_learner,X-Learner,1.25,64000,-0.6154100935739432,0.3876982269207644,-1.0031083204947076,-0.22771186665317877,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,dr_learner,DR-Learner,1.25,64000,0.22178798487045168,0.3089269389443256,-0.08713895407387393,0.5307149238147773,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dual_dr,policytree,Policy Tree,1.25,64000,0.9038324203813891,0.779699270318477,0.12413315006291215,1.683531690699866,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dual_dr
+dr,kmeans,K-Means,0.5,25600,1.5624054903118918,1.509435242006177,0.05297024830571484,3.0718407323180688,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,gmm,GMM,0.5,25600,0.735527690194527,1.478789708815915,-0.743262018621388,2.214317399010442,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,clr,CLR,0.5,25600,4.78461808912382,7.659957318686357,-2.8753392295625364,12.444575407810177,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,mst,MST,0.5,25600,0.5925860103297484,1.3546072354276089,-0.7620212250978604,1.9471932457573573,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,causal_forest_100,Causal Forest (100 trees),0.5,25600,6.485973210561323,1.4768889265431713,5.009084284018151,7.962862137104494,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,causal_forest_1000,Causal Forest (1000 trees),0.5,25600,4.495139198967059,1.1454603037096622,3.3496788952573966,5.6405995026767215,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,t_learner,T-Learner,0.5,25600,2.3314467797320786,1.2788865485941996,1.052560231137879,3.610333328326278,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,s_learner,S-Learner,0.5,25600,0.4597134303202053,1.2971454359749475,-0.8374320056547422,1.7568588662951528,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,x_learner,X-Learner,0.5,25600,0.8023976650866654,1.1963543144334485,-0.3939566493467831,1.9987519795201139,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,dr_learner,DR-Learner,0.5,25600,2.104281707143931,1.7248236559290695,0.3794580512148613,3.8291053630730003,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,policytree,Policy Tree,0.5,25600,3.162100415801133,1.754486554205417,1.407613861595716,4.91658697000655,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,kmeans,K-Means,0.75,38400,1.9443522164504634,1.1163079406012535,0.8280442758492099,3.060660157051717,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,gmm,GMM,0.75,38400,1.1015726440062577,2.0180970665507987,-0.916524422544541,3.1196697105570563,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,clr,CLR,0.75,38400,0.4916521622022657,2.8865352204658707,-2.394883058263605,3.3781873826681363,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,mst,MST,0.75,38400,-0.4028540306616316,1.7308686992439017,-2.1337227299055335,1.32801466858227,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,causal_forest_100,Causal Forest (100 trees),0.75,38400,5.95914779506858,1.7176715540062852,4.241476241062294,7.676819349074865,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,causal_forest_1000,Causal Forest (1000 trees),0.75,38400,4.550366178575702,1.7442282776774891,2.806137900898213,6.294594456253192,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,t_learner,T-Learner,0.75,38400,0.9533205587769338,1.4405189802503697,-0.48719842147343595,2.3938395390273035,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,s_learner,S-Learner,0.75,38400,-0.1539783854064325,1.4078973482594563,-1.5618757336658888,1.2539189628530238,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,x_learner,X-Learner,0.75,38400,0.29356831571629477,1.3252564901484076,-1.031688174432113,1.6188248058647023,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,dr_learner,DR-Learner,0.75,38400,1.2758429973084986,1.2309047122379924,0.044938285070506234,2.5067477095464907,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,policytree,Policy Tree,0.75,38400,1.6209172418646458,1.0547904204898457,0.5661268213748001,2.6757076623544913,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,kmeans,K-Means,1.0,51200,0.6613680396482823,0.9805534838869086,-0.31918544423862627,1.6419215235351907,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,gmm,GMM,1.0,51200,0.26431389495532315,1.2914999696158171,-1.027186074660494,1.5558138645711403,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,clr,CLR,1.0,51200,0.007013640013022293,1.1226703227549086,-1.1156566827418863,1.129683962767931,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,mst,MST,1.0,51200,0.3466331648311501,1.839171676763353,-1.492538511932203,2.185804841594503,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,causal_forest_100,Causal Forest (100 trees),1.0,51200,6.085835317600405,1.8977466685432316,4.188088649057173,7.983581986143637,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,causal_forest_1000,Causal Forest (1000 trees),1.0,51200,4.680834031966662,1.433175152788087,3.247658879178575,6.1140091847547495,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,t_learner,T-Learner,1.0,51200,0.4479074312799522,1.6343882785488408,-1.1864808472688886,2.082295709828793,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,s_learner,S-Learner,1.0,51200,-0.1484776917678255,1.1863673031439135,-1.334844994911739,1.037889611376088,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,x_learner,X-Learner,1.0,51200,-0.6607341051327497,1.77265601333507,-2.4333901184678197,1.1119219082023202,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,dr_learner,DR-Learner,1.0,51200,0.5962704010972344,1.4022258069218587,-0.8059554058246243,1.9984962080190931,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,policytree,Policy Tree,1.0,51200,1.4398069098531336,1.3278582733616122,0.11194863649152142,2.7676651832147456,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,kmeans,K-Means,1.25,64000,1.2072466370716557,0.6690212761216232,0.5382253609500325,1.876267913193279,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,gmm,GMM,1.25,64000,0.528049290934236,0.8442434436589735,-0.3161941527247375,1.3722927345932097,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,clr,CLR,1.25,64000,0.35226521289839524,0.7659078290570281,-0.4136426161586329,1.1181730419554234,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,mst,MST,1.25,64000,0.3122253323407691,0.8064377439247483,-0.4942124115839792,1.1186630762655174,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,causal_forest_100,Causal Forest (100 trees),1.25,64000,6.556387143464096,1.6337874130814845,4.922599730382611,8.19017455654558,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,causal_forest_1000,Causal Forest (1000 trees),1.25,64000,5.221570075130537,1.6192032943102423,3.6023667808202946,6.84077336944078,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,t_learner,T-Learner,1.25,64000,0.8183240449302135,0.9741496812137527,-0.15582563628353918,1.792473726143966,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,s_learner,S-Learner,1.25,64000,0.1256177439151682,0.6405707290212034,-0.5149529851060352,0.7661884729363716,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,x_learner,X-Learner,1.25,64000,-0.10543244785850125,0.9498368032618547,-1.055269251120356,0.8444043554033535,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,dr_learner,DR-Learner,1.25,64000,0.8869237163365434,0.8258240506314796,0.061099665705063866,1.712747766968023,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+dr,policytree,Policy Tree,1.25,64000,1.7455302904604304,1.4468552643732544,0.298675026087176,3.1923855548336846,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_dr
+stz,kmeans,K-Means,0.5,25600,1.6506372831018319,1.446574744657322,0.20406253844450983,3.097212027759154,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,gmm,GMM,0.5,25600,0.870740704302309,1.4604680307971016,-0.5897273264947926,2.331208735099411,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,clr,CLR,0.5,25600,4.864550181176695,7.722132737550128,-2.8575825563734325,12.586682918726822,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,mst,MST,0.5,25600,0.6677508538373401,1.3377139947685495,-0.6699631409312093,2.0054648486058895,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,causal_forest_100,Causal Forest (100 trees),0.5,25600,6.5762009169657345,1.4435681482327805,5.132632768732954,8.019769065198515,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,causal_forest_1000,Causal Forest (1000 trees),0.5,25600,4.635563209146698,1.1077934117911177,3.52776979735558,5.743356620937815,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,t_learner,T-Learner,0.5,25600,2.3182227350590248,1.2142833449537451,1.1039393901052796,3.53250608001277,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,s_learner,S-Learner,0.5,25600,0.5197326178266751,1.282130088916379,-0.7623974710897038,1.8018627067430542,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,x_learner,X-Learner,0.5,25600,0.7919265030421411,1.1430622243345971,-0.35113572129245607,1.934988727376738,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,dr_learner,DR-Learner,0.5,25600,2.2114103987688165,1.7910955085456066,0.4203148902232099,4.002505907314423,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,policytree,Policy Tree,0.5,25600,3.2310511475094845,1.7648661938652797,1.4661849536442049,4.995917341374764,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,kmeans,K-Means,0.75,38400,2.015611109211131,1.1924935356680384,0.8231175735430927,3.2081046448791692,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,gmm,GMM,0.75,38400,1.1051345338892546,2.0424673555874118,-0.9373328216981571,3.1476018894766664,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,clr,CLR,0.75,38400,0.3346209774518081,2.8757763288470883,-2.5411553513952803,3.2103973062988964,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,mst,MST,0.75,38400,-0.513660714482072,1.8329309288354148,-2.3465916433174865,1.3192702143533428,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,causal_forest_100,Causal Forest (100 trees),0.75,38400,6.016638865462074,1.8195588379658267,4.197080027496247,7.836197703427901,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,causal_forest_1000,Causal Forest (1000 trees),0.75,38400,4.493163768460805,1.809699038573353,2.6834647298874525,6.302862807034158,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,t_learner,T-Learner,0.75,38400,1.0330591796823816,1.5544580897146978,-0.5213989100323162,2.5875172693970794,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,s_learner,S-Learner,0.75,38400,-0.26495624197529355,1.4624527617262955,-1.727409003701589,1.197496519751002,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,x_learner,X-Learner,0.75,38400,0.2746506599684705,1.3168269370357544,-1.0421762770672838,1.591477597004225,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,dr_learner,DR-Learner,0.75,38400,1.156181350502028,1.2253266952486765,-0.06914534474664857,2.3815080457507047,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,policytree,Policy Tree,0.75,38400,1.6200155465996073,1.0746461774642802,0.5453693691353272,2.6946617240638875,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,kmeans,K-Means,1.0,51200,0.6766240791684615,0.950745825486067,-0.27412174631760555,1.6273699046545285,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,gmm,GMM,1.0,51200,0.42502876600845285,1.2926686700231311,-0.8676399040146783,1.717697436031584,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,clr,CLR,1.0,51200,0.0067264054356310455,1.1341412153284824,-1.1274148098928514,1.1408676207641135,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,mst,MST,1.0,51200,0.3973448836007604,1.7618603152269774,-1.364515431626217,2.159205198827738,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,causal_forest_100,Causal Forest (100 trees),1.0,51200,6.088217861735593,1.9625749091359106,4.125642952599683,8.050792770871503,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,causal_forest_1000,Causal Forest (1000 trees),1.0,51200,4.6146242847210095,1.5211737748755139,3.0934505098454954,6.135798059596524,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,t_learner,T-Learner,1.0,51200,0.48165509879187224,1.5861590174362128,-1.1045039186443406,2.067814116228085,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,s_learner,S-Learner,1.0,51200,-0.14291536680041475,1.194240402062423,-1.337155768862838,1.0513250352620083,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,x_learner,X-Learner,1.0,51200,-0.6544122939991077,1.7336510200052728,-2.3880633140043805,1.079238726006165,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,dr_learner,DR-Learner,1.0,51200,0.6197984596081767,1.3255877593451237,-0.705789299736947,1.9453862189533004,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,policytree,Policy Tree,1.0,51200,1.5447558774985026,1.36904409781475,0.17571177968375262,2.9137999753132524,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,kmeans,K-Means,1.25,64000,1.3001881440018914,0.6381762157394592,0.6620119282624323,1.9383643597413505,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,gmm,GMM,1.25,64000,0.5539927378189543,0.8955787176675579,-0.3415859798486036,1.4495714554865122,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,clr,CLR,1.25,64000,0.392738471197224,0.7688645375092636,-0.37612606631203965,1.1616030087064877,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,mst,MST,1.25,64000,0.3389156224179984,0.8342091637785021,-0.4952935413605037,1.1731247861965004,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,causal_forest_100,Causal Forest (100 trees),1.25,64000,6.669744075658728,1.6046345489984772,5.065109526660251,8.274378624657205,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,causal_forest_1000,Causal Forest (1000 trees),1.25,64000,5.3357860860114465,1.679455531575414,3.6563305544360327,7.01524161758686,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,t_learner,T-Learner,1.25,64000,0.8685897195270305,0.9676010744247393,-0.09901135489770885,1.8361907939517699,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,s_learner,S-Learner,1.25,64000,0.1903175298389709,0.6525452405262314,-0.46222771068726054,0.8428627703652023,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,x_learner,X-Learner,1.25,64000,-0.05031596036626992,0.9429657996399443,-0.9932817600062143,0.8926498392736744,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,dr_learner,DR-Learner,1.25,64000,0.9735368741734439,0.8371667100069861,0.13637016416645786,1.81070358418043,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+stz,policytree,Policy Tree,1.25,64000,1.8310352155781875,1.5359421355009277,0.29509308007725976,3.3669773510791154,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DiM)",sample_frac_hillstrom_visit_dast-dim-action_stz
+dual_dr,kmeans,K-Means,0.5,25600,1.9677042519284194,0.7535669506280873,1.214137301300332,2.7212712025565065,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,gmm,GMM,0.5,25600,1.8613600238186578,0.6698162004788681,1.1915438233397897,2.5311762242975258,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,clr,CLR,0.5,25600,6.173112801927015,7.093976227046795,-0.92086342511978,13.26708902897381,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,mst,MST,0.5,25600,1.21879805408934,0.6155788441791863,0.6032192099101537,1.8343768982685262,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,causal_forest_100,Causal Forest (100 trees),0.5,25600,4.25084325579807,0.5008365061541028,3.7500067496439677,4.751679761952174,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,causal_forest_1000,Causal Forest (1000 trees),0.5,25600,2.7929496918587513,0.35917169657835163,2.4337779952803995,3.152121388437103,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,t_learner,T-Learner,0.5,25600,-1.0426576258139748,0.42376785505619624,-1.466425480870171,-0.6188897707577785,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,s_learner,S-Learner,0.5,25600,1.1257265639274416,0.7490670154527241,0.3766595484747175,1.8747935793801658,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,x_learner,X-Learner,0.5,25600,-0.6379465025683229,0.506678828913387,-1.1446253314817099,-0.13126767365493586,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,dr_learner,DR-Learner,0.5,25600,0.968372085304005,0.5476609333914397,0.42071115191256525,1.5160330186954447,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,policytree,Policy Tree,0.5,25600,2.1415544082875537,0.8195560181194158,1.321998390168138,2.9611104264069694,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,kmeans,K-Means,0.75,38400,1.7279340836720487,0.5801421632458028,1.147791920426246,2.3080762469178513,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,gmm,GMM,0.75,38400,1.4731855814149064,0.9704185433821508,0.5027670380327556,2.4436041247970572,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,clr,CLR,0.75,38400,2.35285569726174,2.3495847565778427,0.0032709406838971056,4.702440453839582,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,mst,MST,0.75,38400,0.7842050746362041,0.3723323736280867,0.41187270100811746,1.1565374482642907,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,causal_forest_100,Causal Forest (100 trees),0.75,38400,4.65192518467494,0.7259647693029327,3.925960415372007,5.377889953977872,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,causal_forest_1000,Causal Forest (1000 trees),0.75,38400,3.4211700692727263,0.7081745089860659,2.7129955602866604,4.1293445782587925,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,t_learner,T-Learner,0.75,38400,-0.9887466918747886,0.37118621964172216,-1.3599329115165109,-0.6175604722330664,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,s_learner,S-Learner,0.75,38400,0.6217672947437627,0.5000325879239952,0.1217347068197675,1.1217998826677578,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,x_learner,X-Learner,0.75,38400,-0.505947558563793,0.4079640796079109,-0.913911638171704,-0.09798347895588211,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,dr_learner,DR-Learner,0.75,38400,0.7732688352811465,0.41040577108343057,0.36286306419771597,1.183674606364577,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,policytree,Policy Tree,0.75,38400,1.4356093862450128,0.7022295545442777,0.7333798317007351,2.1378389407892904,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,kmeans,K-Means,1.0,51200,1.2442354873897992,0.7329154708244453,0.5113200165653539,1.9771509582142444,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,gmm,GMM,1.0,51200,1.128451028732471,0.7564075660229586,0.3720434627095124,1.8848585947554295,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,clr,CLR,1.0,51200,0.9958903637863706,0.8447977367084312,0.15109262707793947,1.840688100494802,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,mst,MST,1.0,51200,0.213889543752108,0.8138535723424077,-0.5999640285902997,1.0277431160945159,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,causal_forest_100,Causal Forest (100 trees),1.0,51200,4.832963139325455,0.9192380139590405,3.913725125366414,5.752201153284495,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,causal_forest_1000,Causal Forest (1000 trees),1.0,51200,3.5555856662574397,0.6880242684835698,2.86756139777387,4.243609934741009,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,t_learner,T-Learner,1.0,51200,-0.9046741137027919,0.7907550488982464,-1.6954291626010383,-0.1139190648045455,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,s_learner,S-Learner,1.0,51200,0.8237430947895096,0.6224550121231264,0.2012880826663832,1.446198106912636,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,x_learner,X-Learner,1.0,51200,-0.7587202024552597,0.9404461375161831,-1.699166339971443,0.18172593506092338,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,dr_learner,DR-Learner,1.0,51200,0.25545306259453,0.500795578312156,-0.24534251571762605,0.756248640906686,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,policytree,Policy Tree,1.0,51200,1.1994969289483641,0.7218339353647906,0.47766299358357356,1.9213308643131546,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,kmeans,K-Means,1.25,64000,0.9421072636591324,0.4813547133935768,0.4607525502655556,1.4234619770527093,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,gmm,GMM,1.25,64000,0.721720337894146,0.39241460039303927,0.32930573750110675,1.1141349382871852,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,clr,CLR,1.25,64000,0.806661356125912,0.2443175377515766,0.5623438183743354,1.0509788938774887,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,mst,MST,1.25,64000,0.4985806906243943,0.45403965819638853,0.04454103242800578,0.9526203488207828,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,causal_forest_100,Causal Forest (100 trees),1.25,64000,4.947024304027884,0.42623730979696633,4.520786994230917,5.37326161382485,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,causal_forest_1000,Causal Forest (1000 trees),1.25,64000,3.961165117899458,0.623022130195786,3.338142987703672,4.584187248095244,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,t_learner,T-Learner,1.25,64000,-0.7231043785510965,0.2298770912059014,-0.9529814697569979,-0.49322728734519516,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,s_learner,S-Learner,1.25,64000,0.5946402512114951,0.4288630148898317,0.1657772363216634,1.0235032661013268,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,x_learner,X-Learner,1.25,64000,-0.5229520055863599,0.42996852486789294,-0.9529205304542528,-0.09298348071846696,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,dr_learner,DR-Learner,1.25,64000,0.3149391554000484,0.3287302069563745,-0.013791051556326095,0.6436693623564229,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dual_dr,policytree,Policy Tree,1.25,64000,0.9978042300485055,0.8190512220680543,0.17875300798045124,1.8168554521165596,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dual_dr
+dr,kmeans,K-Means,0.5,25600,1.3709042200744115,1.4726242333741975,-0.10172001329978597,2.843528453448609,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,gmm,GMM,0.5,25600,0.547587478384616,1.5082371528470293,-0.9606496744624133,2.055824631231645,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,clr,CLR,0.5,25600,4.59944042622618,7.731875954074094,-3.132435527847914,12.331316380300274,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,mst,MST,0.5,25600,0.405742960079945,1.4093298608074742,-1.0035869007275293,1.8150728208874192,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,causal_forest_100,Causal Forest (100 trees),0.5,25600,6.286457312901598,1.4815640470633356,4.804893265838263,7.7680213599649335,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,causal_forest_1000,Causal Forest (1000 trees),0.5,25600,4.297293331709077,1.0522259232238655,3.2450674084852116,5.349519254932942,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,t_learner,T-Learner,0.5,25600,2.13622555771705,1.1351737597581228,1.001051797958927,3.271399317475173,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,s_learner,S-Learner,0.5,25600,0.2749003471618389,1.4235363688433325,-1.1486360216814935,1.6984367160051714,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,x_learner,X-Learner,0.5,25600,0.6139702709535552,1.2197431363288034,-0.6057728653752482,1.8337134072823584,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,dr_learner,DR-Learner,0.5,25600,1.910890442843975,1.6656706634483893,0.2452197793955857,3.576561106292364,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,policytree,Policy Tree,0.5,25600,2.9651638293819533,1.646533761722574,1.3186300676593794,4.6116975911045275,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,kmeans,K-Means,0.75,38400,2.102043986049961,1.1127683027108033,0.9892756833391576,3.214812288760764,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,gmm,GMM,0.75,38400,1.257507518997775,1.9980005185032754,-0.7404929995055005,3.25550803750105,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,clr,CLR,0.75,38400,0.6484993053829713,2.924288856603017,-2.275789551220046,3.5727881619859883,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,mst,MST,0.75,38400,-0.2460068874809259,1.8545685634494786,-2.1005754509304047,1.6085616759685528,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,causal_forest_100,Causal Forest (100 trees),0.75,38400,6.124553942225754,1.7884806199610013,4.3360733222647525,7.9130345621867555,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,causal_forest_1000,Causal Forest (1000 trees),0.75,38400,4.713902485240132,1.827603328212844,2.8862991570272873,6.541505813452976,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,t_learner,T-Learner,0.75,38400,1.1085491702376915,1.3850355100251552,-0.27648633978746373,2.4935846802628467,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,s_learner,S-Learner,0.75,38400,0.002868757774273173,1.5373131539663365,-1.5344443961920633,1.5401819117406097,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,x_learner,X-Learner,0.75,38400,0.4483412870096553,1.3001200925994791,-0.8517788055898239,1.7484613796091344,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,dr_learner,DR-Learner,0.75,38400,1.430417261986954,1.083947602551623,0.3464696594353309,2.514364864538577,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,policytree,Policy Tree,0.75,38400,1.779022061811759,1.1197282390182053,0.6592938227935536,2.898750300829964,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,kmeans,K-Means,1.0,51200,0.6613680396482823,0.9805534838869086,-0.31918544423862627,1.6419215235351907,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,gmm,GMM,1.0,51200,0.26431389495532315,1.2914999696158171,-1.027186074660494,1.5558138645711403,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,clr,CLR,1.0,51200,0.007013640013022293,1.1226703227549086,-1.1156566827418863,1.129683962767931,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,mst,MST,1.0,51200,0.3466331648311501,1.839171676763353,-1.492538511932203,2.185804841594503,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,causal_forest_100,Causal Forest (100 trees),1.0,51200,6.085835317600405,1.8977466685432316,4.188088649057173,7.983581986143637,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,causal_forest_1000,Causal Forest (1000 trees),1.0,51200,4.680834031966662,1.433175152788087,3.247658879178575,6.1140091847547495,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,t_learner,T-Learner,1.0,51200,0.4479074312799522,1.6343882785488408,-1.1864808472688886,2.082295709828793,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,s_learner,S-Learner,1.0,51200,-0.1484776917678255,1.1863673031439135,-1.334844994911739,1.037889611376088,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,x_learner,X-Learner,1.0,51200,-0.6607341051327497,1.77265601333507,-2.4333901184678197,1.1119219082023202,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,dr_learner,DR-Learner,1.0,51200,0.5962704010972344,1.4022258069218587,-0.8059554058246243,1.9984962080190931,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,policytree,Policy Tree,1.0,51200,1.4398069098531336,1.3278582733616122,0.11194863649152142,2.7676651832147456,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,kmeans,K-Means,1.25,64000,1.3279017158404087,0.4310707631231771,0.8968309527172316,1.7589724789635859,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,gmm,GMM,1.25,64000,0.6478922119423682,0.67505302624811,-0.0271608143057418,1.3229452381904783,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,clr,CLR,1.25,64000,0.4722021656372431,0.6392196221875059,-0.16701745655026284,1.111421787824749,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,mst,MST,1.25,64000,0.4312946661795358,0.5067769117449429,-0.07548224556540706,0.9380715779244787,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,causal_forest_100,Causal Forest (100 trees),1.25,64000,6.680311494628792,1.2325031434921927,5.447808351136599,7.9128146381209845,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,causal_forest_1000,Causal Forest (1000 trees),1.25,64000,5.345163284121267,1.3537237480110451,3.991439536110222,6.698887032132312,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,t_learner,T-Learner,1.25,64000,0.9390029249846826,0.9047233284448096,0.034279596539873,1.8437262534294923,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,s_learner,S-Learner,1.25,64000,0.24485417167209186,0.3471821892562275,-0.10232801758413565,0.5920363609283193,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,x_learner,X-Learner,1.25,64000,0.014818170354874724,0.9761872050347189,-0.9613690346798441,0.9910053753895937,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,dr_learner,DR-Learner,1.25,64000,1.00701761358622,0.6141162705974013,0.39290134298881885,1.6211338841836214,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+dr,policytree,Policy Tree,1.25,64000,1.869699936688643,1.6151792628668693,0.2545206738217738,3.4848791995555124,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_dr
+stz,kmeans,K-Means,0.5,25600,1.456117963774237,1.4032007649999383,0.05291719877429868,2.8593187287741753,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,gmm,GMM,0.5,25600,0.6803828516230788,1.5079579798162435,-0.8275751281931647,2.188340831439322,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,clr,CLR,0.5,25600,4.676076136089701,7.791586795375445,-3.1155106592857438,12.467662931465146,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,mst,MST,0.5,25600,0.47808568682901176,1.3946364095056443,-0.9165507226766325,1.872722096334656,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,causal_forest_100,Causal Forest (100 trees),0.5,25600,6.373797641167937,1.4533039200865794,4.920493721081358,7.8271015612545165,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,causal_forest_1000,Causal Forest (1000 trees),0.5,25600,4.434246557342909,0.9888271293141601,3.4454194280287487,5.423073686657069,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,t_learner,T-Learner,0.5,25600,2.1206662964884253,1.0805549432259502,1.040111353262475,3.2012212397143758,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,s_learner,S-Learner,0.5,25600,0.3319838580269636,1.4055897401845248,-1.0736058821575611,1.7375735982114884,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,x_learner,X-Learner,0.5,25600,0.6013148704365885,1.188128311293064,-0.5868134408564756,1.7894431817296526,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,dr_learner,DR-Learner,0.5,25600,2.0146250467397953,1.720240869774199,0.29438417696559616,3.7348659165139946,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,policytree,Policy Tree,0.5,25600,3.0304906047330262,1.6338198034328884,1.3966708013001379,4.664310408165915,11,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,kmeans,K-Means,0.75,38400,2.1721621186786164,1.1713644817443278,1.0007976369342886,3.343526600422944,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,gmm,GMM,0.75,38400,1.2600369324106744,2.0204530538885863,-0.7604161214779119,3.2804899862992607,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,clr,CLR,0.75,38400,0.4902745409463987,2.9143258243984427,-2.424051283452044,3.4046003653448413,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,mst,MST,0.75,38400,-0.35800715098748137,1.9477627127023402,-2.3057698636898216,1.5897555617148589,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,causal_forest_100,Causal Forest (100 trees),0.75,38400,6.181212526945645,1.891604240106509,4.289608286839136,8.072816767052153,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,causal_forest_1000,Causal Forest (1000 trees),0.75,38400,4.6557191378231435,1.8957471800506005,2.7599719577725432,6.551466317873744,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,t_learner,T-Learner,0.75,38400,1.1874209976744865,1.5027588643892411,-0.3153378667147546,2.6901798620637276,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,s_learner,S-Learner,0.75,38400,-0.10930267848070294,1.584634874840077,-1.6939375533207799,1.475332196359374,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,x_learner,X-Learner,0.75,38400,0.42866140300602573,1.3064296098126582,-0.8777682068066325,1.735091012818684,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,dr_learner,DR-Learner,0.75,38400,1.3096513752371632,1.0825409046222099,0.22711047061495337,2.392192279859373,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,policytree,Policy Tree,0.75,38400,1.777137127641498,1.1389383165082672,0.6381988111332308,2.916075444149765,8,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,kmeans,K-Means,1.0,51200,0.6766240791684615,0.950745825486067,-0.27412174631760555,1.6273699046545285,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,gmm,GMM,1.0,51200,0.42502876600845285,1.2926686700231311,-0.8676399040146783,1.717697436031584,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,clr,CLR,1.0,51200,0.0067264054356310455,1.1341412153284824,-1.1274148098928514,1.1408676207641135,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,mst,MST,1.0,51200,0.3973448836007604,1.7618603152269774,-1.364515431626217,2.159205198827738,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,causal_forest_100,Causal Forest (100 trees),1.0,51200,6.088217861735593,1.9625749091359106,4.125642952599683,8.050792770871503,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,causal_forest_1000,Causal Forest (1000 trees),1.0,51200,4.6146242847210095,1.5211737748755139,3.0934505098454954,6.135798059596524,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,t_learner,T-Learner,1.0,51200,0.48165509879187224,1.5861590174362128,-1.1045039186443406,2.067814116228085,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,s_learner,S-Learner,1.0,51200,-0.14291536680041475,1.194240402062423,-1.337155768862838,1.0513250352620083,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,x_learner,X-Learner,1.0,51200,-0.6544122939991077,1.7336510200052728,-2.3880633140043805,1.079238726006165,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,dr_learner,DR-Learner,1.0,51200,0.6197984596081767,1.3255877593451237,-0.705789299736947,1.9453862189533004,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,policytree,Policy Tree,1.0,51200,1.5447558774985026,1.36904409781475,0.17571177968375262,2.9137999753132524,7,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,kmeans,K-Means,1.25,64000,1.4306646471792634,0.4123028722126557,1.0183617749666078,1.842967519391919,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,gmm,GMM,1.25,64000,0.6832289566521762,0.7046350000762089,-0.02140604342403274,1.3878639567283853,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,clr,CLR,1.25,64000,0.5221455132353277,0.6199496286643541,-0.09780411542902645,1.1420951418996816,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,mst,MST,1.25,64000,0.46752721582722306,0.5463330393542322,-0.0788058235270091,1.0138602551814553,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,causal_forest_100,Causal Forest (100 trees),1.25,64000,6.803930750736285,1.1943056840962474,5.609625066640038,7.998236434832532,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,causal_forest_1000,Causal Forest (1000 trees),1.25,64000,5.469155473588277,1.3911842019970084,4.077971271591268,6.860339675585285,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,t_learner,T-Learner,1.25,64000,0.9988483646677548,0.8893128733727135,0.10953549129504137,1.8881612380404684,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,s_learner,S-Learner,1.25,64000,0.31907446530368033,0.34358114347753643,-0.0245066781738561,0.6626556087812168,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,x_learner,X-Learner,1.25,64000,0.07972366684371573,1.0007155328522463,-0.9209918660085306,1.0804391996959621,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,dr_learner,DR-Learner,1.25,64000,1.103655462531074,0.6960927037517354,0.40756275877933856,1.7997481662828094,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz
+stz,policytree,Policy Tree,1.25,64000,1.9646863017021794,1.6723400796132095,0.2923462220889699,3.6370263813153887,6,sample_frac,0.4,hillstrom,"Hillstrom – Visit · μ = xgboost_reg
+64k tier includes tuning rows · DAS (DR)",sample_frac_hillstrom_visit_dast-dr-action_stz

@@ -154,6 +154,9 @@ def discover_pkls(exp_dir: Path) -> list[Path]:
 
 
 def infer_x_value(path: Path, params: dict) -> float | None:
+    kind = infer_sweep_kind([params], [path])
+    if params.get(kind) is not None:
+        return float(params[kind])
     for key in ("sample_frac", "pilot_frac", "treatment_cost"):
         if key in params and params[key] is not None:
             return float(params[key])
@@ -169,6 +172,9 @@ def infer_x_value(path: Path, params: dict) -> float | None:
 
 
 def infer_sweep_kind(params_list: list[dict], paths: list[Path]) -> str:
+    for key in ("treatment_cost", "pilot_frac", "sample_frac"):
+        if any(path.stem.startswith(key + "_") for path in paths):
+            return key
     for params in params_list:
         for key in ("sample_frac", "pilot_frac", "treatment_cost"):
             if key in params:
@@ -185,6 +191,7 @@ def display_x_and_label(
     x_value: float,
     *,
     dataset: str | None,
+    cohort_size: int | None = None,
 ) -> tuple[float, str]:
     """Map stored sweep value to plotted x and axis label."""
     if sweep_kind == "treatment_cost":
@@ -192,7 +199,12 @@ def display_x_and_label(
     if sweep_kind in ("sample_frac", "pilot_frac"):
         base = _DATASET_BASE_N.get(str(dataset or "").lower())
         if base is not None:
-            n_k = (base * float(x_value)) / 1000.0
+            if cohort_size is None:
+                n_k = (base * float(x_value)) / 1000.0
+            elif sweep_kind == "pilot_frac":
+                n_k = int(cohort_size * x_value) / 1000.0
+            else:
+                n_k = cohort_size / 1000.0
             if sweep_kind == "pilot_frac":
                 return n_k, r"Pilot size $N$ ($\times 10^{3}$)"
             return n_k, r"Sample size $N$ ($\times 10^{3}$)"
@@ -321,7 +333,7 @@ def _subtitle(params: dict, n_sims: int | None) -> str | None:
     return None
 
 
-def plot_bars(summary: list[dict], *, title: str, out_stem: Path) -> None:
+def plot_bars(summary: list[dict], *, title: str, out_stem: Path, m_max=M_MAX_DEFAULT) -> None:
     """Single-point (or pooled) bar chart of mean best_M."""
     configure_plot_style()
     by_algo: dict[str, dict] = {}
@@ -356,9 +368,9 @@ def plot_bars(summary: list[dict], *, title: str, out_stem: Path) -> None:
     ax.set_ylabel(r"Mean number of segments ($M$)")
     ax.set_xlabel("")
     ax.set_title(title)
-    ax.set_ylim(1.0, M_MAX_DEFAULT + 0.5)
+    ax.set_ylim(0, m_max + 0.5)
     ax.yaxis.set_major_locator(ticker.MultipleLocator(2))
-    ax.axhline(M_MAX_DEFAULT, color="#bbbbbb", linestyle="--", linewidth=1.0, zorder=0)
+    ax.axhline(m_max, color="#bbbbbb", linestyle="--", linewidth=1.0, zorder=0)
     ax.grid(axis="y", linestyle="-", linewidth=0.5, alpha=0.25)
     ax.set_axisbelow(True)
     fig.tight_layout()
@@ -373,7 +385,7 @@ def _format_x_tick(value: float, _pos=None) -> str:
     """Tick labels matching each sweep point (integers when exact)."""
     if abs(value - round(value)) < 1e-6:
         return f"{int(round(value))}"
-    return f"{value:.1f}"
+    return f"{value:.3f}".rstrip("0").rstrip(".")
 
 
 def plot_lines(
@@ -385,6 +397,7 @@ def plot_lines(
     title: str,
     subtitle: str | None,
     out_stem: Path,
+    cohort_sizes: dict | None = None,
     m_min: float = M_MIN_DEFAULT,
     m_max: float = M_MAX_DEFAULT,
 ) -> None:
@@ -403,7 +416,7 @@ def plot_lines(
         xs_disp = []
         for r in rows:
             xd, x_label = display_x_and_label(
-                sweep_kind, float(r["x"]), dataset=dataset
+                sweep_kind, float(r["x"]), dataset=dataset, cohort_size=(cohort_sizes or {}).get(r["x"])
             )
             xs_disp.append(xd)
         xs = np.asarray(xs_disp, dtype=float)
@@ -577,6 +590,8 @@ def main() -> None:
     rows, algos = collect_best_m(
         pkls, min_sims=args.min_sims, algo_filter=algo_filter
     )
+    if any(r["params"].get("data_split") != rows[0]["params"].get("data_split") for r in rows):
+        raise ValueError("Cannot combine different data partitions in one sweep.")
     summary = summarize(rows, algos)
     x_vals = {r["x"] for r in summary}
     sweep_kind = infer_sweep_kind([r["params"] for r in rows], pkls)
@@ -609,7 +624,7 @@ def main() -> None:
         m_max = float(M_MAX_DEFAULT)
 
     if len(x_vals) == 1 or (None in x_vals and len(x_vals) == 1):
-        plot_bars(summary, title=title, out_stem=out_stem)
+        plot_bars(summary, title=title, out_stem=out_stem, m_max=m_max)
     elif None in x_vals:
         warnings.warn("Some pickles lack a sweep x; plotting pooled bar chart.")
         pooled = []
@@ -641,6 +656,7 @@ def main() -> None:
             title=title,
             subtitle=subtitle,
             out_stem=out_stem,
+            cohort_sizes={r["x"]: r["params"].get("cohort_size") for r in rows},
             m_min=m_min,
             m_max=m_max,
         )

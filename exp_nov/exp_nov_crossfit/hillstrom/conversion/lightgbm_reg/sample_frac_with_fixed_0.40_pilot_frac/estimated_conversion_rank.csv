@@ -1,0 +1,485 @@
+dataset,sample_frac,sample_size,evaluation_method,algorithm,algorithm_label,rank,estimated_conversion_pct,n_simulations
+hillstrom,0.5,32000,ipw,clr,CLR,1.0,1.1503258806166172,50
+hillstrom,0.5,32000,ipw,dast,DAS,2.0,1.137693563694051,50
+hillstrom,0.5,32000,ipw,mst,MST,3.0,1.1186173331736977,50
+hillstrom,0.5,32000,ipw,kmeans,K-Means,4.0,1.1091687131001817,50
+hillstrom,0.5,32000,ipw,gmm,GMM,5.0,1.08513439986444,50
+hillstrom,0.5,32000,ipw,policytree,Policy Tree,6.0,1.0773544828376718,50
+hillstrom,0.5,32000,ipw,causal_forest,Causal Forest,7.0,1.0386981487146714,50
+hillstrom,0.5,32000,ipw,t_learner,T-Learner,8.0,0.9883002854418559,50
+hillstrom,0.5,32000,ipw,s_learner,S-Learner,9.0,0.9805525710608007,50
+hillstrom,0.5,32000,ipw,x_learner,X-Learner,10.0,0.9790025363281973,50
+hillstrom,0.5,32000,ipw,dr_learner,DR-Learner,11.0,0.9381056991553788,50
+hillstrom,0.5,32000,aipw,clr,CLR,1.0,1.148457504247723,50
+hillstrom,0.5,32000,aipw,dast,DAS,2.0,1.1343344986186423,50
+hillstrom,0.5,32000,aipw,mst,MST,3.0,1.1166804157864105,50
+hillstrom,0.5,32000,aipw,kmeans,K-Means,4.0,1.109859998428954,50
+hillstrom,0.5,32000,aipw,gmm,GMM,5.0,1.0858703161524774,50
+hillstrom,0.5,32000,aipw,policytree,Policy Tree,6.0,1.0731068669824295,50
+hillstrom,0.5,32000,aipw,causal_forest,Causal Forest,7.0,1.0338553274314688,50
+hillstrom,0.5,32000,aipw,t_learner,T-Learner,8.0,0.9837774270216694,50
+hillstrom,0.5,32000,aipw,x_learner,X-Learner,9.0,0.9770369120832081,50
+hillstrom,0.5,32000,aipw,s_learner,S-Learner,10.0,0.9753808149872991,50
+hillstrom,0.5,32000,aipw,dr_learner,DR-Learner,11.0,0.9373520218174608,50
+hillstrom,0.5,32000,stz,clr,CLR,1.0,1.1494339820219308,50
+hillstrom,0.5,32000,stz,dast,DAS,2.0,1.1365844265814182,50
+hillstrom,0.5,32000,stz,mst,MST,3.0,1.1194770936561909,50
+hillstrom,0.5,32000,stz,kmeans,K-Means,4.0,1.112164511975666,50
+hillstrom,0.5,32000,stz,gmm,GMM,5.0,1.0878618574261425,50
+hillstrom,0.5,32000,stz,policytree,Policy Tree,6.0,1.0761547190615697,50
+hillstrom,0.5,32000,stz,causal_forest,Causal Forest,7.0,1.0341974091335318,50
+hillstrom,0.5,32000,stz,t_learner,T-Learner,8.0,0.9868798314015763,50
+hillstrom,0.5,32000,stz,x_learner,X-Learner,9.0,0.9798057238615345,50
+hillstrom,0.5,32000,stz,s_learner,S-Learner,10.0,0.9796235043448348,50
+hillstrom,0.5,32000,stz,dr_learner,DR-Learner,11.0,0.9407272789237207,50
+hillstrom,0.5,32000,stz_vr,clr,CLR,1.0,1.1494339820219308,50
+hillstrom,0.5,32000,stz_vr,dast,DAS,2.0,1.1366609180349523,50
+hillstrom,0.5,32000,stz_vr,mst,MST,3.0,1.1193952832810308,50
+hillstrom,0.5,32000,stz_vr,kmeans,K-Means,4.0,1.11243951425553,50
+hillstrom,0.5,32000,stz_vr,gmm,GMM,5.0,1.087953389305031,50
+hillstrom,0.5,32000,stz_vr,policytree,Policy Tree,6.0,1.0764903657229379,50
+hillstrom,0.5,32000,stz_vr,causal_forest,Causal Forest,7.0,1.0339410683729504,50
+hillstrom,0.5,32000,stz_vr,t_learner,T-Learner,8.0,0.986434971389993,50
+hillstrom,0.5,32000,stz_vr,s_learner,S-Learner,9.0,0.9797741794334285,50
+hillstrom,0.5,32000,stz_vr,x_learner,X-Learner,10.0,0.9791918233822046,50
+hillstrom,0.5,32000,stz_vr,dr_learner,DR-Learner,11.0,0.9407273799104032,50
+hillstrom,0.55,35200,ipw,clr,CLR,1.0,1.1854111762987534,50
+hillstrom,0.55,35200,ipw,dast,DAS,2.0,1.136940829990621,50
+hillstrom,0.55,35200,ipw,gmm,GMM,3.0,1.1092092605145107,50
+hillstrom,0.55,35200,ipw,mst,MST,4.0,1.1050545375838956,50
+hillstrom,0.55,35200,ipw,kmeans,K-Means,5.0,1.096683080264306,50
+hillstrom,0.55,35200,ipw,policytree,Policy Tree,6.0,1.0823260109950466,50
+hillstrom,0.55,35200,ipw,causal_forest,Causal Forest,7.0,1.0324196106257575,50
+hillstrom,0.55,35200,ipw,s_learner,S-Learner,8.0,0.9811125392777776,50
+hillstrom,0.55,35200,ipw,t_learner,T-Learner,9.0,0.9573085421901276,50
+hillstrom,0.55,35200,ipw,x_learner,X-Learner,10.0,0.9505200079378969,50
+hillstrom,0.55,35200,ipw,dr_learner,DR-Learner,11.0,0.9257354417779705,50
+hillstrom,0.55,35200,aipw,clr,CLR,1.0,1.1827492935387505,50
+hillstrom,0.55,35200,aipw,dast,DAS,2.0,1.1320740138828422,50
+hillstrom,0.55,35200,aipw,gmm,GMM,3.0,1.1062589965584342,50
+hillstrom,0.55,35200,aipw,mst,MST,4.0,1.103640940068663,50
+hillstrom,0.55,35200,aipw,kmeans,K-Means,5.0,1.0958515402163331,50
+hillstrom,0.55,35200,aipw,policytree,Policy Tree,6.0,1.0763185065091672,50
+hillstrom,0.55,35200,aipw,causal_forest,Causal Forest,7.0,1.0250210847711114,50
+hillstrom,0.55,35200,aipw,s_learner,S-Learner,8.0,0.9771683638354172,50
+hillstrom,0.55,35200,aipw,t_learner,T-Learner,9.0,0.9544295440971817,50
+hillstrom,0.55,35200,aipw,x_learner,X-Learner,10.0,0.9493186552228792,50
+hillstrom,0.55,35200,aipw,dr_learner,DR-Learner,11.0,0.9224772541333075,50
+hillstrom,0.55,35200,stz,clr,CLR,1.0,1.1854139452898604,50
+hillstrom,0.55,35200,stz,dast,DAS,2.0,1.1373857458641932,50
+hillstrom,0.55,35200,stz,gmm,GMM,3.0,1.1099201319964083,50
+hillstrom,0.55,35200,stz,mst,MST,4.0,1.1081291045464465,50
+hillstrom,0.55,35200,stz,kmeans,K-Means,5.0,1.0968038774788937,50
+hillstrom,0.55,35200,stz,policytree,Policy Tree,6.0,1.0805232443253425,50
+hillstrom,0.55,35200,stz,causal_forest,Causal Forest,7.0,1.0280390336097875,50
+hillstrom,0.55,35200,stz,s_learner,S-Learner,8.0,0.9804111486176513,50
+hillstrom,0.55,35200,stz,t_learner,T-Learner,9.0,0.956480907588308,50
+hillstrom,0.55,35200,stz,x_learner,X-Learner,10.0,0.9503494910404188,50
+hillstrom,0.55,35200,stz,dr_learner,DR-Learner,11.0,0.9253236116565154,50
+hillstrom,0.55,35200,stz_vr,clr,CLR,1.0,1.1854139452898604,50
+hillstrom,0.55,35200,stz_vr,dast,DAS,2.0,1.1372405583460496,50
+hillstrom,0.55,35200,stz_vr,gmm,GMM,3.0,1.109909936846596,50
+hillstrom,0.55,35200,stz_vr,mst,MST,4.0,1.10795741731139,50
+hillstrom,0.55,35200,stz_vr,kmeans,K-Means,5.0,1.0968269411071936,50
+hillstrom,0.55,35200,stz_vr,policytree,Policy Tree,6.0,1.0806307664579027,50
+hillstrom,0.55,35200,stz_vr,causal_forest,Causal Forest,7.0,1.0276359025982613,50
+hillstrom,0.55,35200,stz_vr,s_learner,S-Learner,8.0,0.9802782751598835,50
+hillstrom,0.55,35200,stz_vr,t_learner,T-Learner,9.0,0.955957914769633,50
+hillstrom,0.55,35200,stz_vr,x_learner,X-Learner,10.0,0.9499628897228632,50
+hillstrom,0.55,35200,stz_vr,dr_learner,DR-Learner,11.0,0.9248312394573917,50
+hillstrom,0.6,38400,ipw,clr,CLR,1.0,1.1669820454849928,50
+hillstrom,0.6,38400,ipw,mst,MST,2.0,1.1501369790411606,50
+hillstrom,0.6,38400,ipw,dast,DAS,3.0,1.1423342705567634,50
+hillstrom,0.6,38400,ipw,kmeans,K-Means,4.0,1.1158014536211367,50
+hillstrom,0.6,38400,ipw,policytree,Policy Tree,5.0,1.108917472194237,50
+hillstrom,0.6,38400,ipw,gmm,GMM,6.0,1.098682948937281,50
+hillstrom,0.6,38400,ipw,causal_forest,Causal Forest,7.0,1.020285538367705,50
+hillstrom,0.6,38400,ipw,s_learner,S-Learner,8.0,1.0004618400094072,50
+hillstrom,0.6,38400,ipw,x_learner,X-Learner,9.0,0.9906136810304056,50
+hillstrom,0.6,38400,ipw,t_learner,T-Learner,10.0,0.9610592506282829,50
+hillstrom,0.6,38400,ipw,dr_learner,DR-Learner,11.0,0.9397844102376249,50
+hillstrom,0.6,38400,aipw,clr,CLR,1.0,1.1635033478308205,50
+hillstrom,0.6,38400,aipw,mst,MST,2.0,1.147549018672042,50
+hillstrom,0.6,38400,aipw,dast,DAS,3.0,1.141319085527415,50
+hillstrom,0.6,38400,aipw,kmeans,K-Means,4.0,1.1127530785903723,50
+hillstrom,0.6,38400,aipw,policytree,Policy Tree,5.0,1.1043000945076324,50
+hillstrom,0.6,38400,aipw,gmm,GMM,6.0,1.0969576280446491,50
+hillstrom,0.6,38400,aipw,causal_forest,Causal Forest,7.0,1.0180813613480189,50
+hillstrom,0.6,38400,aipw,s_learner,S-Learner,8.0,0.9963858663752951,50
+hillstrom,0.6,38400,aipw,x_learner,X-Learner,9.0,0.9888801539629553,50
+hillstrom,0.6,38400,aipw,t_learner,T-Learner,10.0,0.9595043922342781,50
+hillstrom,0.6,38400,aipw,dr_learner,DR-Learner,11.0,0.9387306919754312,50
+hillstrom,0.6,38400,stz,clr,CLR,1.0,1.1671506596200851,50
+hillstrom,0.6,38400,stz,mst,MST,2.0,1.1508998300014064,50
+hillstrom,0.6,38400,stz,dast,DAS,3.0,1.14423649073972,50
+hillstrom,0.6,38400,stz,kmeans,K-Means,4.0,1.1159951333889442,50
+hillstrom,0.6,38400,stz,policytree,Policy Tree,5.0,1.1076262198753097,50
+hillstrom,0.6,38400,stz,gmm,GMM,6.0,1.0994444864275124,50
+hillstrom,0.6,38400,stz,causal_forest,Causal Forest,7.0,1.019461737812897,50
+hillstrom,0.6,38400,stz,s_learner,S-Learner,8.0,0.9986963011333626,50
+hillstrom,0.6,38400,stz,x_learner,X-Learner,9.0,0.9892533735387182,50
+hillstrom,0.6,38400,stz,t_learner,T-Learner,10.0,0.9595556714905747,50
+hillstrom,0.6,38400,stz,dr_learner,DR-Learner,11.0,0.9409231580025009,50
+hillstrom,0.6,38400,stz_vr,clr,CLR,1.0,1.1671506596200851,50
+hillstrom,0.6,38400,stz_vr,mst,MST,2.0,1.150822179528222,50
+hillstrom,0.6,38400,stz_vr,dast,DAS,3.0,1.1439500028322267,50
+hillstrom,0.6,38400,stz_vr,kmeans,K-Means,4.0,1.1159767367379398,50
+hillstrom,0.6,38400,stz_vr,policytree,Policy Tree,5.0,1.1075354986481156,50
+hillstrom,0.6,38400,stz_vr,gmm,GMM,6.0,1.099382220026491,50
+hillstrom,0.6,38400,stz_vr,causal_forest,Causal Forest,7.0,1.019278938081614,50
+hillstrom,0.6,38400,stz_vr,s_learner,S-Learner,8.0,0.9986681469184342,50
+hillstrom,0.6,38400,stz_vr,x_learner,X-Learner,9.0,0.9888818435870066,50
+hillstrom,0.6,38400,stz_vr,t_learner,T-Learner,10.0,0.9590099401543117,50
+hillstrom,0.6,38400,stz_vr,dr_learner,DR-Learner,11.0,0.9403265485137917,50
+hillstrom,0.65,41600,ipw,clr,CLR,1.0,1.1824356877066617,50
+hillstrom,0.65,41600,ipw,dast,DAS,2.0,1.1764881204309612,50
+hillstrom,0.65,41600,ipw,mst,MST,3.0,1.169410189831614,50
+hillstrom,0.65,41600,ipw,policytree,Policy Tree,4.0,1.1265946075432962,50
+hillstrom,0.65,41600,ipw,kmeans,K-Means,5.0,1.121179732456407,50
+hillstrom,0.65,41600,ipw,gmm,GMM,6.0,1.1055774069015483,50
+hillstrom,0.65,41600,ipw,causal_forest,Causal Forest,7.0,1.0365597193273843,50
+hillstrom,0.65,41600,ipw,x_learner,X-Learner,8.0,0.9904891708124556,50
+hillstrom,0.65,41600,ipw,s_learner,S-Learner,9.0,0.9855856829217752,50
+hillstrom,0.65,41600,ipw,t_learner,T-Learner,10.0,0.9810680267170648,50
+hillstrom,0.65,41600,ipw,dr_learner,DR-Learner,11.0,0.9690433329501018,50
+hillstrom,0.65,41600,aipw,clr,CLR,1.0,1.1793507631375997,50
+hillstrom,0.65,41600,aipw,dast,DAS,2.0,1.175394978473617,50
+hillstrom,0.65,41600,aipw,mst,MST,3.0,1.1686804114818692,50
+hillstrom,0.65,41600,aipw,policytree,Policy Tree,4.0,1.1253030753024131,50
+hillstrom,0.65,41600,aipw,kmeans,K-Means,5.0,1.1193869077248955,50
+hillstrom,0.65,41600,aipw,gmm,GMM,6.0,1.1022331892187183,50
+hillstrom,0.65,41600,aipw,causal_forest,Causal Forest,7.0,1.0343948887434924,50
+hillstrom,0.65,41600,aipw,x_learner,X-Learner,8.0,0.9883019362681055,50
+hillstrom,0.65,41600,aipw,s_learner,S-Learner,9.0,0.9836640419055918,50
+hillstrom,0.65,41600,aipw,t_learner,T-Learner,10.0,0.9787169949490446,50
+hillstrom,0.65,41600,aipw,dr_learner,DR-Learner,11.0,0.9694306947216963,50
+hillstrom,0.65,41600,stz,clr,CLR,1.0,1.1822575063604237,50
+hillstrom,0.65,41600,stz,dast,DAS,2.0,1.1784912181486777,50
+hillstrom,0.65,41600,stz,mst,MST,3.0,1.1697001280838768,50
+hillstrom,0.65,41600,stz,policytree,Policy Tree,4.0,1.1271562173465748,50
+hillstrom,0.65,41600,stz,kmeans,K-Means,5.0,1.1221074470381422,50
+hillstrom,0.65,41600,stz,gmm,GMM,6.0,1.1047366644048393,50
+hillstrom,0.65,41600,stz,causal_forest,Causal Forest,7.0,1.0341114672493428,50
+hillstrom,0.65,41600,stz,x_learner,X-Learner,8.0,0.9896960782057121,50
+hillstrom,0.65,41600,stz,s_learner,S-Learner,9.0,0.9837715123869346,50
+hillstrom,0.65,41600,stz,t_learner,T-Learner,10.0,0.9795391198496607,50
+hillstrom,0.65,41600,stz,dr_learner,DR-Learner,11.0,0.9695990219597656,50
+hillstrom,0.65,41600,stz_vr,clr,CLR,1.0,1.1822206185757873,50
+hillstrom,0.65,41600,stz_vr,dast,DAS,2.0,1.1785008362092808,50
+hillstrom,0.65,41600,stz_vr,mst,MST,3.0,1.1698207728429784,50
+hillstrom,0.65,41600,stz_vr,policytree,Policy Tree,4.0,1.1270252320324947,50
+hillstrom,0.65,41600,stz_vr,kmeans,K-Means,5.0,1.1222237588750914,50
+hillstrom,0.65,41600,stz_vr,gmm,GMM,6.0,1.1047692236601057,50
+hillstrom,0.65,41600,stz_vr,causal_forest,Causal Forest,7.0,1.034626833844555,50
+hillstrom,0.65,41600,stz_vr,x_learner,X-Learner,8.0,0.9896779719091763,50
+hillstrom,0.65,41600,stz_vr,s_learner,S-Learner,9.0,0.9838412613882623,50
+hillstrom,0.65,41600,stz_vr,t_learner,T-Learner,10.0,0.9793215410085291,50
+hillstrom,0.65,41600,stz_vr,dr_learner,DR-Learner,11.0,0.9690635874721099,50
+hillstrom,0.7,44800,ipw,dast,DAS,1.0,1.1632817223157752,50
+hillstrom,0.7,44800,ipw,mst,MST,2.0,1.1491953913049426,50
+hillstrom,0.7,44800,ipw,clr,CLR,3.0,1.1403290175880725,50
+hillstrom,0.7,44800,ipw,kmeans,K-Means,4.0,1.123958218614022,50
+hillstrom,0.7,44800,ipw,policytree,Policy Tree,5.0,1.1138481779794733,50
+hillstrom,0.7,44800,ipw,gmm,GMM,6.0,1.0961356922349241,50
+hillstrom,0.7,44800,ipw,causal_forest,Causal Forest,7.0,1.0357279505340171,50
+hillstrom,0.7,44800,ipw,s_learner,S-Learner,8.0,1.018332564317865,50
+hillstrom,0.7,44800,ipw,x_learner,X-Learner,9.0,0.9958617013346063,50
+hillstrom,0.7,44800,ipw,t_learner,T-Learner,10.0,0.9838609201944573,50
+hillstrom,0.7,44800,ipw,dr_learner,DR-Learner,11.0,0.9432788365227613,50
+hillstrom,0.7,44800,aipw,dast,DAS,1.0,1.1598498110017146,50
+hillstrom,0.7,44800,aipw,mst,MST,2.0,1.1461455972171481,50
+hillstrom,0.7,44800,aipw,clr,CLR,3.0,1.137645510839883,50
+hillstrom,0.7,44800,aipw,kmeans,K-Means,4.0,1.1191436993767439,50
+hillstrom,0.7,44800,aipw,policytree,Policy Tree,5.0,1.1133203950819053,50
+hillstrom,0.7,44800,aipw,gmm,GMM,6.0,1.093599219659943,50
+hillstrom,0.7,44800,aipw,causal_forest,Causal Forest,7.0,1.0349718588857586,50
+hillstrom,0.7,44800,aipw,s_learner,S-Learner,8.0,1.016039620276893,50
+hillstrom,0.7,44800,aipw,x_learner,X-Learner,9.0,0.9936926894874352,50
+hillstrom,0.7,44800,aipw,t_learner,T-Learner,10.0,0.9828623058870587,50
+hillstrom,0.7,44800,aipw,dr_learner,DR-Learner,11.0,0.9459284378546821,50
+hillstrom,0.7,44800,stz,dast,DAS,1.0,1.1630007907105342,50
+hillstrom,0.7,44800,stz,mst,MST,2.0,1.149014994385514,50
+hillstrom,0.7,44800,stz,clr,CLR,3.0,1.1398247714737613,50
+hillstrom,0.7,44800,stz,kmeans,K-Means,4.0,1.1224866952653014,50
+hillstrom,0.7,44800,stz,policytree,Policy Tree,5.0,1.1148386080384025,50
+hillstrom,0.7,44800,stz,gmm,GMM,6.0,1.0965009358285451,50
+hillstrom,0.7,44800,stz,causal_forest,Causal Forest,7.0,1.033948592871343,50
+hillstrom,0.7,44800,stz,s_learner,S-Learner,8.0,1.0168404418257102,50
+hillstrom,0.7,44800,stz,x_learner,X-Learner,9.0,0.9949496216018366,50
+hillstrom,0.7,44800,stz,t_learner,T-Learner,10.0,0.9825734441251893,50
+hillstrom,0.7,44800,stz,dr_learner,DR-Learner,11.0,0.9479026375131382,50
+hillstrom,0.7,44800,stz_vr,dast,DAS,1.0,1.1628994923898504,50
+hillstrom,0.7,44800,stz_vr,mst,MST,2.0,1.1489461803211216,50
+hillstrom,0.7,44800,stz_vr,clr,CLR,3.0,1.1398167591672266,50
+hillstrom,0.7,44800,stz_vr,kmeans,K-Means,4.0,1.1225973894378771,50
+hillstrom,0.7,44800,stz_vr,policytree,Policy Tree,5.0,1.114725482113932,50
+hillstrom,0.7,44800,stz_vr,gmm,GMM,6.0,1.0963546004393467,50
+hillstrom,0.7,44800,stz_vr,causal_forest,Causal Forest,7.0,1.0339291211867983,50
+hillstrom,0.7,44800,stz_vr,s_learner,S-Learner,8.0,1.0167464595295281,50
+hillstrom,0.7,44800,stz_vr,x_learner,X-Learner,9.0,0.9948222789284753,50
+hillstrom,0.7,44800,stz_vr,t_learner,T-Learner,10.0,0.9824081465884951,50
+hillstrom,0.7,44800,stz_vr,dr_learner,DR-Learner,11.0,0.9474025606751791,50
+hillstrom,0.75,48000,ipw,dast,DAS,1.0,1.1790762077362782,50
+hillstrom,0.75,48000,ipw,clr,CLR,2.0,1.1708748092808106,50
+hillstrom,0.75,48000,ipw,mst,MST,3.0,1.148953576125374,50
+hillstrom,0.75,48000,ipw,policytree,Policy Tree,4.0,1.14455129002436,50
+hillstrom,0.75,48000,ipw,kmeans,K-Means,5.0,1.137592460203998,50
+hillstrom,0.75,48000,ipw,gmm,GMM,6.0,1.1210587548496251,50
+hillstrom,0.75,48000,ipw,causal_forest,Causal Forest,7.0,1.0353206385846785,50
+hillstrom,0.75,48000,ipw,s_learner,S-Learner,8.0,1.022867213496406,50
+hillstrom,0.75,48000,ipw,t_learner,T-Learner,9.0,0.9865301674957319,50
+hillstrom,0.75,48000,ipw,x_learner,X-Learner,10.0,0.9807722869522257,50
+hillstrom,0.75,48000,ipw,dr_learner,DR-Learner,11.0,0.9551628555430104,50
+hillstrom,0.75,48000,aipw,dast,DAS,1.0,1.1791852898368367,50
+hillstrom,0.75,48000,aipw,clr,CLR,2.0,1.1685721954518993,50
+hillstrom,0.75,48000,aipw,mst,MST,3.0,1.1496725939246444,50
+hillstrom,0.75,48000,aipw,policytree,Policy Tree,4.0,1.1420889872727453,50
+hillstrom,0.75,48000,aipw,kmeans,K-Means,5.0,1.1356516492091608,50
+hillstrom,0.75,48000,aipw,gmm,GMM,6.0,1.1213945187259056,50
+hillstrom,0.75,48000,aipw,causal_forest,Causal Forest,7.0,1.0317772173648265,50
+hillstrom,0.75,48000,aipw,s_learner,S-Learner,8.0,1.0242405926437819,50
+hillstrom,0.75,48000,aipw,t_learner,T-Learner,9.0,0.9855106508407655,50
+hillstrom,0.75,48000,aipw,x_learner,X-Learner,10.0,0.9823588608225121,50
+hillstrom,0.75,48000,aipw,dr_learner,DR-Learner,11.0,0.9582666227938725,50
+hillstrom,0.75,48000,stz,dast,DAS,1.0,1.1811535007622918,50
+hillstrom,0.75,48000,stz,clr,CLR,2.0,1.1702215909095888,50
+hillstrom,0.75,48000,stz,mst,MST,3.0,1.1501368706638315,50
+hillstrom,0.75,48000,stz,policytree,Policy Tree,4.0,1.144357350892263,50
+hillstrom,0.75,48000,stz,kmeans,K-Means,5.0,1.1380817785267636,50
+hillstrom,0.75,48000,stz,gmm,GMM,6.0,1.1228336431926902,50
+hillstrom,0.75,48000,stz,causal_forest,Causal Forest,7.0,1.031610115266797,50
+hillstrom,0.75,48000,stz,s_learner,S-Learner,8.0,1.0237918654701927,50
+hillstrom,0.75,48000,stz,t_learner,T-Learner,9.0,0.9851157091022595,50
+hillstrom,0.75,48000,stz,x_learner,X-Learner,10.0,0.9815933284625769,50
+hillstrom,0.75,48000,stz,dr_learner,DR-Learner,11.0,0.9591967167502583,50
+hillstrom,0.75,48000,stz_vr,dast,DAS,1.0,1.1811805234399897,50
+hillstrom,0.75,48000,stz_vr,clr,CLR,2.0,1.1702215909095888,50
+hillstrom,0.75,48000,stz_vr,mst,MST,3.0,1.1502912157984149,50
+hillstrom,0.75,48000,stz_vr,policytree,Policy Tree,4.0,1.1444429189508072,50
+hillstrom,0.75,48000,stz_vr,kmeans,K-Means,5.0,1.138171489901528,50
+hillstrom,0.75,48000,stz_vr,gmm,GMM,6.0,1.1230674777514056,50
+hillstrom,0.75,48000,stz_vr,causal_forest,Causal Forest,7.0,1.0317099375077519,50
+hillstrom,0.75,48000,stz_vr,s_learner,S-Learner,8.0,1.0235761472079186,50
+hillstrom,0.75,48000,stz_vr,t_learner,T-Learner,9.0,0.984944256247371,50
+hillstrom,0.75,48000,stz_vr,x_learner,X-Learner,10.0,0.981423341574484,50
+hillstrom,0.75,48000,stz_vr,dr_learner,DR-Learner,11.0,0.9582968635055771,50
+hillstrom,0.8,51200,ipw,dast,DAS,1.0,1.1864062412282443,50
+hillstrom,0.8,51200,ipw,clr,CLR,2.0,1.1862729036223356,50
+hillstrom,0.8,51200,ipw,mst,MST,3.0,1.1506503618310164,50
+hillstrom,0.8,51200,ipw,kmeans,K-Means,4.0,1.1446975952137284,50
+hillstrom,0.8,51200,ipw,policytree,Policy Tree,5.0,1.132227918234562,50
+hillstrom,0.8,51200,ipw,gmm,GMM,6.0,1.1056203286629187,50
+hillstrom,0.8,51200,ipw,causal_forest,Causal Forest,7.0,1.039965099927536,50
+hillstrom,0.8,51200,ipw,s_learner,S-Learner,8.0,1.0153188272976204,50
+hillstrom,0.8,51200,ipw,x_learner,X-Learner,9.0,1.0000517911756726,50
+hillstrom,0.8,51200,ipw,t_learner,T-Learner,10.0,0.9946915320608332,50
+hillstrom,0.8,51200,ipw,dr_learner,DR-Learner,11.0,0.9694936360125049,50
+hillstrom,0.8,51200,aipw,dast,DAS,1.0,1.1853736995883604,50
+hillstrom,0.8,51200,aipw,clr,CLR,2.0,1.181500096536852,50
+hillstrom,0.8,51200,aipw,mst,MST,3.0,1.148801855471064,50
+hillstrom,0.8,51200,aipw,kmeans,K-Means,4.0,1.1404507180012682,50
+hillstrom,0.8,51200,aipw,policytree,Policy Tree,5.0,1.1300853106938566,50
+hillstrom,0.8,51200,aipw,gmm,GMM,6.0,1.1019933322219526,50
+hillstrom,0.8,51200,aipw,causal_forest,Causal Forest,7.0,1.0371049284570384,50
+hillstrom,0.8,51200,aipw,s_learner,S-Learner,8.0,1.014407647818458,50
+hillstrom,0.8,51200,aipw,x_learner,X-Learner,9.0,0.9997580739673239,50
+hillstrom,0.8,51200,aipw,t_learner,T-Learner,10.0,0.9940906600652418,50
+hillstrom,0.8,51200,aipw,dr_learner,DR-Learner,11.0,0.9717897564766083,50
+hillstrom,0.8,51200,stz,dast,DAS,1.0,1.1871854632744252,50
+hillstrom,0.8,51200,stz,clr,CLR,2.0,1.1857830260171565,50
+hillstrom,0.8,51200,stz,mst,MST,3.0,1.1516934379190369,50
+hillstrom,0.8,51200,stz,kmeans,K-Means,4.0,1.1446934218450748,50
+hillstrom,0.8,51200,stz,policytree,Policy Tree,5.0,1.131939009479911,50
+hillstrom,0.8,51200,stz,gmm,GMM,6.0,1.1048691172533007,50
+hillstrom,0.8,51200,stz,causal_forest,Causal Forest,7.0,1.0366636714182123,50
+hillstrom,0.8,51200,stz,s_learner,S-Learner,8.0,1.0155435292154191,50
+hillstrom,0.8,51200,stz,x_learner,X-Learner,9.0,1.0006225883917088,50
+hillstrom,0.8,51200,stz,t_learner,T-Learner,10.0,0.9942499831014019,50
+hillstrom,0.8,51200,stz,dr_learner,DR-Learner,11.0,0.9739072215456115,50
+hillstrom,0.8,51200,stz_vr,dast,DAS,1.0,1.187104478414427,50
+hillstrom,0.8,51200,stz_vr,clr,CLR,2.0,1.1857830260171565,50
+hillstrom,0.8,51200,stz_vr,mst,MST,3.0,1.1515876562113314,50
+hillstrom,0.8,51200,stz_vr,kmeans,K-Means,4.0,1.1445382524211958,50
+hillstrom,0.8,51200,stz_vr,policytree,Policy Tree,5.0,1.1317148058326578,50
+hillstrom,0.8,51200,stz_vr,gmm,GMM,6.0,1.104869531314034,50
+hillstrom,0.8,51200,stz_vr,causal_forest,Causal Forest,7.0,1.037013295370566,50
+hillstrom,0.8,51200,stz_vr,s_learner,S-Learner,8.0,1.0153574326013772,50
+hillstrom,0.8,51200,stz_vr,x_learner,X-Learner,9.0,1.0000272469683444,50
+hillstrom,0.8,51200,stz_vr,t_learner,T-Learner,10.0,0.9935585351472722,50
+hillstrom,0.8,51200,stz_vr,dr_learner,DR-Learner,11.0,0.9731687914428737,50
+hillstrom,0.85,54400,ipw,dast,DAS,1.0,1.191580396708939,50
+hillstrom,0.85,54400,ipw,clr,CLR,2.0,1.1890571953182765,50
+hillstrom,0.85,54400,ipw,mst,MST,3.0,1.1797268233450708,50
+hillstrom,0.85,54400,ipw,kmeans,K-Means,4.0,1.1422853915383526,50
+hillstrom,0.85,54400,ipw,policytree,Policy Tree,5.0,1.1406602094253313,50
+hillstrom,0.85,54400,ipw,gmm,GMM,6.0,1.123611692890754,50
+hillstrom,0.85,54400,ipw,causal_forest,Causal Forest,7.0,1.0550065394980626,50
+hillstrom,0.85,54400,ipw,s_learner,S-Learner,8.0,1.023772586748831,50
+hillstrom,0.85,54400,ipw,x_learner,X-Learner,9.0,1.0121452305768606,50
+hillstrom,0.85,54400,ipw,t_learner,T-Learner,10.0,0.9832945706989334,50
+hillstrom,0.85,54400,ipw,dr_learner,DR-Learner,11.0,0.955250237184203,50
+hillstrom,0.85,54400,aipw,dast,DAS,1.0,1.1915192029477857,50
+hillstrom,0.85,54400,aipw,clr,CLR,2.0,1.1865088872064968,50
+hillstrom,0.85,54400,aipw,mst,MST,3.0,1.1766355469048315,50
+hillstrom,0.85,54400,aipw,policytree,Policy Tree,4.0,1.1393471548765257,50
+hillstrom,0.85,54400,aipw,kmeans,K-Means,5.0,1.1392140187202167,50
+hillstrom,0.85,54400,aipw,gmm,GMM,6.0,1.1214081441766368,50
+hillstrom,0.85,54400,aipw,causal_forest,Causal Forest,7.0,1.0539573172872883,50
+hillstrom,0.85,54400,aipw,s_learner,S-Learner,8.0,1.0225545208265647,50
+hillstrom,0.85,54400,aipw,x_learner,X-Learner,9.0,1.0113430220888318,50
+hillstrom,0.85,54400,aipw,t_learner,T-Learner,10.0,0.9819573261920148,50
+hillstrom,0.85,54400,aipw,dr_learner,DR-Learner,11.0,0.9572642589140732,50
+hillstrom,0.85,54400,stz,dast,DAS,1.0,1.1932563942871457,50
+hillstrom,0.85,54400,stz,clr,CLR,2.0,1.188623915041269,50
+hillstrom,0.85,54400,stz,mst,MST,3.0,1.1794545223863937,50
+hillstrom,0.85,54400,stz,kmeans,K-Means,4.0,1.1424662012888092,50
+hillstrom,0.85,54400,stz,policytree,Policy Tree,5.0,1.1410861060278346,50
+hillstrom,0.85,54400,stz,gmm,GMM,6.0,1.1247020601392739,50
+hillstrom,0.85,54400,stz,causal_forest,Causal Forest,7.0,1.05262643410164,50
+hillstrom,0.85,54400,stz,s_learner,S-Learner,8.0,1.0236428570491773,50
+hillstrom,0.85,54400,stz,x_learner,X-Learner,9.0,1.0118574021189166,50
+hillstrom,0.85,54400,stz,t_learner,T-Learner,10.0,0.9827005592380657,50
+hillstrom,0.85,54400,stz,dr_learner,DR-Learner,11.0,0.9587443171180982,50
+hillstrom,0.85,54400,stz_vr,dast,DAS,1.0,1.193302295057628,50
+hillstrom,0.85,54400,stz_vr,clr,CLR,2.0,1.188623915041269,50
+hillstrom,0.85,54400,stz_vr,mst,MST,3.0,1.1794637321161547,50
+hillstrom,0.85,54400,stz_vr,kmeans,K-Means,4.0,1.1425399145389785,50
+hillstrom,0.85,54400,stz_vr,policytree,Policy Tree,5.0,1.1410207396536205,50
+hillstrom,0.85,54400,stz_vr,gmm,GMM,6.0,1.12443933517404,50
+hillstrom,0.85,54400,stz_vr,causal_forest,Causal Forest,7.0,1.0522746051835816,50
+hillstrom,0.85,54400,stz_vr,s_learner,S-Learner,8.0,1.023602354528009,50
+hillstrom,0.85,54400,stz_vr,x_learner,X-Learner,9.0,1.0116393316506591,50
+hillstrom,0.85,54400,stz_vr,t_learner,T-Learner,10.0,0.9825132815715361,50
+hillstrom,0.85,54400,stz_vr,dr_learner,DR-Learner,11.0,0.9581319859179679,50
+hillstrom,0.9,57600,ipw,clr,CLR,1.0,1.201366370334357,50
+hillstrom,0.9,57600,ipw,dast,DAS,2.0,1.1908716335910345,50
+hillstrom,0.9,57600,ipw,mst,MST,3.0,1.1867555138942316,50
+hillstrom,0.9,57600,ipw,gmm,GMM,4.0,1.1469738742131441,50
+hillstrom,0.9,57600,ipw,policytree,Policy Tree,5.0,1.1439786843669253,50
+hillstrom,0.9,57600,ipw,kmeans,K-Means,6.0,1.1362230874065384,50
+hillstrom,0.9,57600,ipw,causal_forest,Causal Forest,7.0,1.0447869083692094,50
+hillstrom,0.9,57600,ipw,s_learner,S-Learner,8.0,1.031919470466947,50
+hillstrom,0.9,57600,ipw,x_learner,X-Learner,9.0,1.0158334024630216,50
+hillstrom,0.9,57600,ipw,t_learner,T-Learner,10.0,0.9851199060176791,50
+hillstrom,0.9,57600,ipw,dr_learner,DR-Learner,11.0,0.9661316237479111,50
+hillstrom,0.9,57600,aipw,clr,CLR,1.0,1.1986898202666416,50
+hillstrom,0.9,57600,aipw,dast,DAS,2.0,1.1888750289206709,50
+hillstrom,0.9,57600,aipw,mst,MST,3.0,1.1851172351258963,50
+hillstrom,0.9,57600,aipw,gmm,GMM,4.0,1.1418947368664987,50
+hillstrom,0.9,57600,aipw,policytree,Policy Tree,5.0,1.140556031291938,50
+hillstrom,0.9,57600,aipw,kmeans,K-Means,6.0,1.132594446178622,50
+hillstrom,0.9,57600,aipw,causal_forest,Causal Forest,7.0,1.0414290805721798,50
+hillstrom,0.9,57600,aipw,s_learner,S-Learner,8.0,1.0312634434480887,50
+hillstrom,0.9,57600,aipw,x_learner,X-Learner,9.0,1.014387876829112,50
+hillstrom,0.9,57600,aipw,t_learner,T-Learner,10.0,0.9837284713629102,50
+hillstrom,0.9,57600,aipw,dr_learner,DR-Learner,11.0,0.9670698558104792,50
+hillstrom,0.9,57600,stz,clr,CLR,1.0,1.2014830413424653,50
+hillstrom,0.9,57600,stz,dast,DAS,2.0,1.1916554490827316,50
+hillstrom,0.9,57600,stz,mst,MST,3.0,1.1887666230559109,50
+hillstrom,0.9,57600,stz,gmm,GMM,4.0,1.146159378392301,50
+hillstrom,0.9,57600,stz,policytree,Policy Tree,5.0,1.1422813575182096,50
+hillstrom,0.9,57600,stz,kmeans,K-Means,6.0,1.136987608272658,50
+hillstrom,0.9,57600,stz,causal_forest,Causal Forest,7.0,1.0409201658791742,50
+hillstrom,0.9,57600,stz,s_learner,S-Learner,8.0,1.0327122384507241,50
+hillstrom,0.9,57600,stz,x_learner,X-Learner,9.0,1.0149120803273473,50
+hillstrom,0.9,57600,stz,t_learner,T-Learner,10.0,0.9842804160803185,50
+hillstrom,0.9,57600,stz,dr_learner,DR-Learner,11.0,0.9691271059458445,50
+hillstrom,0.9,57600,stz_vr,clr,CLR,1.0,1.2014830413424653,50
+hillstrom,0.9,57600,stz_vr,dast,DAS,2.0,1.1916206931194477,50
+hillstrom,0.9,57600,stz_vr,mst,MST,3.0,1.1886272654113204,50
+hillstrom,0.9,57600,stz_vr,gmm,GMM,4.0,1.1461554189994836,50
+hillstrom,0.9,57600,stz_vr,policytree,Policy Tree,5.0,1.142429732459903,50
+hillstrom,0.9,57600,stz_vr,kmeans,K-Means,6.0,1.1369648412871367,50
+hillstrom,0.9,57600,stz_vr,causal_forest,Causal Forest,7.0,1.0410740437724757,50
+hillstrom,0.9,57600,stz_vr,s_learner,S-Learner,8.0,1.0324564355653214,50
+hillstrom,0.9,57600,stz_vr,x_learner,X-Learner,9.0,1.0146011295044053,50
+hillstrom,0.9,57600,stz_vr,t_learner,T-Learner,10.0,0.983953592611137,50
+hillstrom,0.9,57600,stz_vr,dr_learner,DR-Learner,11.0,0.9682306986010598,50
+hillstrom,0.95,60800,ipw,dast,DAS,1.0,1.2128944355821532,50
+hillstrom,0.95,60800,ipw,clr,CLR,2.0,1.1995226054701746,50
+hillstrom,0.95,60800,ipw,mst,MST,3.0,1.1856846068324487,50
+hillstrom,0.95,60800,ipw,policytree,Policy Tree,4.0,1.1648954856528637,50
+hillstrom,0.95,60800,ipw,kmeans,K-Means,5.0,1.160944217177684,50
+hillstrom,0.95,60800,ipw,gmm,GMM,6.0,1.156410897243782,50
+hillstrom,0.95,60800,ipw,s_learner,S-Learner,7.0,1.0518221502807956,50
+hillstrom,0.95,60800,ipw,causal_forest,Causal Forest,8.0,1.0430889772433853,50
+hillstrom,0.95,60800,ipw,x_learner,X-Learner,9.0,1.0140818581555209,50
+hillstrom,0.95,60800,ipw,t_learner,T-Learner,10.0,0.978552133291726,50
+hillstrom,0.95,60800,ipw,dr_learner,DR-Learner,11.0,0.9645537148985605,50
+hillstrom,0.95,60800,aipw,dast,DAS,1.0,1.212287259144813,50
+hillstrom,0.95,60800,aipw,clr,CLR,2.0,1.1963730354883224,50
+hillstrom,0.95,60800,aipw,mst,MST,3.0,1.183964937712255,50
+hillstrom,0.95,60800,aipw,policytree,Policy Tree,4.0,1.164077259827322,50
+hillstrom,0.95,60800,aipw,kmeans,K-Means,5.0,1.1577427400062827,50
+hillstrom,0.95,60800,aipw,gmm,GMM,6.0,1.1549116783278315,50
+hillstrom,0.95,60800,aipw,s_learner,S-Learner,7.0,1.0492495417391419,50
+hillstrom,0.95,60800,aipw,causal_forest,Causal Forest,8.0,1.0408023497140975,50
+hillstrom,0.95,60800,aipw,x_learner,X-Learner,9.0,1.0133203121411818,50
+hillstrom,0.95,60800,aipw,t_learner,T-Learner,10.0,0.9783041676487432,50
+hillstrom,0.95,60800,aipw,dr_learner,DR-Learner,11.0,0.9631070147633566,50
+hillstrom,0.95,60800,stz,dast,DAS,1.0,1.2141874663075383,50
+hillstrom,0.95,60800,stz,clr,CLR,2.0,1.1991314331141478,50
+hillstrom,0.95,60800,stz,mst,MST,3.0,1.1864023478712695,50
+hillstrom,0.95,60800,stz,policytree,Policy Tree,4.0,1.1655431642457035,50
+hillstrom,0.95,60800,stz,kmeans,K-Means,5.0,1.1613792716203921,50
+hillstrom,0.95,60800,stz,gmm,GMM,6.0,1.1584424489759653,50
+hillstrom,0.95,60800,stz,s_learner,S-Learner,7.0,1.0509911835283205,50
+hillstrom,0.95,60800,stz,causal_forest,Causal Forest,8.0,1.0400876630990652,50
+hillstrom,0.95,60800,stz,x_learner,X-Learner,9.0,1.0139418705138934,50
+hillstrom,0.95,60800,stz,t_learner,T-Learner,10.0,0.9786249969182784,50
+hillstrom,0.95,60800,stz,dr_learner,DR-Learner,11.0,0.9660995705351785,50
+hillstrom,0.95,60800,stz_vr,dast,DAS,1.0,1.214228634120803,50
+hillstrom,0.95,60800,stz_vr,clr,CLR,2.0,1.1991314331141478,50
+hillstrom,0.95,60800,stz_vr,mst,MST,3.0,1.1864526373859303,50
+hillstrom,0.95,60800,stz_vr,policytree,Policy Tree,4.0,1.165503241977082,50
+hillstrom,0.95,60800,stz_vr,kmeans,K-Means,5.0,1.16140131729322,50
+hillstrom,0.95,60800,stz_vr,gmm,GMM,6.0,1.1584588728476486,50
+hillstrom,0.95,60800,stz_vr,s_learner,S-Learner,7.0,1.051022414177861,50
+hillstrom,0.95,60800,stz_vr,causal_forest,Causal Forest,8.0,1.0403801521663922,50
+hillstrom,0.95,60800,stz_vr,x_learner,X-Learner,9.0,1.0137406793490373,50
+hillstrom,0.95,60800,stz_vr,t_learner,T-Learner,10.0,0.9785656039031689,50
+hillstrom,0.95,60800,stz_vr,dr_learner,DR-Learner,11.0,0.9653496097802918,50
+hillstrom,1.0,64000,ipw,dast,DAS,1.0,1.21968931783439,50
+hillstrom,1.0,64000,ipw,clr,CLR,2.0,1.21717761884796,50
+hillstrom,1.0,64000,ipw,mst,MST,3.0,1.2042221940740148,50
+hillstrom,1.0,64000,ipw,policytree,Policy Tree,4.0,1.1741821096756115,50
+hillstrom,1.0,64000,ipw,kmeans,K-Means,5.0,1.1726518563464776,50
+hillstrom,1.0,64000,ipw,gmm,GMM,6.0,1.144116291353032,50
+hillstrom,1.0,64000,ipw,causal_forest,Causal Forest,7.0,1.0550640424792679,50
+hillstrom,1.0,64000,ipw,s_learner,S-Learner,8.0,1.0451011163564712,50
+hillstrom,1.0,64000,ipw,x_learner,X-Learner,9.0,1.0299335845199904,50
+hillstrom,1.0,64000,ipw,t_learner,T-Learner,10.0,0.9932572829998324,50
+hillstrom,1.0,64000,ipw,dr_learner,DR-Learner,11.0,0.9696450022181634,50
+hillstrom,1.0,64000,aipw,dast,DAS,1.0,1.2175956014904905,50
+hillstrom,1.0,64000,aipw,clr,CLR,2.0,1.2135653991914255,50
+hillstrom,1.0,64000,aipw,mst,MST,3.0,1.2018309984166085,50
+hillstrom,1.0,64000,aipw,policytree,Policy Tree,4.0,1.1709147063771195,50
+hillstrom,1.0,64000,aipw,kmeans,K-Means,5.0,1.1693995855945853,50
+hillstrom,1.0,64000,aipw,gmm,GMM,6.0,1.1424011654462054,50
+hillstrom,1.0,64000,aipw,causal_forest,Causal Forest,7.0,1.05187800420648,50
+hillstrom,1.0,64000,aipw,s_learner,S-Learner,8.0,1.0445136693664483,50
+hillstrom,1.0,64000,aipw,x_learner,X-Learner,9.0,1.029443355922428,50
+hillstrom,1.0,64000,aipw,t_learner,T-Learner,10.0,0.9936320256373539,50
+hillstrom,1.0,64000,aipw,dr_learner,DR-Learner,11.0,0.9732794585705093,50
+hillstrom,1.0,64000,stz,dast,DAS,1.0,1.2199116050164103,50
+hillstrom,1.0,64000,stz,clr,CLR,2.0,1.2170600531574731,50
+hillstrom,1.0,64000,stz,mst,MST,3.0,1.2047706948853656,50
+hillstrom,1.0,64000,stz,policytree,Policy Tree,4.0,1.1739145243740488,50
+hillstrom,1.0,64000,stz,kmeans,K-Means,5.0,1.1733767026696198,50
+hillstrom,1.0,64000,stz,gmm,GMM,6.0,1.1446822131700576,50
+hillstrom,1.0,64000,stz,causal_forest,Causal Forest,7.0,1.0514406284150712,50
+hillstrom,1.0,64000,stz,s_learner,S-Learner,8.0,1.0457635165733932,50
+hillstrom,1.0,64000,stz,x_learner,X-Learner,9.0,1.0301932379309477,50
+hillstrom,1.0,64000,stz,t_learner,T-Learner,10.0,0.9932908876228889,50
+hillstrom,1.0,64000,stz,dr_learner,DR-Learner,11.0,0.9738518812928355,50
+hillstrom,1.0,64000,stz_vr,dast,DAS,1.0,1.2198994776723324,50
+hillstrom,1.0,64000,stz_vr,clr,CLR,2.0,1.2170600531574731,50
+hillstrom,1.0,64000,stz_vr,mst,MST,3.0,1.2047995536354128,50
+hillstrom,1.0,64000,stz_vr,policytree,Policy Tree,4.0,1.1736780966726579,50
+hillstrom,1.0,64000,stz_vr,kmeans,K-Means,5.0,1.1734619826633204,50
+hillstrom,1.0,64000,stz_vr,gmm,GMM,6.0,1.1448718923843524,50
+hillstrom,1.0,64000,stz_vr,causal_forest,Causal Forest,7.0,1.0517183224642737,50
+hillstrom,1.0,64000,stz_vr,s_learner,S-Learner,8.0,1.045613336429249,50
+hillstrom,1.0,64000,stz_vr,x_learner,X-Learner,9.0,1.0296863192590524,50
+hillstrom,1.0,64000,stz_vr,t_learner,T-Learner,10.0,0.9929878900960284,50
+hillstrom,1.0,64000,stz_vr,dr_learner,DR-Learner,11.0,0.973218998976776,50

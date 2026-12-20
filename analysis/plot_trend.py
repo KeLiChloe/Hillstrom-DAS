@@ -36,6 +36,9 @@ if str(_ANALYSIS_DIR) not in sys.path:
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from analysis.plot_algo_ranking import plot_conversion_ranks
+from cohort_split import comparable_sample_splits, sample_sweep_fraction
+from das_variants import DAS_ACTIONS
 from evaluation import (
     dm_net_from_gross_dm,
     evaluate_dr_net_from_impl,
@@ -126,6 +129,7 @@ STZ_NET_VARIANTS = (
 )
 
 REQUESTED_BASELINES = [
+    *DAS_ACTIONS,
     "kmeans",
     "kmeans_dams",
     "gmm",
@@ -134,11 +138,18 @@ REQUESTED_BASELINES = [
     "clr_dams",
     "mst",
     "causal_forest",
+    "causal_forest_100",
+    "causal_forest_1000",
     "t_learner",
     "s_learner",
     "x_learner",
     "dr_learner",
     "policytree",
+    "uniform_mens_email",
+    "uniform_womens_email",
+    "uniform_control",
+    "uniform_treatment",
+    "uniform_no_email",
 ]
 
 COMPARATOR_COLORS = comparator_colors_by_label()
@@ -405,6 +416,8 @@ def merge_stz_sidecars(experiments: list[dict]) -> int:
         if not stz_path.is_file():
             continue
         stz_data = _pkl_load(stz_path)
+        if stz_data.get("params", {}).get("data_split") != exp["params"].get("data_split"):
+            raise ValueError(f"{stz_path}: data partition differs from the main checkpoint")
         impl_by_seed = {
             run["seed"]: run["implementation"]
             for run in stz_data.get("results", [])
@@ -464,6 +477,8 @@ def discover_sweep_value(kind: SweepKind, path: Path, params: dict) -> float:
         if m:
             return float(m.group(1).replace("p", "."))
         raise ValueError(f"Cannot infer treatment_cost from {path}")
+    if kind == "sample_frac" and kind in params:
+        return sample_sweep_fraction(params)
     if kind in params:
         return float(params[kind])
     # Allow half-percent tags: sample_frac_002.5.pkl → 0.025
@@ -489,7 +504,11 @@ def _cohort_size_from_stz(main_path: Path) -> int | None:
 
 
 def _cohort_size_from_params(params: dict) -> int:
-    """Fallback: base loader size × sample_frac (matches load_* subsampling)."""
+    """Use recorded sample sizes. Only legacy checkpoints used the whole dataset."""
+    if params.get("cohort_size") is not None:
+        return int(params["cohort_size"])
+    if params.get("data_split"):
+        return int(params["data_split"]["experiment_rows"] * float(params["sample_frac"]))
     dataset = str(params.get("dataset", "")).lower()
     if dataset not in _DATASET_BASE_N:
         raise KeyError(
@@ -503,6 +522,8 @@ def _cohort_size_from_params(params: dict) -> int:
 def resolve_cohort_size(path: Path, params: dict) -> int:
     n = _cohort_size_from_stz(path)
     if n is not None:
+        if params.get("cohort_size") is not None and n != int(params["cohort_size"]):
+            raise ValueError(f"{path}: inconsistent main and STZ cohort sizes")
         return n
     return _cohort_size_from_params(params)
 
@@ -515,7 +536,7 @@ def display_n_for_experiment(sweep_kind: SweepKind, exp: dict) -> int:
     if sweep_kind == "sample_frac":
         return n_cohort
     # pilot_frac: show pilot size (fraction of the fixed cohort)
-    return int(round(float(exp["x_value"]) * n_cohort))
+    return int(float(exp["x_value"]) * n_cohort)
 
 
 def load_experiment_pkls(
@@ -581,12 +602,12 @@ def load_experiment_pkls(
 def print_incomplete_pkl_warning(
     incomplete: list[dict], loaded: list[dict], min_sims: int
 ) -> None:
-    """Remind user about partial pkls (e.g. from interrupted run_sims)."""
+    """Report saved run counts for partial checkpoints."""
     if not incomplete:
         return
     loaded_paths = {exp["path"] for exp in loaded}
     print("\n" + "=" * 60)
-    print("[WARN] Incomplete pickle(s) detected (possible interrupted runs):")
+    print("[INFO] Checkpoints with fewer than the requested runs:")
     for item in incomplete:
         path = item["path"]
         n_runs = item["n_runs"]
@@ -597,6 +618,21 @@ def print_incomplete_pkl_warning(
             status = f"skipped (min_sims={min_sims})"
         print(f"  - {path.name}: {n_runs}/{n_sim}  ({status})")
     print("=" * 60)
+
+
+def das_comparisons(experiments):
+    """Yield each DAS variant with its available comparators and display title."""
+    keys = {key for exp in experiments for run in exp["results"] for key in run}
+    for ref in (DAST_ALGO, *DAS_ACTIONS):
+        if ref not in keys:
+            continue
+        comparators = [b for b in REQUESTED_BASELINES if b in keys and b != ref]
+        if not comparators:
+            continue
+        title = sweep_display_title(experiments)
+        if ref != DAST_ALGO:
+            title += " · " + baseline_label(ref)
+        yield ref, comparators, title
 
 
 def discover_baselines(results_list: list[dict], das_algo: str = DAST_ALGO) -> list[str]:
@@ -1154,6 +1190,30 @@ def format_plot_title(params: dict) -> str:
     return f"{dataset} – {target_metric}"
 
 
+def comparison_slug(params: dict, das_algo: str) -> str:
+    slug = format_plot_title(params).lower().replace(" – ", "_").replace(" ", "_")
+    return slug if das_algo == DAST_ALGO else f"{slug}_{das_algo}"
+
+
+def experiment_display_title(params: dict) -> str:
+    title = format_plot_title(params)
+    if params.get("data_split") and params.get("mu_model_type"):
+        title += f" · μ = {params['mu_model_type']}"
+        if params.get("mu_crossfit_folds"):
+            title += f" ({params['mu_crossfit_folds']}-fold cross-fit)"
+    if (params.get("data_split") or {}).get("includes_tuning_rows"):
+        title += " · Full cohort (includes tuning rows)"
+    return title
+
+
+def sweep_display_title(experiments):
+    title = experiment_display_title(experiments[0]["params"])
+    if any((exp["params"].get("data_split") or {}).get("includes_tuning_rows") for exp in experiments):
+        if not (experiments[0]["params"].get("data_split") or {}).get("includes_tuning_rows"):
+            title += "\n64k tier includes tuning rows"
+    return title
+
+
 def eval_method_title(eval_method: str) -> str:
     """Human-readable evaluation method for plot titles."""
     key = str(eval_method).lower()
@@ -1291,6 +1351,14 @@ def assert_consistent_experiment_meta(
 
     for exp in experiments[1:]:
         p = exp["params"]
+        first, second = ref.get("data_split"), p.get("data_split")
+        compatible = comparable_sample_splits(first, second) if sweep_kind == "sample_frac" else first == second
+        if not compatible:
+            raise ValueError("Cannot combine different data partitions in one sweep.")
+        if ref.get("data_split"):
+            for key in ("mu_model_type", "mu_crossfit_folds", "ALGO_LIST"):
+                if p.get(key) != ref.get(key):
+                    raise ValueError(f"Inconsistent {key} in {exp['path'].name}; check the sweep folder.")
         if p.get("dataset") != dataset or p.get("target_col") != target_col:
             raise ValueError(
                 f"Inconsistent metadata in {exp['path'].name}: "
@@ -1337,7 +1405,7 @@ def _format_n_tick(value: float, _pos=None) -> str:
     """Sample-size ticks in thousands (K)."""
     if abs(value - round(value)) < 1e-6:
         return f"{int(round(value))}"
-    return f"{value:.1f}"
+    return f"{value:.3f}".rstrip("0").rstrip(".")
 
 
 def _format_cost_tick(value: float, _pos=None) -> str:
@@ -1819,6 +1887,8 @@ def plot_evaluation_panels(
     fig_dir: Path,
     out_stem: str,
     net: bool = False,
+    panels: tuple[tuple[str, str], ...] = EVAL_PANELS,
+    vertical: bool = False,
 ) -> None:
     """Draw the evaluation methods for a sweep on one page."""
     if not summaries:
@@ -1827,9 +1897,14 @@ def plot_evaluation_panels(
     sweep_values = sorted({value for frame in summaries.values() for value in frame["x_value"]})
     ticks = [sweep.to_display_x(value) for value in sweep_values]
     legend_handles = {}
-    fig, axes = plt.subplots(2, 3, figsize=(14, 8), sharex=True)
+    n_cols = 1 if vertical else 3
+    n_rows = (len(panels) + n_cols - 1) // n_cols
+    figsize = (8, 3.2 * n_rows + 1) if vertical else (14, 4 * n_rows + (1 if n_rows == 1 else 0))
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=figsize, sharex=True, squeeze=False)
+    for ax in list(axes.flat)[len(panels):]:
+        ax.set_visible(False)
 
-    for ax, letter, (method, title) in zip(axes.flat, "abcdef", EVAL_PANELS):
+    for ax, letter, (method, title) in zip(axes.flat, "abcdef", panels):
         ax.set_title(f"({letter}) {title}", loc="left")
         key = f"{method}_net" if net and method in DEFAULT_EVAL_METHODS else method
         frame = summaries.get(key)
@@ -1861,17 +1936,20 @@ def plot_evaluation_panels(
     labels = ordered_labels(list(legend_handles))
     fig.suptitle(plot_title, fontweight="bold")
     fig.supylabel("DAS improvement ratio (%)", fontweight="bold", x=0.012)
-    fig.supxlabel(sweep.x_label, fontweight="bold", y=0.100)
+    # Reserve room for each additional row of comparators.
+    legend_cols = 3 if vertical else 5
+    xlabel_y = 0.100 + 0.032 * (max(0, len(labels) - 1) // legend_cols)
+    fig.supxlabel(sweep.x_label, fontweight="bold", y=xlabel_y)
     fig.legend(
         [legend_handles[label] for label in labels],
         labels,
         loc="lower center",
         bbox_to_anchor=(0.5, 0.012),
-        ncol=5,
+        ncol=legend_cols,
         frameon=False,
         title="Comparator",
     )
-    _save_fig(fig, fig_dir, out_stem, layout_rect=(0.025, 0.11, 1, 1))
+    _save_fig(fig, fig_dir, out_stem, layout_rect=(0.025, xlabel_y + 0.01, 1, 1))
 
 
 def remove_single_evaluation_figures(panel_pdf: Path) -> None:
@@ -1892,6 +1970,7 @@ def _run_improvement_plots(
     slug: str,
     n_sims: int,
     fig_dir: Path,
+    das_algo: str = DAST_ALGO,
     filter_outliers: bool,
     outlier_method: str,
     n_std: float,
@@ -1909,6 +1988,7 @@ def _run_improvement_plots(
                 experiments,
                 baselines,
                 ev,
+                das_algo=das_algo,
                 filter_outliers=filter_outliers,
                 outlier_method=outlier_method,
                 n_std=n_std,
@@ -1919,6 +1999,7 @@ def _run_improvement_plots(
                 experiments,
                 baselines,
                 ev,
+                das_algo=das_algo,
                 filter_outliers=filter_outliers,
                 outlier_method=outlier_method,
                 n_std=n_std,
@@ -1959,6 +2040,7 @@ def _run_advantage_plots(
     slug: str,
     n_sims: int,
     fig_dir: Path,
+    das_algo: str = DAST_ALGO,
     filter_outliers: bool,
     outlier_method: str,
     n_std: float,
@@ -1974,6 +2056,7 @@ def _run_advantage_plots(
             baselines,
             stz_fn=stz_fn,
             net_stz=net_stz,
+            das_algo=das_algo,
             filter_outliers=filter_outliers,
             outlier_method=outlier_method,
             n_std=n_std,
@@ -2013,6 +2096,7 @@ def _run_treatment_cost_plots(
     slug: str,
     n_sims: int,
     fig_dir: Path,
+    das_algo: str = DAST_ALGO,
     filter_outliers: bool,
     outlier_method: str,
     n_std: float,
@@ -2037,6 +2121,7 @@ def _run_treatment_cost_plots(
         slug=slug,
         n_sims=n_sims,
         fig_dir=gross_dir,
+        das_algo=das_algo,
         filter_outliers=filter_outliers,
         outlier_method=outlier_method,
         n_std=n_std,
@@ -2051,6 +2136,7 @@ def _run_treatment_cost_plots(
         slug=slug,
         n_sims=n_sims,
         fig_dir=gross_dir,
+        das_algo=das_algo,
         filter_outliers=filter_outliers,
         outlier_method=outlier_method,
         n_std=n_std,
@@ -2077,6 +2163,7 @@ def _run_treatment_cost_plots(
         slug=slug,
         n_sims=n_sims,
         fig_dir=net_dir,
+        das_algo=das_algo,
         filter_outliers=filter_outliers,
         outlier_method=outlier_method,
         n_std=n_std,
@@ -2094,6 +2181,7 @@ def _run_treatment_cost_plots(
         slug=slug,
         n_sims=n_sims,
         fig_dir=net_dir,
+        das_algo=das_algo,
         filter_outliers=filter_outliers,
         outlier_method=outlier_method,
         n_std=n_std,
@@ -2124,6 +2212,7 @@ def _run_net_profit_plots(
     slug: str,
     n_sims: int,
     fig_dir: Path,
+    das_algo: str = DAST_ALGO,
     filter_outliers: bool,
     outlier_method: str,
     n_std: float,
@@ -2132,6 +2221,7 @@ def _run_net_profit_plots(
     stats_df, n_kept, n_filtered = summarize_net_profit_by_sweep(
         experiments,
         baselines,
+        das_algo=das_algo,
         filter_outliers=filter_outliers,
         outlier_method=outlier_method,
         n_std=n_std,
@@ -2165,12 +2255,13 @@ def _run_treatment_rate_plots(
     slug: str,
     n_sims: int,
     fig_dir: Path,
+    das_algo: str = DAST_ALGO,
     filter_outliers: bool,
     outlier_method: str,
     n_std: float,
     iqr_k: float,
 ) -> None:
-    algos = [DAST_ALGO] + baselines
+    algos = [das_algo] + baselines
     stats_df, n_kept, n_filtered = summarize_treatment_rate_by_sweep(
         experiments,
         algos,
@@ -2241,14 +2332,20 @@ def main() -> None:
 
     params0, sweep = assert_consistent_experiment_meta(experiments, sweep_kind)
 
-    base_sets = [set(discover_baselines(exp["results"])) for exp in experiments]
-    # Partially backfilled sweeps still include each comparator where available.
-    available = set.union(*base_sets) if base_sets else set()
-    baselines = [b for b in REQUESTED_BASELINES if b in available]
-    if not baselines:
-        raise RuntimeError("No comparators found in experiment results.")
+    if metric != "improvement" or params0.get("target_col") == "conversion":
+        n_impl = _ensure_implementation_data(experiments)
+    else:
+        n_impl = 0
+    if metric in ("improvement", "advantage", "both", "treatment_cost"):
+        plot_conversion_ranks(experiments, fig_dir / "estimated_conversion_rank.pdf", sweep_kind)
+    print_incomplete_pkl_warning(incomplete_pkls, experiments, args.min_sims)
+    for ref, baselines, title in das_comparisons(experiments):
+        _plot_comparison(args, experiments, sweep, metric, exp_dir, fig_dir, title, ref, baselines, n_impl)
 
-    plot_title = format_plot_title(params0)
+
+def _plot_comparison(args, experiments, sweep, metric, exp_dir, fig_dir, plot_title,
+                     das_algo, baselines, n_runs_with_impl):
+    params0 = experiments[0]["params"]
     n_sims = int(params0.get("N_sim", 100))
 
     print(f"Loaded {len(experiments)} experiments from {exp_dir}")
@@ -2267,7 +2364,7 @@ def main() -> None:
     print(f"Plot title: {plot_title}")
     print(f"Metric: {metric}")
 
-    slug = plot_title.lower().replace(" – ", "_").replace(" ", "_")
+    slug = comparison_slug(params0, das_algo)
     filter_outliers = args.outlier_filter
     outlier_method = str(args.outlier_method)
     n_std = float(args.outlier_n_std)
@@ -2286,7 +2383,6 @@ def main() -> None:
             )
 
     if metric == "treatment_cost":
-        n_runs_with_impl = _ensure_implementation_data(experiments)
         if n_runs_with_impl == 0:
             print(
                 "[WARN] No run has 'implementation' data; STZ plots will be skipped. "
@@ -2300,12 +2396,12 @@ def main() -> None:
             slug=slug,
             n_sims=n_sims,
             fig_dir=fig_dir,
+            das_algo=das_algo,
             filter_outliers=filter_outliers,
             outlier_method=outlier_method,
             n_std=n_std,
             iqr_k=iqr_k,
         )
-        print_incomplete_pkl_warning(incomplete_pkls, experiments, args.min_sims)
         return
 
     do_improvement = metric in ("improvement", "both")
@@ -2323,6 +2419,7 @@ def main() -> None:
             slug=slug,
             n_sims=n_sims,
             fig_dir=fig_dir,
+            das_algo=das_algo,
             filter_outliers=filter_outliers,
             outlier_method=outlier_method,
             n_std=n_std,
@@ -2331,7 +2428,6 @@ def main() -> None:
 
     needs_impl = do_advantage or do_net_profit or do_treatment_rate
     if needs_impl:
-        n_runs_with_impl = _ensure_implementation_data(experiments)
         if n_runs_with_impl == 0:
             print(
                 "[WARN] No run has 'implementation' data. "
@@ -2356,6 +2452,7 @@ def main() -> None:
                     slug=slug,
                     n_sims=n_sims,
                     fig_dir=fig_dir,
+                    das_algo=das_algo,
                     filter_outliers=filter_outliers,
                     outlier_method=outlier_method,
                     n_std=n_std,
@@ -2371,6 +2468,7 @@ def main() -> None:
                     slug=slug,
                     n_sims=n_sims,
                     fig_dir=fig_dir,
+                    das_algo=das_algo,
                     filter_outliers=filter_outliers,
                     outlier_method=outlier_method,
                     n_std=n_std,
@@ -2379,15 +2477,7 @@ def main() -> None:
 
     # ---- DAS advantage ratio (STZ / STZ-VR) ----
     if do_advantage:
-        n_runs_with_impl = sum(
-            1
-            for exp in experiments
-            for run in exp["results"]
-            if run.get("implementation") is not None
-        )
         if n_runs_with_impl == 0:
-            if not needs_impl:
-                _ensure_implementation_data(experiments)
             print("[WARN] STZ advantage skipped: no implementation data.")
         else:
             stz_x = sorted({e["x_value"] for e in experiments})
@@ -2404,14 +2494,12 @@ def main() -> None:
                 slug=slug,
                 n_sims=n_sims,
                 fig_dir=fig_dir,
+                das_algo=das_algo,
                 filter_outliers=filter_outliers,
                 outlier_method=outlier_method,
                 n_std=n_std,
                 iqr_k=iqr_k,
             )
-
-    print_incomplete_pkl_warning(incomplete_pkls, experiments, args.min_sims)
-
 
 if __name__ == "__main__":
     main()

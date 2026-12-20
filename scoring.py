@@ -21,6 +21,8 @@ def kmeans_silhouette_score(seg_model, X_pilot):
         Silhouette Score (越大越好)
     """
     labels = seg_model.assign(X_pilot)
+    if not 2 <= len(np.unique(labels)) < len(labels):
+        return -np.inf
     return silhouette_score(X_pilot, labels)
 
 

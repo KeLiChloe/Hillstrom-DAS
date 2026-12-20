@@ -1,0 +1,52 @@
+"""Regression checks for the fixed tuning and experiment partitions."""
+import unittest
+
+import numpy as np
+
+from cohort_split import (
+    PARTITIONS, cohort_indices, cohort_size, split_metadata, validate_tuning_partition,
+)
+
+
+class FixedSplitTests(unittest.TestCase):
+    def test_partitions_are_disjoint_exhaustive_and_seed_independent(self):
+        for dataset, (total, held_out) in PARTITIONS.items():
+            with self.subTest(dataset=dataset):
+                tune = cohort_indices(dataset, total, 1, 42, tuning=True)
+                experiment = cohort_indices(dataset, total, 1, 1088)
+                self.assertEqual(len(tune), held_out)
+                self.assertEqual(len(experiment), total - held_out)
+                counts = np.bincount(np.concatenate([tune, experiment]), minlength=total)
+                self.assertTrue(np.all(counts == 1))
+                is_tuning = np.zeros(total, dtype=bool)
+                is_tuning[tune] = True
+                for seed, fraction in [(0, 0.025), (42, 0.05), (7, 0.15), (99, 1)]:
+                    for tuning in (False, True):
+                        rows = cohort_indices(dataset, total, fraction, seed, tuning=tuning)
+                        self.assertTrue(np.all(is_tuning[rows] == tuning))
+                        np.testing.assert_array_equal(
+                            rows, cohort_indices(dataset, total, fraction, seed, tuning=tuning)
+                        )
+
+    def test_sample_sizes(self):
+        self.assertEqual(cohort_size("hillstrom", 1), 51200)
+        self.assertEqual(cohort_size("hillstrom", 1, tuning=True), 12800)
+        self.assertEqual(cohort_size("hillstrom", 0.29), 14848)
+        self.assertEqual(cohort_size("criteo", 1), 1258164)
+        self.assertEqual(cohort_size("criteo", 1, tuning=True), 139796)
+        self.assertEqual(cohort_size("criteo", 0.025), 31454)
+        self.assertEqual(cohort_size("criteo", 0.05), 62908)
+        self.assertEqual(cohort_size("criteo", 0.1), 125816)
+        self.assertEqual(cohort_size("criteo", 0.15), 188724)
+
+    def test_reject_incompatible_inputs(self):
+        for fraction in (0, -0.5, 1.01, float("nan")):
+            with self.assertRaises(ValueError):
+                cohort_size("hillstrom", fraction)
+        with self.assertRaises(ValueError):
+            cohort_indices("criteo", 698980, 1, 0)
+        valid = {"target": "conversion", "data_split": split_metadata("hillstrom")}
+        validate_tuning_partition(valid, "hillstrom", "conversion")
+        for payload in ({}, dict(valid, target="visit"), dict(valid, data_split=split_metadata("criteo"))):
+            with self.assertRaises(ValueError):
+                validate_tuning_partition(payload, "hillstrom", "conversion")

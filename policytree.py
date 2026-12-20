@@ -268,10 +268,13 @@ def run_policytree_individual(
 
     # ── GRF forest → Gamma ────────────────────────────────────────────────────
     print("[policytree] fitting multi_arm_causal_forest ...", flush=True)
-    if seed is None:
-        forest = _grf.multi_arm_causal_forest(X_r, y_r, D_r)
-    else:
-        forest = _grf.multi_arm_causal_forest(X_r, y_r, D_r, seed=int(seed))
+    from causal_forest import GRF_NUM_THREADS
+
+    forest_args = {"num_threads": GRF_NUM_THREADS}
+    if seed is not None:
+        forest_args["seed"] = int(seed)
+    # Policytree computes scores using the forest's cached OOB predictions.
+    forest = _grf.multi_arm_causal_forest(X_r, y_r, D_r, **forest_args)
 
     print("[policytree] computing double_robust_scores (Gamma) ...", flush=True)
     gamma_r = _policytree_r.double_robust_scores(forest)

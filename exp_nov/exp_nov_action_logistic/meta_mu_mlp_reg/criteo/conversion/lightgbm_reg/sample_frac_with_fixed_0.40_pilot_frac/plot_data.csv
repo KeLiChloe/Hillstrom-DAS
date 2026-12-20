@@ -29,16 +29,16 @@ dual_dr,s_learner,S-Learner,0.075,104847,13.179537057387792,3.148273340003121,10
 dual_dr,x_learner,X-Learner,0.075,104847,18.107396089681956,3.067937558420625,15.039458531261332,21.17533364810258,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
 dual_dr,dr_learner,DR-Learner,0.075,104847,18.12446999942001,3.7453035944895423,14.37916640493047,21.869773593909553,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
 dual_dr,policytree,Policy Tree,0.075,104847,4.4607249305688,1.503052959854571,2.9576719707142285,5.963777890423371,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
-dual_dr,kmeans,K-Means,0.1,139796,3.9884504164585493,2.0170047286678727,1.9714456877906765,6.005455145126422,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
-dual_dr,gmm,GMM,0.1,139796,9.140805635671148,2.80207190503874,6.338733730632407,11.942877540709889,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
-dual_dr,clr,CLR,0.1,139796,4.122311373689294,2.1119806750490873,2.0103306986402063,6.23429204873838,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
-dual_dr,mst,MST,0.1,139796,5.0235636306522045,1.7469298929661885,3.2766337376860157,6.770493523618393,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
-dual_dr,causal_forest,Causal Forest,0.1,139796,1.7116143863545614,1.3429252332216461,0.3686891531329153,3.0545396195762073,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
-dual_dr,t_learner,T-Learner,0.1,139796,18.079614052514412,3.876295298278873,14.20331875423554,21.955909350793284,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
-dual_dr,s_learner,S-Learner,0.1,139796,10.26332965206326,3.0312602460953646,7.232069405967897,13.294589898158625,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
-dual_dr,x_learner,X-Learner,0.1,139796,14.727749666023184,2.2548963175711756,12.47285334845201,16.98264598359436,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
-dual_dr,dr_learner,DR-Learner,0.1,139796,20.978408566135823,4.62822671263142,16.350181853504402,25.606635278767243,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
-dual_dr,policytree,Policy Tree,0.1,139796,4.098625057530785,1.2196997828933343,2.8789252746374503,5.318324840424119,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
+dual_dr,kmeans,K-Means,0.1,139796,3.961532808967354,1.933647550022865,2.0278852589444893,5.895180358990219,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
+dual_dr,gmm,GMM,0.1,139796,9.07094322462844,2.6989468596586454,6.371996364969794,11.769890084287086,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
+dual_dr,clr,CLR,0.1,139796,4.078875920165986,2.0261798543463176,2.0526960658196685,6.105055774512303,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
+dual_dr,mst,MST,0.1,139796,4.965495026543647,1.658348977665089,3.307146048878558,6.6238440042087365,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
+dual_dr,causal_forest,Causal Forest,0.1,139796,1.7063393004977092,1.2709861667501667,0.4353531337475425,2.977325467247876,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
+dual_dr,t_learner,T-Learner,0.1,139796,18.60442310958759,4.013624856147307,14.590798253440283,22.618047965734895,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
+dual_dr,s_learner,S-Learner,0.1,139796,10.29518321189802,2.8842522518412985,7.410930960056723,13.179435463739319,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
+dual_dr,x_learner,X-Learner,0.1,139796,15.165703506978117,2.311251435783922,12.854452071194196,17.47695494276204,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
+dual_dr,dr_learner,DR-Learner,0.1,139796,20.216594135124748,4.510795738497021,15.705798396627728,24.727389873621767,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
+dual_dr,policytree,Policy Tree,0.1,139796,4.004012861524028,1.1783989793459317,2.8256138821780956,5.1824118408699595,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dual_dr
 dr,kmeans,K-Means,0.025,34949,-1.0004469276483963,5.9016092574964185,-6.902056185144815,4.901162329848022,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
 dr,gmm,GMM,0.025,34949,6.889453471948439,7.133424444351538,-0.2439709724030994,14.022877916299977,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
 dr,clr,CLR,0.025,34949,1.9005010672846112,7.1813677449935,-5.280866677708889,9.081868812278111,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
@@ -69,16 +69,16 @@ dr,s_learner,S-Learner,0.075,104847,1.9913111954906888,3.9223825975851234,-1.931
 dr,x_learner,X-Learner,0.075,104847,7.873168456375761,4.305654440205668,3.567514016170093,12.17882289658143,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
 dr,dr_learner,DR-Learner,0.075,104847,4.6218944266016315,4.693784709923876,-0.07189028332224456,9.315679136525507,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
 dr,policytree,Policy Tree,0.075,104847,-0.9440662427459494,2.5225057925851484,-3.466572035331098,1.578439549839199,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
-dr,kmeans,K-Means,0.1,139796,-1.310568178751702,2.8630676354003906,-4.173635814152092,1.5524994566486885,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
-dr,gmm,GMM,0.1,139796,7.745430217355957,4.3756649501082086,3.3697652672477485,12.121095167464166,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
-dr,clr,CLR,0.1,139796,-1.3602183887802295,2.8622882262390927,-4.222506615019322,1.5020698374588632,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
-dr,mst,MST,0.1,139796,1.6936958815372918,3.165400506894793,-1.471704625357501,4.859096388432085,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
-dr,causal_forest,Causal Forest,0.1,139796,1.5850195845379198,2.218335167233635,-0.6333155826957153,3.803354751771555,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
-dr,t_learner,T-Learner,0.1,139796,11.674669723283438,4.910609082785247,6.764060640498191,16.585278806068686,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
-dr,s_learner,S-Learner,0.1,139796,4.106081989666892,4.260492093710935,-0.1544101040440431,8.366574083377827,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
-dr,x_learner,X-Learner,0.1,139796,8.346677316543008,3.475180090737602,4.871497225805406,11.82185740728061,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
-dr,dr_learner,DR-Learner,0.1,139796,11.399843275326946,5.112755805889972,6.287087469436974,16.51259908121692,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
-dr,policytree,Policy Tree,0.1,139796,1.3434032295383107,2.642003645518722,-1.2986004159804112,3.9854068750570324,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
+dr,kmeans,K-Means,0.1,139796,-1.4633179918258274,2.7187313259046912,-4.1820493177305185,1.2554133340788638,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
+dr,gmm,GMM,0.1,139796,6.94712744782665,4.294624678038075,2.6525027697885744,11.241752125864725,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
+dr,clr,CLR,0.1,139796,-1.5213867965609131,2.7184853273801597,-4.239872123941073,1.1970985308192466,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
+dr,mst,MST,0.1,139796,1.5490486355577675,3.0042305134322573,-1.4551818778744898,4.553279148990025,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
+dr,causal_forest,Causal Forest,0.1,139796,1.1646926288291115,2.2295006652197547,-1.0648080363906431,3.394193294048866,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
+dr,t_learner,T-Learner,0.1,139796,11.473164243349617,4.883584781475157,6.589579461874459,16.356749024824772,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
+dr,s_learner,S-Learner,0.1,139796,3.6400268262568263,4.08896176548423,-0.4489349392274038,7.728988591741056,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
+dr,x_learner,X-Learner,0.1,139796,8.401257942859107,3.398992065036779,5.002265877822328,11.800250007895887,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
+dr,dr_learner,DR-Learner,0.1,139796,10.488378604410185,5.006718063090325,5.48166054131986,15.49509666750051,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
+dr,policytree,Policy Tree,0.1,139796,0.8513790499946489,2.6286440822960047,-1.7772650323013557,3.4800231322906536,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dr
 ipw,kmeans,K-Means,0.025,34949,0.07414118164854966,7.456791011277796,-7.382649829629247,7.530932192926346,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
 ipw,gmm,GMM,0.025,34949,9.961210519453395,8.960440753941967,1.0007697655114285,18.921651273395362,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
 ipw,clr,CLR,0.025,34949,4.159499873676993,9.071987064005134,-4.91248719032814,13.231486937682128,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
@@ -109,16 +109,16 @@ ipw,s_learner,S-Learner,0.075,104847,1.728772095470467,4.1926958895555,-2.463923
 ipw,x_learner,X-Learner,0.075,104847,9.455684945673017,4.601063691470532,4.854621254202485,14.05674863714355,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
 ipw,dr_learner,DR-Learner,0.075,104847,5.248005782486519,5.299956692810898,-0.05195091032437915,10.547962475297417,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
 ipw,policytree,Policy Tree,0.075,104847,-1.1300367360609662,2.785164100051032,-3.915200836111998,1.6551273639900657,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
-ipw,kmeans,K-Means,0.1,139796,-1.4326070059558558,3.8840337606431037,-5.31664076659896,2.451426754687248,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
-ipw,gmm,GMM,0.1,139796,9.104897018573926,5.256879205052264,3.848017813521662,14.36177622362619,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
-ipw,clr,CLR,0.1,139796,-1.3852854651297928,3.88074210718424,-5.266027572314033,2.495456642054447,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
-ipw,mst,MST,0.1,139796,1.435017549442509,3.2596997722775654,-1.8246822228350563,4.694717321720074,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
-ipw,causal_forest,Causal Forest,0.1,139796,2.2727606865633034,2.59548746916,-0.3227267825966966,4.868248155723304,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
-ipw,t_learner,T-Learner,0.1,139796,13.562727592932568,5.437865910261026,8.124861682671542,19.000593503193592,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
-ipw,s_learner,S-Learner,0.1,139796,5.2825458898923525,5.184097643698513,0.09844824619383985,10.466643533590865,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
-ipw,x_learner,X-Learner,0.1,139796,10.438863408660959,4.198410247547363,6.240453161113596,14.637273656208322,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
-ipw,dr_learner,DR-Learner,0.1,139796,14.17575580992372,6.800061391399443,7.375694418524277,20.975817201323164,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
-ipw,policytree,Policy Tree,0.1,139796,1.7271490275152304,2.7981388439767385,-1.0709898164615081,4.525287871491969,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
+ipw,kmeans,K-Means,0.1,139796,-1.4065092114234186,3.687194491331313,-5.093703702754731,2.2806852799078943,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
+ipw,gmm,GMM,0.1,139796,7.853275397182713,5.288446320434168,2.5648290767485458,13.141721717616882,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
+ipw,clr,CLR,0.1,139796,-1.3738242205881432,3.6853812043351035,-5.059205424923247,2.3115569837469603,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
+ipw,mst,MST,0.1,139796,1.6455040132703795,3.1721315935280603,-1.5266275802576807,4.81763560679844,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
+ipw,causal_forest,Causal Forest,0.1,139796,1.8676723548484166,2.5736233180879817,-0.7059509632395651,4.441295672936398,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
+ipw,t_learner,T-Learner,0.1,139796,13.069626090335642,5.471422194726381,7.598203895609261,18.541048285062026,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
+ipw,s_learner,S-Learner,0.1,139796,4.496015663832383,5.036810031672057,-0.5407943678396743,9.532825695504439,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
+ipw,x_learner,X-Learner,0.1,139796,10.185341455171027,4.201791633137455,5.983549822033572,14.387133088308483,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
+ipw,dr_learner,DR-Learner,0.1,139796,13.193528129893963,6.5957141319439145,6.597813997950048,19.789242261837877,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
+ipw,policytree,Policy Tree,0.1,139796,1.0248842748641236,2.9196516113954276,-1.894767336531304,3.944535886259551,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_ipw
 dm,kmeans,K-Means,0.025,34949,11.583859391705051,3.6877113671294177,7.896148024575633,15.271570758834468,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
 dm,gmm,GMM,0.025,34949,16.996570455065843,4.323653696789019,12.672916758276823,21.320224151854863,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
 dm,clr,CLR,0.025,34949,12.086058951666807,3.792659387054531,8.293399564612276,15.878718338721338,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
@@ -149,16 +149,16 @@ dm,s_learner,S-Learner,0.075,104847,18.288595635056055,3.857149783038153,14.4314
 dm,x_learner,X-Learner,0.075,104847,20.27749685888765,3.1767918834978244,17.100704975389824,23.454288742385472,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
 dm,dr_learner,DR-Learner,0.075,104847,23.633222923872495,3.9486679771349693,19.684554946737524,27.581890901007466,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
 dm,policytree,Policy Tree,0.075,104847,5.266182450195628,1.5759794852917905,3.6902029649038375,6.842161935487418,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
-dm,kmeans,K-Means,0.1,139796,6.93051021994529,2.279584920193206,4.6509252997520845,9.210095140138495,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
-dm,gmm,GMM,0.1,139796,10.79985364779807,2.5817659047726798,8.21808774302539,13.38161955257075,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
-dm,clr,CLR,0.1,139796,7.320658638832654,2.337794115718275,4.9828645231143796,9.658452754550929,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
-dm,mst,MST,0.1,139796,6.165373071339357,1.8600651664873908,4.305307904851967,8.025438237826748,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
-dm,causal_forest,Causal Forest,0.1,139796,0.7007125499094367,1.0760795506452416,-0.375367000735805,1.7767921005546783,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
-dm,t_learner,T-Learner,0.1,139796,18.034186724767586,3.8861591335193713,14.148027591248216,21.920345858286957,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
-dm,s_learner,S-Learner,0.1,139796,12.708769603523832,2.825243028272837,9.883526575250995,15.534012631796669,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
-dm,x_learner,X-Learner,0.1,139796,15.648168459446959,2.793147265410876,12.855021194036082,18.441315724857834,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
-dm,dr_learner,DR-Learner,0.1,139796,22.167813426148278,4.744793276949201,17.423020149199075,26.91260670309748,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
-dm,policytree,Policy Tree,0.1,139796,4.329401448431723,1.4393089218796784,2.8900925265520443,5.7687103703114015,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
+dm,kmeans,K-Means,0.1,139796,7.293040896711149,2.223755676208268,5.069285220502881,9.516796572919418,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
+dm,gmm,GMM,0.1,139796,10.928381785617526,2.4894351545756757,8.438946631041851,13.417816940193202,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
+dm,clr,CLR,0.1,139796,7.6647864882445145,2.2714106818385913,5.393375806405923,9.936197170083105,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
+dm,mst,MST,0.1,139796,6.234328004305806,1.7633634624876093,4.470964541818197,7.997691466793415,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
+dm,causal_forest,Causal Forest,0.1,139796,0.9794096562971567,1.0941097608850754,-0.11470010458791868,2.073519417182232,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
+dm,t_learner,T-Learner,0.1,139796,18.921281975581497,4.023374317932633,14.897907657648865,22.94465629351413,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
+dm,s_learner,S-Learner,0.1,139796,13.24761278035156,2.818199646865797,10.429413133485763,16.065812427217356,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
+dm,x_learner,X-Learner,0.1,139796,16.13240095224129,2.7353520758066403,13.397048876434651,18.867753028047932,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
+dm,dr_learner,DR-Learner,0.1,139796,21.84547266178268,4.523574486628693,17.321898175153986,26.369047148411372,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
+dm,policytree,Policy Tree,0.1,139796,4.420039772287229,1.4709570539159573,2.9490827183712716,5.890996826203186,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_dm
 stz,kmeans,K-Means,0.025,34949,37.16158620217749,51.275109111913665,-14.113522909736176,88.43669531409115,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
 stz,gmm,GMM,0.025,34949,4.6835300952549765,22.375361320149548,-17.69183122489457,27.058891415404524,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
 stz,clr,CLR,0.025,34949,54.86698450265145,54.68980425951979,0.1771802431316587,109.55678876217124,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
@@ -189,16 +189,16 @@ stz,s_learner,S-Learner,0.075,104847,7.153687758061179,16.351185196086078,-9.197
 stz,x_learner,X-Learner,0.075,104847,14.55756233664577,18.043154979353886,-3.4855926427081165,32.60071731599966,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
 stz,dr_learner,DR-Learner,0.075,104847,23.340145666825684,41.408661013612566,-18.06851534678688,64.74880668043825,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
 stz,policytree,Policy Tree,0.075,104847,12.727972536914397,10.375027701133563,2.352944835780834,23.10300023804796,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
-stz,kmeans,K-Means,0.1,139796,-7.298582780886709,14.718362431113254,-22.016945211999964,7.419779650226546,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
-stz,gmm,GMM,0.1,139796,5.225646631301563,37.02824716034297,-31.802600529041406,42.253893791644536,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
-stz,clr,CLR,0.1,139796,-10.749275521733766,15.326300612685621,-26.075576134419386,4.577025090951855,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
-stz,mst,MST,0.1,139796,22.295785798586905,34.41172476638199,-12.115938967795081,56.70751056496889,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
-stz,causal_forest,Causal Forest,0.1,139796,26.485049175730353,22.65664570586973,3.8284034698606213,49.14169488160009,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
-stz,t_learner,T-Learner,0.1,139796,27.569614105363083,29.3905869626757,-1.8209728573126185,56.960201068038785,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
-stz,s_learner,S-Learner,0.1,139796,12.306566050442337,26.790265159266617,-14.48369910882428,39.09683120970895,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
-stz,x_learner,X-Learner,0.1,139796,31.188901390976014,26.284477703709317,4.904423687266696,57.47337909468533,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
-stz,dr_learner,DR-Learner,0.1,139796,47.34701618064081,36.77133428272511,10.5756818979157,84.11835046336591,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
-stz,policytree,Policy Tree,0.1,139796,24.53809328465181,19.260961635185243,5.277131649466568,43.799054919837054,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
+stz,kmeans,K-Means,0.1,139796,-6.752209208265611,14.946388844846476,-21.698598053112086,8.194179636580866,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
+stz,gmm,GMM,0.1,139796,3.5109780418620744,35.171110379705276,-31.6601323378432,38.68208842156735,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
+stz,clr,CLR,0.1,139796,-10.030678653905564,15.500733265367487,-25.53141191927305,5.470054611461922,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
+stz,mst,MST,0.1,139796,21.712356151629535,32.58441467065763,-10.872058519028094,54.296770822287165,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
+stz,causal_forest,Causal Forest,0.1,139796,24.09290145639952,21.713982612092043,2.378918844307478,45.80688406849156,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
+stz,t_learner,T-Learner,0.1,139796,24.087262073020877,28.40556812460792,-4.318306051587044,52.4928301976288,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
+stz,s_learner,S-Learner,0.1,139796,9.205412074398797,25.76650486527358,-16.56109279087478,34.971916939672376,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
+stz,x_learner,X-Learner,0.1,139796,28.204611320364975,25.333680105757523,2.8709312146074524,53.5382914261225,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
+stz,dr_learner,DR-Learner,0.1,139796,42.878690798776866,35.45754564964506,7.421145149131803,78.33623644842193,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
+stz,policytree,Policy Tree,0.1,139796,22.742983567705508,18.49913244407352,4.243851123631988,41.24211601177903,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz
 stz_vr,kmeans,K-Means,0.025,34949,23.821565282801473,42.16960177904336,-18.34803649624189,65.99116706184483,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
 stz_vr,gmm,GMM,0.025,34949,4.872769303449609,19.850683938784176,-14.977914635334567,24.723453242233784,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
 stz_vr,clr,CLR,0.025,34949,36.61228020481664,45.84713160086227,-9.234851396045627,82.45941180567891,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
@@ -229,13 +229,13 @@ stz_vr,s_learner,S-Learner,0.075,104847,-9.385536965784523,12.791636174227808,-2
 stz_vr,x_learner,X-Learner,0.075,104847,7.444373865730444,15.175961162912596,-7.731587297182152,22.62033502864304,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
 stz_vr,dr_learner,DR-Learner,0.075,104847,13.02507423057703,36.72967128889838,-23.70459705832135,49.75474551947541,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
 stz_vr,policytree,Policy Tree,0.075,104847,15.478614701696292,8.54194654693518,6.936668154761113,24.020561248631473,50,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
-stz_vr,kmeans,K-Means,0.1,139796,-3.3582103589647363,4.430126850168732,-7.788337209133468,1.071916491203996,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
-stz_vr,gmm,GMM,0.1,139796,11.299449383078846,29.290124167809584,-17.990674784730736,40.58957355088843,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
-stz_vr,clr,CLR,0.1,139796,-3.4520345909763868,4.432659326649904,-7.88469391762629,0.9806247356735169,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
-stz_vr,mst,MST,0.1,139796,21.599972738542757,26.966309108514192,-5.366336369971435,48.56628184705695,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
-stz_vr,causal_forest,Causal Forest,0.1,139796,8.384974934461761,15.03551459545336,-6.650539660991599,23.420489529915123,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
-stz_vr,t_learner,T-Learner,0.1,139796,27.088770814431772,23.077835261489778,4.010935552941994,50.16660607592155,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
-stz_vr,s_learner,S-Learner,0.1,139796,5.141281535095546,15.130956812459416,-9.98967527736387,20.27223834755496,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
-stz_vr,x_learner,X-Learner,0.1,139796,21.38560741516794,16.661317488672776,4.724289926495164,38.04692490384072,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
-stz_vr,dr_learner,DR-Learner,0.1,139796,33.736343325701476,29.109356933917983,4.626986391783493,62.84570025961946,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
-stz_vr,policytree,Policy Tree,0.1,139796,19.39509779886946,10.835551609047071,8.55954618982239,30.23064940791653,37,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
+stz_vr,kmeans,K-Means,0.1,139796,4.711227364837418,17.469896680382416,-12.758669315544998,22.181124045219832,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
+stz_vr,gmm,GMM,0.1,139796,8.286741584271129,28.15932038367923,-19.872578799408103,36.44606196795036,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
+stz_vr,clr,CLR,0.1,139796,4.634816504984402,17.537235632592846,-12.902419127608445,22.172052137577246,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
+stz_vr,mst,MST,0.1,139796,19.587990249397723,25.71108640781261,-6.123096158414885,45.299076657210335,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
+stz_vr,causal_forest,Causal Forest,0.1,139796,7.07294860037199,14.3797980899876,-7.306849489615611,21.45274669035959,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
+stz_vr,t_learner,T-Learner,0.1,139796,23.919469234988547,22.389855377093035,1.5296138578955123,46.30932461208158,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
+stz_vr,s_learner,S-Learner,0.1,139796,2.428130754083309,14.965841354243901,-12.537710600160592,17.393972108327212,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
+stz_vr,x_learner,X-Learner,0.1,139796,18.720140761185284,16.579884847503816,2.140255913681468,35.3000256086891,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
+stz_vr,dr_learner,DR-Learner,0.1,139796,30.119786436717995,28.095484300611005,2.0243021361069893,58.215270737329,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr
+stz_vr,policytree,Policy Tree,0.1,139796,19.915083598899905,10.296335896407216,9.618747702492689,30.21141949530712,39,sample_frac,0.4,criteo,Criteo – Conversion,sample_frac_criteo_conversion_stz_vr

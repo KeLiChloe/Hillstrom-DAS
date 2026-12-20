@@ -24,10 +24,19 @@ import gzip
 import os
 import time
 import random
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
+from contextlib import nullcontext
+from multiprocessing import get_context
 
 from exp_io import write_run_params_json
+from experiment_progress import simulation_progress
+from das_variants import DAS_ACTIONS, das_methods
 from outcome_model import tau_model_type_from_mu
-from mu_hparams import resolve_hparams
+from mu_hparams import (
+    resolve_hparams,
+    selected_value_type,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -60,6 +69,7 @@ def _set_thread_env(n: int = 1):
     os.environ["HILLSTORM_SKLEARN_N_JOBS"] = str(n)
 
 
+from cohort_split import cohort_size, split_metadata
 from data_utils import (
     HILLSTROM_ACTION_ORDER,
     load_criteo,
@@ -68,7 +78,7 @@ from data_utils import (
     verify_impl_customer_alignment,
 )
 
-from estimation import estimate_segment_policy, cost_adjusted_argmax_rows
+from estimation import LOGISTIC_MIN_PER_ARM_CLASS, estimate_segment_policy, cost_adjusted_argmax_rows
 from evaluation import (  # 已改成多 action 版
     evaluate_policy_dual_dr,
     evaluate_policy_dr,
@@ -84,12 +94,14 @@ from dr_learner import ( dr_learner_policy_binary, fit_dr_learner_binary,
                            dr_learner_policy_k_armed,  fit_dr_learner_k_armed)
 from x_learner import fit_x_learner, predict_best_action_x_learner
 from causal_forest import (
+            CAUSAL_FOREST_VARIANTS,
             fit_multiarm_causal_forest,
             predict_best_action_multiarm,
         )
 
 
 from segmentation import (
+    DEFAULT_M_CANDIDATES,
     run_kmeans_segmentation,
     run_kmeans_dams_segmentation,
     run_gmm_segmentation,
@@ -105,7 +117,7 @@ POLICYTREE_DEPTH = 3
 # None → exact policy_tree(depth). Default 2 with DEPTH=3 → hybrid_policy_tree.
 POLICYTREE_SEARCH_DEPTH = 2
 
-ALGO_LIST = ["dast", "causal_forest", "mst", "clr", "kmeans", "gmm", "t_learner", "s_learner", "x_learner", "dr_learner"] #
+ALGO_LIST = ["dast", *CAUSAL_FOREST_VARIANTS, "mst", "clr", "kmeans", "gmm", "t_learner", "s_learner", "x_learner", "dr_learner", "uniform"]
 # ALGO_LIST = ["kmeans", "kmeans_dams", "gmm", "gmm_dams", "clr", "clr_dams", "dast"]
 
 eval_methods = ["dr", "dual_dr", "ipw", "dm"]
@@ -117,7 +129,38 @@ eval_classes = {
     "dm":      evaluate_policy_dm,
 }
 
-M_candidates = [2, 3, 4, 5, 6, 7, 8, 9, 10]
+M_candidates = DEFAULT_M_CANDIDATES
+
+UNIFORM_BENCHMARKS = {
+    "hillstrom": {"uniform_no_email": 0, "uniform_mens_email": 1, "uniform_womens_email": 2},
+    "criteo": {"uniform_control": 0, "uniform_treatment": 1},
+}
+
+
+def _requires_leaf():
+    return "mst" in ALGO_LIST or "dast" in ALGO_LIST or any(a in DAS_ACTIONS for a in ALGO_LIST)
+
+
+META_LEARNERS = {"t_learner", "s_learner", "x_learner", "dr_learner"}
+
+
+def _algorithm_groups(algorithms):
+    shared_groups = (META_LEARNERS | {"uniform"}, CAUSAL_FOREST_VARIANTS.keys())
+    groups = []
+    for group in shared_groups:
+        selected = [algo for algo in algorithms if algo in group]
+        if selected:
+            groups.append(selected)
+    groups.extend([algo] for algo in algorithms if not any(algo in group for group in shared_groups))
+    return groups
+
+
+def _algorithms_for_dataset(dataset, algorithms=None):
+    benchmarks = UNIFORM_BENCHMARKS[dataset]
+    return list(dict.fromkeys(
+        name for algo in (ALGO_LIST if algorithms is None else algorithms)
+        for name in (benchmarks if algo == "uniform" else (algo,))
+    ))
 
 
 def _treatment_action_order_for_dataset(dataset: str) -> list | None:
@@ -205,6 +248,9 @@ def _stz_payload_for_save(experiment_data: dict, stz_path: str) -> dict:
     params = experiment_data["params"]
     return {
         "params": {
+            "sample_frac": params.get("sample_frac"),
+            "data_split": params.get("data_split"),
+            "cohort_size": params.get("cohort_size"),
             "seed_sequence": params.get("seed_sequence"),
             "seeds": list(params.get("seeds", [])),
             "N_sim": params.get("N_sim"),
@@ -226,6 +272,8 @@ def _merge_stz_into_results(experiment_data: dict, stz_data: dict) -> None:
     """Re-attach implementation blocks from a STZ sidecar when resuming."""
     if not isinstance(stz_data, dict):
         return
+    if stz_data.get("params", {}).get("data_split") != experiment_data["params"].get("data_split"):
+        raise ValueError("STZ sidecar and experiment use different data partitions.")
     impl_by_seed = {
         run["seed"]: run["implementation"]
         for run in stz_data.get("results", [])
@@ -251,6 +299,7 @@ def _save_experiment_checkpoints(
     else:
         _pkl_dump(out_path, experiment_data)
     write_run_params_json(out_path, experiment_data.get("params", {}))
+    simulation_progress(experiment_data)
 
 
 def _attach_sim_implementation(
@@ -370,21 +419,21 @@ def run_single_experiment(
     value_type_dams,
     seed,
     action_method,
-    meta_learner_mu_model_type,
     save_offline_data=True,
     n_folds_dams=5,
     ope_mu_hparams=None,
-    meta_mu_hparams=None,
     *,
-    min_leaf_size: int,
+    min_leaf_size: int | None,
     mu_crossfit_folds: int | None = None,
     treatment_cost: float = 0.0,
     criteo_source: str = "sklift",
     criteo_csv_path: str | None = None,
+    algo_pool: ProcessPoolExecutor | None = None,
+    group_progress=None,
+    full_cohort: bool = False,
 ):
-    if not meta_learner_mu_model_type:
-        raise ValueError("meta_learner_mu_model_type is required")
-    min_leaf_size = int(min_leaf_size)
+    if _requires_leaf():
+        min_leaf_size = int(min_leaf_size)
     treatment_cost = float(treatment_cost)
     if treatment_cost > 0:
         print(f"[run_sims] treatment_cost={treatment_cost} (net action selection enabled)")
@@ -402,7 +451,7 @@ def run_single_experiment(
         raise ValueError(f"Unknown dataset: {dataset}. Choose from {list(dataset_loaders.keys())}")
     
     loader = dataset_loaders[dataset]
-    loader_options = {}
+    loader_options = {"full_cohort": True} if full_cohort else {}
     if dataset == "criteo":
         loader_options = dict(criteo_source=criteo_source, criteo_csv_path=criteo_csv_path)
     X, y, D = loader(sample_frac=sample_frac, seed=seed, target_col=target_col, **loader_options)
@@ -461,6 +510,81 @@ def run_single_experiment(
         gamma_impl = None
         mu_impl = None
 
+    inputs = dict(
+        dataset=dataset, seed=seed, mu_model_type=mu_model_type, ope_mu_hparams=ope_mu_hparams,
+        X_pilot=X_pilot, D_pilot=D_pilot, y_pilot=y_pilot, Gamma_pilot=Gamma_pilot,
+        X_impl=X_impl, D_impl=D_impl, y_impl=y_impl, mu_pilot_models=mu_pilot_models,
+        mu_pilot_oof=mu_pilot_oof, value_type_dast=value_type_dast, value_type_dams=value_type_dams,
+        action_method=action_method, min_leaf_size=min_leaf_size, n_folds_dams=n_folds_dams,
+        treatment_cost=treatment_cost,
+        save_offline_data=save_offline_data,
+    )
+    if algo_pool is None:
+        sim_result, impl_actions = _evaluate_algorithm_group(ALGO_LIST, **inputs)
+    else:
+        rng_state = np.random.get_state()
+        groups = _algorithm_groups(ALGO_LIST)
+        states = {tuple(group): "pending" for group in groups}
+        if group_progress is not None:
+            group_progress(states)
+        futures = {
+            algo_pool.submit(_evaluate_algorithm_group, group, rng_state=rng_state, **inputs): tuple(group)
+            for group in groups
+        }
+        # Drain all groups before retrying a seed. Only publish full rounds to the PKL.
+        for future in as_completed(futures):
+            states[futures[future]] = "failed" if future.exception() is not None else "finished"
+            if group_progress is not None:
+                group_progress(states)
+        sim_result, impl_actions = {"seed": int(seed)}, {}
+        for future in futures:
+            group_results, group_actions = future.result()
+            sim_result.update(group_results)
+            impl_actions.update(group_actions)
+
+    # --------------------------------------------------
+    # 输出 summary
+    # --------------------------------------------------
+    if save_offline_data:
+        _attach_sim_implementation(
+            sim_result,
+            impl_actions,
+            impl_customer_id=impl_customer_id,
+            D_impl=D_impl,
+            y_impl=y_impl,
+            D_cohort=np.asarray(D, dtype=int),
+            y_cohort=np.asarray(y, dtype=float),
+            cohort_size=cohort_size,
+            gamma_impl=gamma_impl,
+            mu_impl=mu_impl,
+        )
+
+    print("\nResult for this run:")
+    for k, v in sim_result.items():
+        if k == "implementation":
+            impl = v
+            print(
+                f"{k:20s}: n_impl={impl['n_impl']}, cohort_size={impl['cohort_size']}, "
+                f"algos={list(impl['actions'].keys())}"
+            )
+            continue
+        if isinstance(v, dict):
+            print(f"{k:20s}: {v}")
+        else:
+            print(f"{k:20s}: {v}")
+
+    return sim_result
+
+
+def _evaluate_algorithm_group(
+    algorithms, *, dataset, seed, mu_model_type, ope_mu_hparams,
+    X_pilot, D_pilot, y_pilot, Gamma_pilot, X_impl, D_impl, y_impl,
+    mu_pilot_models, mu_pilot_oof, value_type_dast, value_type_dams,
+    action_method, min_leaf_size, n_folds_dams, treatment_cost,
+    save_offline_data, rng_state=None,
+):
+    if rng_state is not None:
+        np.random.set_state(rng_state)
     # K 个动作（0..K-1）
     action_K = Gamma_pilot.shape[1]
     actions_all = np.arange(action_K, dtype=int)
@@ -471,16 +595,29 @@ def run_single_experiment(
     }
     impl_actions = {}
 
-    for algo in ALGO_LIST:
+    for algo in _algorithms_for_dataset(dataset, algorithms):
         sim_result[algo] = {}
 
+    for algo, fixed_action in UNIFORM_BENCHMARKS[dataset].items():
+        if algo not in sim_result:
+            continue
+        t0 = time.perf_counter()
+        actions = np.full(len(D_impl), fixed_action, dtype=int)
+        _record_ope_scores(
+            sim_result, algo, X_impl=X_impl, D_impl=D_impl, y_impl=y_impl,
+            seg_labels_impl=np.arange(len(D_impl)), action_per_segment=actions,
+            mu_models=mu_pilot_models,
+        )
+        sim_result[algo]["time"] = time.perf_counter() - t0
+        if save_offline_data:
+            _record_impl_action(impl_actions, algo, actions)
     
     
     # --------------------------------------------------
     # ---- Direct argmax benchmark (T-learner) ----
     # --------------------------------------------------
     
-    if "t_learner" in ALGO_LIST:
+    if "t_learner" in algorithms:
         t0 = time.perf_counter()
 
         # ========== fit ==========
@@ -489,9 +626,9 @@ def run_single_experiment(
             D_pilot,
             y_pilot,
             K=action_K,
-            model_type=meta_learner_mu_model_type,
+            model_type=mu_model_type,
             random_state=seed,
-            mu_hparams=meta_mu_hparams,
+            mu_hparams=ope_mu_hparams,
         )
 
         mu_mat_impl_t = predict_mu_t_learner_matrix(
@@ -525,16 +662,16 @@ def run_single_experiment(
     # --------------------------------------------------
     # ---- S-learner benchmark (single model mu(x,a) + argmax_a) ----
     # --------------------------------------------------
-    if "s_learner" in ALGO_LIST:
+    if "s_learner" in algorithms:
         t0 = time.perf_counter()
         s_model = fit_s_learner(
             X_pilot,
             D_pilot,
             y_pilot,
             K=action_K,
-            model_type=meta_learner_mu_model_type,
+            model_type=mu_model_type,
             random_state=seed,
-            mu_hparams=meta_mu_hparams,
+            mu_hparams=ope_mu_hparams,
         )
 
         mu_mat_impl_s = predict_mu_s_learner_matrix(
@@ -569,7 +706,7 @@ def run_single_experiment(
     # --------------------------------------------------
     # ---- X-learner benchmark (one-vs-control) ----
     # --------------------------------------------------
-    if "x_learner" in ALGO_LIST:
+    if "x_learner" in algorithms:
         t0 = time.perf_counter()
         x_models = fit_x_learner(
             X_pilot=X_pilot,
@@ -578,9 +715,9 @@ def run_single_experiment(
             mu_pilot_models=mu_pilot_models,
              
             control_action=0,        # Hillstrom: 通常 0 是 control
-            mu_model_type=meta_learner_mu_model_type,
+            mu_model_type=mu_model_type,
             random_state=seed,
-            mu_hparams=meta_mu_hparams,
+            mu_hparams=ope_mu_hparams,
             mu_pilot_oof=mu_pilot_oof,
         )
 
@@ -620,7 +757,7 @@ def run_single_experiment(
     # --------------------------------------------------
     # ---- DR-learner benchmark (learn policy from Gamma labels) ----
     # --------------------------------------------------
-    if "dr_learner" in ALGO_LIST:
+    if "dr_learner" in algorithms:
         t0 = time.perf_counter()
         pi_vec = _get_propensity_per_action(D_pilot, actions_all, propensities=None)
         # 1) fit true DR-learner (CATE-style) on PILOT
@@ -633,9 +770,9 @@ def run_single_experiment(
                 pi=pi_vec,  # length K
                 baseline=0,          # Hillstrom: 0 is control
                 n_folds=3,
-                mu_model_type=meta_learner_mu_model_type,
-                tau_model_type=tau_model_type_from_mu(meta_learner_mu_model_type),
-                mu_hparams=meta_mu_hparams,
+                mu_model_type=mu_model_type,
+                tau_model_type=tau_model_type_from_mu(mu_model_type),
+                mu_hparams=ope_mu_hparams,
             )
 
             # 2) predict individual best action on IMPLEMENTATION
@@ -650,9 +787,9 @@ def run_single_experiment(
 
                 e=e,  # P(D=1)
                 n_folds=3,
-                mu_model_type=meta_learner_mu_model_type,
-                tau_model_type=tau_model_type_from_mu(meta_learner_mu_model_type),
-                mu_hparams=meta_mu_hparams,
+                mu_model_type=mu_model_type,
+                tau_model_type=tau_model_type_from_mu(mu_model_type),
+                mu_hparams=ope_mu_hparams,
             )
 
             # 2) predict individual best action on IMPLEMENTATION
@@ -683,15 +820,17 @@ def run_single_experiment(
         if save_offline_data:
             _record_impl_action(impl_actions, "dr_learner", seg_labels_impl_dr)
 
-    if "causal_forest" in ALGO_LIST:
-        print("causal forest started")
+    for forest_key, tree_count in CAUSAL_FOREST_VARIANTS.items():
+        if forest_key not in algorithms:
+            continue
+        print(f"{forest_key} started")
         t0 = time.perf_counter()
         cf_model = fit_multiarm_causal_forest(
             X_pilot,
             y_pilot,
             D_pilot,
             action_levels=np.arange(action_K),   # 确保列顺序与 0..K-1 对齐
-            num_trees=100,
+            num_trees=tree_count,
             seed=int(seed),
         )
         a_hat_cf, mu_hat_cf = predict_best_action_multiarm(cf_model, X_impl)
@@ -702,7 +841,7 @@ def run_single_experiment(
         action_identity = np.arange(action_K, dtype=int)      # segment m -> action m
         _record_ope_scores(
             sim_result,
-            "causal_forest",
+            forest_key,
             X_impl=X_impl,
             D_impl=D_impl,
             y_impl=y_impl,
@@ -714,15 +853,16 @@ def run_single_experiment(
            
             
         t1 = time.perf_counter()
-        sim_result["causal_forest"]["time"] = float(t1 - t0)
+        sim_result[forest_key]["time"] = float(t1 - t0)
+        sim_result[forest_key]["num_trees"] = tree_count
         if save_offline_data:
-            _record_impl_action(impl_actions, "causal_forest", seg_labels_impl_cf)
-        print("causal forest finished")
+            _record_impl_action(impl_actions, forest_key, seg_labels_impl_cf)
+        print(f"{forest_key} finished")
 
     # --------------------------------------------------
     # 4a. KMeans
     # --------------------------------------------------
-    if "kmeans" in ALGO_LIST:
+    if "kmeans" in algorithms:
         t0 = time.perf_counter()
         kmeans_seg, seg_labels_pilot_kmeans, best_M_kmeans = run_kmeans_segmentation(
             X_pilot, M_candidates=M_candidates, random_state=seed
@@ -757,7 +897,7 @@ def run_single_experiment(
             f"Actions: {action_kmeans}",
         )
 
-    if "kmeans_dams" in ALGO_LIST:
+    if "kmeans_dams" in algorithms:
         t0 = time.perf_counter()
         kmeans_dams_seg, seg_labels_pilot_kmeans_dams, best_M_kmeans_dams = (
             run_kmeans_dams_segmentation(
@@ -810,7 +950,7 @@ def run_single_experiment(
     # --------------------------------------------------
     # 4b. GMM
     # --------------------------------------------------
-    if "gmm" in ALGO_LIST:
+    if "gmm" in algorithms:
         t0 = time.perf_counter()
         gmm_seg, seg_labels_pilot_gmm, best_M_gmm = run_gmm_segmentation(
             X_pilot,
@@ -848,7 +988,7 @@ def run_single_experiment(
             f"Actions: {action_gmm}",
         )
 
-    if "gmm_dams" in ALGO_LIST:
+    if "gmm_dams" in algorithms:
         t0 = time.perf_counter()
         gmm_dams_seg, seg_labels_pilot_gmm_dams, best_M_gmm_dams = (
             run_gmm_dams_segmentation(
@@ -902,7 +1042,7 @@ def run_single_experiment(
     # --------------------------------------------------
     # 4c. CLR
     # --------------------------------------------------
-    if "clr" in ALGO_LIST:
+    if "clr" in algorithms:
         t0 = time.perf_counter()
         clr_seg, seg_labels_pilot_clr, best_M_clr = run_clr_segmentation(
             X_pilot,
@@ -942,7 +1082,7 @@ def run_single_experiment(
             f"Actions: {action_clr}",
         )
 
-    if "clr_dams" in ALGO_LIST:
+    if "clr_dams" in algorithms:
         t0 = time.perf_counter()
         clr_dams_seg, seg_labels_pilot_clr_dams, best_M_clr_dams = (
             run_clr_dams_segmentation(
@@ -993,7 +1133,7 @@ def run_single_experiment(
     # --------------------------------------------------
     # 5–6. DAST
     # --------------------------------------------------
-    if "dast" in ALGO_LIST:
+    for das_key, method in das_methods(algorithms, action_method).items():
         t0 = time.perf_counter()
         (
             tree_final,
@@ -1009,17 +1149,17 @@ def run_single_experiment(
             min_leaf_size=min_leaf_size,
             value_type_dast=value_type_dast,
             value_type_dams=value_type_dams,
-            action_method=action_method,
+            action_method=method,
             n_folds=n_folds_dams,
             treatment_cost=treatment_cost,
         )
         
-        sim_result["dast"]["best_M"] = best_M_dast
+        sim_result[das_key]["best_M"] = best_M_dast
 
         seg_labels_impl_dast = tree_final.assign(X_impl)
         _record_ope_scores(
             sim_result,
-            "dast",
+            das_key,
             X_impl=X_impl,
             D_impl=D_impl,
             y_impl=y_impl,
@@ -1030,21 +1170,21 @@ def run_single_experiment(
         )
             
         t1 = time.perf_counter()
-        sim_result["dast"]["time"] = float(t1 - t0)
+        sim_result[das_key]["time"] = float(t1 - t0)
         if save_offline_data:
             _record_impl_action(
                 impl_actions,
-                "dast",
+                das_key,
                 seg_labels_impl_dast,
                 best_action_dast_pilot,
             )
         print(
-            f"DAST - Segments: {len(np.unique(seg_labels_pilot_dast))}, "
+            f"{das_key} - Segments: {len(np.unique(seg_labels_pilot_dast))}, "
             f"Actions: {best_action_dast_pilot}",
         )
 
     # MST
-    if "mst" in ALGO_LIST:
+    if "mst" in algorithms:
         t0 = time.perf_counter()
         tree_mst, seg_labels_pilot_mst, best_M_mst = run_mst_dams(
             X_pilot,
@@ -1055,6 +1195,7 @@ def run_single_experiment(
             min_leaf_size=min_leaf_size,
             value_type_dams=value_type_dams,
             action_method=action_method,
+            n_folds=n_folds_dams,
             treatment_cost=treatment_cost,
         )
         action_mst = estimate_segment_policy(
@@ -1093,7 +1234,7 @@ def run_single_experiment(
     
 
     # Policytree (R based) — individual policy: fit on pilot, predict per customer
-    if "policytree" in ALGO_LIST:
+    if "policytree" in algorithms:
         t0 = time.perf_counter()
         action_impl_policytree = run_policytree_individual(
             X_pilot, y_pilot, D_pilot,
@@ -1139,38 +1280,7 @@ def run_single_experiment(
             f"Time: {t1 - t0:.2f} seconds"
         )
 
-    # --------------------------------------------------
-    # 输出 summary
-    # --------------------------------------------------
-    if save_offline_data:
-        _attach_sim_implementation(
-            sim_result,
-            impl_actions,
-            impl_customer_id=impl_customer_id,
-            D_impl=D_impl,
-            y_impl=y_impl,
-            D_cohort=np.asarray(D, dtype=int),
-            y_cohort=np.asarray(y, dtype=float),
-            cohort_size=cohort_size,
-            gamma_impl=gamma_impl,
-            mu_impl=mu_impl,
-        )
-
-    print("\nResult for this run:")
-    for k, v in sim_result.items():
-        if k == "implementation":
-            impl = v
-            print(
-                f"{k:20s}: n_impl={impl['n_impl']}, cohort_size={impl['cohort_size']}, "
-                f"algos={list(impl['actions'].keys())}"
-            )
-            continue
-        if isinstance(v, dict):
-            print(f"{k:20s}: {v}")
-        else:
-            print(f"{k:20s}: {v}")
-
-    return sim_result
+    return sim_result, impl_actions
 
 
 def _param_equal(a, b) -> bool:
@@ -1238,7 +1348,7 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
     n_done = len(experiment_data["results"])
     n_sim = int(saved.get("N_sim", expected_params["N_sim"]))
     # Backfill fold params onto legacy checkpoints so run_params.json stays complete.
-    for key in _legacy_fold_defaults:
+    for key in _legacy_fold_defaults.keys() & expected_params.keys():
         saved.setdefault(key, expected_params[key])
     if n_done >= n_sim:
         print(f"Checkpoint already complete ({n_done}/{n_sim}): {out_path}")
@@ -1265,26 +1375,25 @@ def run_multiple_experiments(
     value_type_dams,
     seed_sequence,
     action_method,
-    meta_learner_mu_model_type,
     save_offline_data=True,
     n_folds_dams=5,
     mu_hparams_json=None,
     ope_mu_hparams=None,
-    meta_mu_hparams=None,
     *,
-    min_leaf_size: int,
+    min_leaf_size: int | None,
     mu_crossfit_folds: int | None = None,
     treatment_cost: float = 0.0,
     reuse_seeds: list[int] | None = None,
     reuse_seeds_from: str | None = None,
     criteo_source: str = "sklift",
     criteo_csv_path: str | None = None,
+    algo_pool: ProcessPoolExecutor | None = None,
+    full_cohort: bool = False,
 ):
-    if not meta_learner_mu_model_type:
-        raise ValueError("meta_learner_mu_model_type is required")
     if mu_crossfit_folds is not None and mu_crossfit_folds < 2:
         raise ValueError("mu_crossfit_folds must be >= 2.")
-    min_leaf_size = int(min_leaf_size)
+    if _requires_leaf():
+        min_leaf_size = int(min_leaf_size)
     treatment_cost = float(treatment_cost)
     _set_thread_env(1)
     max_attempts = int(N_sim) * 5
@@ -1294,6 +1403,8 @@ def run_multiple_experiments(
         criteo_csv_path = os.path.abspath(os.path.expanduser(criteo_csv_path or
             os.path.join(os.path.dirname(__file__), "data", "criteo10.csv.gz")))
 
+    data_split = split_metadata(dataset, full_cohort=full_cohort)
+    selected_size = cohort_size(dataset, sample_frac, full_cohort=full_cohort)
     if reuse_seeds_from is not None and reuse_seeds is None:
         reference = _pkl_load(reuse_seeds_from)
         params = reference["params"]
@@ -1303,6 +1414,9 @@ def run_multiple_experiments(
         ):
             if not _param_equal(params.get(key), value):
                 raise ValueError(f"Seed reference {reuse_seeds_from} has incompatible {key}")
+        reference_has_tuning = bool((params.get("data_split") or {}).get("includes_tuning_rows"))
+        if full_cohort != reference_has_tuning:
+            raise ValueError(f"Seed reference {reuse_seeds_from} uses a different experiment cohort")
         reuse_seeds = [row["seed"] for row in reference["results"]]
         if params.get("seeds", reuse_seeds) != reuse_seeds:
             raise ValueError(f"Successful seeds disagree with results in {reuse_seeds_from}")
@@ -1320,6 +1434,9 @@ def run_multiple_experiments(
         print(f"Reusing {len(fixed_seeds)} successful seeds from {reuse_seeds_from}")
 
     expected_params = {
+        "data_split": data_split,
+        "cohort_size": selected_size,
+        "value_type": value_type_dast,
         "seed_sequence": seed_sequence,
         "sample_frac": sample_frac,
         "pilot_frac": pilot_frac,
@@ -1328,13 +1445,14 @@ def run_multiple_experiments(
         "dataset": dataset,
         "target_col": target_col,
         "mu_model_type": mu_model_type,
+        "meta_learner_mu_model_type": mu_model_type,
         "treatment_cost": float(treatment_cost),
         "n_folds_dams": int(n_folds_dams),
+        "action_method": action_method,
         "mu_crossfit_folds": mu_crossfit_folds,
         "mu_hparams_json": mu_hparams_json,
-        "min_leaf_size": min_leaf_size,
         "out_path": out_path,
-        "ALGO_LIST": list(ALGO_LIST),
+        "ALGO_LIST": _algorithms_for_dataset(dataset),
         "eval_methods": list(eval_methods),
         "M_candidates": list(M_candidates),
         "treatment_action_order": _treatment_action_order_for_dataset(dataset),
@@ -1343,6 +1461,18 @@ def run_multiple_experiments(
         "seeds": [],
         "attempts_used": 0,
     }
+    expected_params["algorithm_groups"] = _algorithm_groups(ALGO_LIST) if algo_pool is not None else None
+    if any(key in DAS_ACTIONS for key in ALGO_LIST):
+        expected_params["dast_action_methods"] = das_methods(ALGO_LIST, action_method)
+    if "mst" in ALGO_LIST:
+        expected_params["mst_grow_protocol"] = "deterministic_depth_reuse"
+    if ("logistic" in das_methods(ALGO_LIST, action_method).values()
+            or (action_method == "logistic" and set(ALGO_LIST) & {
+                "mst", "kmeans", "kmeans_dams", "gmm", "gmm_dams", "clr", "clr_dams"
+            })):
+        expected_params["logistic_min_per_arm_class"] = LOGISTIC_MIN_PER_ARM_CLASS
+    if _requires_leaf():
+        expected_params["min_leaf_size"] = min_leaf_size
     if dataset == "criteo":
         expected_params["criteo_source"] = criteo_source
         if criteo_source == "local":
@@ -1369,6 +1499,7 @@ def run_multiple_experiments(
     if save_offline_data and stz_path and os.path.isfile(stz_path):
         _merge_stz_into_results(experiment_data, _pkl_load(stz_path))
     json_path = write_run_params_json(out_path, experiment_data["params"])
+    simulation_progress(experiment_data)
     if json_path is not None:
         print(f"Wrote run params → {json_path}")
     if already_complete:
@@ -1393,6 +1524,9 @@ def run_multiple_experiments(
     if fixed_seeds is None and seed_sequence is not None:
         for _ in range(attempts_used):
             seed_rng.randint(0, 1_000_000)
+    def report_groups(states):
+        simulation_progress(experiment_data, group_states=states)
+
     while len(experiment_data["results"]) < N_sim:
         if fixed_seeds is None and attempts_used >= max_attempts:
             experiment_data["params"]["attempts_used"] = attempts_used
@@ -1422,7 +1556,6 @@ def run_multiple_experiments(
                 dataset=dataset,
                 target_col=target_col,
                 mu_model_type=mu_model_type,
-                meta_learner_mu_model_type=meta_learner_mu_model_type,
                 value_type_dast=value_type_dast,
                 value_type_dams=value_type_dams,
                 seed=int(seed),
@@ -1430,13 +1563,17 @@ def run_multiple_experiments(
                 action_method=action_method,
                 n_folds_dams=n_folds_dams,
                 ope_mu_hparams=ope_mu_hparams,
-                meta_mu_hparams=meta_mu_hparams,
                 min_leaf_size=min_leaf_size,
                 mu_crossfit_folds=mu_crossfit_folds,
                 treatment_cost=treatment_cost,
                 criteo_source=criteo_source,
                 criteo_csv_path=criteo_csv_path,
+                algo_pool=algo_pool,
+                group_progress=report_groups,
+                full_cohort=full_cohort,
             )
+        except BrokenProcessPool:
+            raise
         except Exception as exc:
             import traceback
 
@@ -1493,7 +1630,12 @@ def main(*, save_offline_data: bool = True):
 
     parser.add_argument(
         "--sample_frac",
-        type=float,
+        type=float, required=True, help="Fraction of the experiment partition",
+    )
+
+    parser.add_argument(
+        "--full-cohort", action="store_true",
+        help="Use all Hillstrom rows, including the tuning partition. Requires --sample_frac 1.",
     )
 
     parser.add_argument(
@@ -1505,6 +1647,7 @@ def main(*, save_offline_data: bool = True):
     
     parser.add_argument(
         "--mu_model_type",
+        "--mu-head",
         type=str,
         required=True,
         choices=[
@@ -1517,38 +1660,12 @@ def main(*, save_offline_data: bool = True):
             "xgboost_reg",
             "xgboost_clf",
         ],
-        help="Outcome model for pilot nuisances / DAST / OPE",
+        help="Shared outcome model for DR scores, policy evaluation, and meta-learners.",
     )
 
     parser.add_argument(
-        "--meta_learner_mu_model_type",
-        type=str,
-        default="mlp_reg",
-        choices=[
-            "linear",
-            "mlp_reg",
-            "lightgbm_reg",
-            "logistic",
-            "mlp_clf",
-            "lightgbm_clf",
-            "xgboost_reg",
-            "xgboost_clf",
-        ],
-        help="μ model type for meta-learners (t/s/x/dr_learner)",
-    )
-
-    parser.add_argument(
-        "--value_type_dast",
-        type=str,
-        default="hybrid",
-        help="Value type for DAST splitting ('dr' or 'hybrid'; default: hybrid)",
-    )
-    
-    parser.add_argument(
-        "--value_type_dams",
-        type=str,
-        default="hybrid",
-        help="Value type for DAMS criterion ('dr' or 'hybrid'; default: hybrid)",
+        "--value_type", "--value-type", choices=("auto", "hybrid", "dr"), default="auto",
+        help="Shared value estimator for DAST splitting and DAMS selection.",
     )
     
     # add seed_sequence if needed
@@ -1567,7 +1684,7 @@ def main(*, save_offline_data: bool = True):
         type=str,
         choices=["diff_in_means", "gamma", "logistic"],
         default="diff_in_means",
-        help="Method to estimate segment-level action (default: diff_in_means).",
+        help="Action method for legacy dast and segment baselines. Named DAS variants use their own methods.",
     )
 
     parser.add_argument(
@@ -1583,7 +1700,7 @@ def main(*, save_offline_data: bool = True):
         "--n_folds_dams",
         type=int,
         default=5,
-        help="K-fold for DAMS M-selection (DAST/kmeans_dams/gmm_dams/clr_dams; default: 5)",
+        help="Number of folds for DAMS M-selection, including MST (default: 5).",
     )
 
     parser.add_argument(
@@ -1598,13 +1715,17 @@ def main(*, save_offline_data: bool = True):
     )
 
     parser.add_argument(
+        "--algo-jobs", type=int, default=1,
+        help="Parallel groups per seed. The forest variants share one group, and meta-learners share another with uniform.",
+    )
+    parser.add_argument(
         "--algo_list",
         nargs="+",
         default=None,
         help=(
             "Algorithms to run (space-separated). "
             "Default: module ALGO_LIST. Example: "
-            "--algo_list dast kmeans kmeans_dams gmm gmm_dams clr clr_dams"
+            "--algo_list dast-logistic-action dast-dim-action dast-dr-action mst uniform. 'uniform' adds the dataset's benchmark policies."
         ),
     )
 
@@ -1614,7 +1735,7 @@ def main(*, save_offline_data: bool = True):
         default=None,
         help=(
             "Optional override path to hparams JSON. If omitted, requires "
-            "hparams/{dataset}/{target}.json (finetune_mu + finetune_leaf)."
+            "hparams_separate/{dataset}/{target}.json (finetune_mu + finetune_dast)."
         ),
     )
 
@@ -1624,13 +1745,23 @@ def main(*, save_offline_data: bool = True):
 
     args = parser.parse_args()
 
+    if args.full_cohort and (args.dataset != "hillstrom" or args.sample_frac != 1.0):
+        parser.error("--full-cohort requires --dataset hillstrom --sample_frac 1")
     if args.treatment_cost < 0:
         parser.error("--treatment_cost must be >= 0")
     if args.mu_crossfit_folds is not None and args.mu_crossfit_folds < 2:
         parser.error("--mu-crossfit-folds must be >= 2")
 
+    if args.algo_jobs < 1:
+        parser.error("--algo-jobs must be a positive integer")
+
     if args.algo_list is not None:
-        ALGO_LIST[:] = list(args.algo_list)
+        for name in args.algo_list:
+            if name.startswith("causal_forest") and name not in CAUSAL_FOREST_VARIANTS:
+                parser.error("Choose causal_forest_100 or causal_forest_1000.")
+            if name.startswith("dast-") and name not in DAS_ACTIONS:
+                parser.error(f"Unknown DAS variant {name!r}. Choose from {list(DAS_ACTIONS)}")
+        ALGO_LIST[:] = list(dict.fromkeys(args.algo_list))
         print(f"Using --algo_list: {ALGO_LIST}")
 
     pilot_frac = args.pilot_frac  # fraction of data for pilot
@@ -1639,48 +1770,59 @@ def main(*, save_offline_data: bool = True):
     if args.seed_sequence is not None and args.reuse_seeds_from is None:
         print(f"Using fixed sequence seed: {args.seed_sequence}")
 
-    mu_hparams_path, ope_mu_hparams, meta_mu_hparams, min_leaf_size = resolve_hparams(
+    if args.value_type == "auto":
+        args.value_type = selected_value_type(
+            args.dataset, args.target, args.mu_model_type, args.treatment_cost, args.mu_hparams_json
+        )
+    print(f"  value_type: {args.value_type}")
+    mu_hparams_path, ope_mu_hparams, _, min_leaf_size = resolve_hparams(
         dataset=args.dataset,
         target=args.target,
         mu_model_type=args.mu_model_type,
-        meta_learner_mu_model_type=args.meta_learner_mu_model_type,
-        value_type_dast=args.value_type_dast,
-        value_type_dams=args.value_type_dams,
+        meta_learner_mu_model_type=args.mu_model_type,
+        value_type_dast=args.value_type,
+        value_type_dams=args.value_type,
         explicit_path=args.mu_hparams_json,
-        require_leaf=True,
+        require_leaf=_requires_leaf(),
         treatment_cost=args.treatment_cost,
     )
     print(f"Loaded permanent hparams from {mu_hparams_path}")
-    print(f"  ope ({args.mu_model_type}): {ope_mu_hparams}")
-    print(f"  meta ({args.meta_learner_mu_model_type}): {meta_mu_hparams}")
-    print(f"  min_leaf_size: {min_leaf_size}")
-
-    run_multiple_experiments(
-        N_sim=args.N_sim,
-        sample_frac=args.sample_frac,
-        pilot_frac=pilot_frac,
-        train_frac=train_frac,
-        out_path=args.outpath,
-        save_offline_data=save_offline_data,
-        dataset=args.dataset,
-        target_col=args.target,
-        mu_model_type=args.mu_model_type,
-        meta_learner_mu_model_type=args.meta_learner_mu_model_type,
-        value_type_dast=args.value_type_dast,
-        value_type_dams=args.value_type_dams,
-        seed_sequence=args.seed_sequence if args.seed_sequence is not None else None,
-        reuse_seeds_from=args.reuse_seeds_from,
-        action_method=args.action_method,
-        n_folds_dams=args.n_folds_dams,
-        mu_hparams_json=mu_hparams_path,
-        ope_mu_hparams=ope_mu_hparams,
-        meta_mu_hparams=meta_mu_hparams,
-        min_leaf_size=min_leaf_size,
-        mu_crossfit_folds=args.mu_crossfit_folds,
-        treatment_cost=args.treatment_cost,
-        criteo_source=args.criteo_source,
-        criteo_csv_path=args.criteo_csv_path,
+    print(f"  shared outcome model ({args.mu_model_type}): {ope_mu_hparams}")
+    if min_leaf_size is not None:
+        print(f"  min_leaf_size: {min_leaf_size}")
+    worker_count = min(args.algo_jobs, len(_algorithm_groups(ALGO_LIST)))
+    # Spawn fresh processes for R and native ML libraries.
+    executor = (
+        ProcessPoolExecutor(max_workers=worker_count, mp_context=get_context("spawn"))
+        if worker_count > 1 else nullcontext()
     )
+    with executor as pool:
+        run_multiple_experiments(
+            N_sim=args.N_sim,
+            sample_frac=args.sample_frac,
+            pilot_frac=pilot_frac,
+            train_frac=train_frac,
+            out_path=args.outpath,
+            save_offline_data=save_offline_data,
+            dataset=args.dataset,
+            target_col=args.target,
+            mu_model_type=args.mu_model_type,
+            value_type_dast=args.value_type,
+            value_type_dams=args.value_type,
+            seed_sequence=args.seed_sequence if args.seed_sequence is not None else None,
+            reuse_seeds_from=args.reuse_seeds_from,
+            action_method=args.action_method,
+            n_folds_dams=args.n_folds_dams,
+            mu_hparams_json=mu_hparams_path,
+            ope_mu_hparams=ope_mu_hparams,
+            min_leaf_size=min_leaf_size,
+            mu_crossfit_folds=args.mu_crossfit_folds,
+            treatment_cost=args.treatment_cost,
+            criteo_source=args.criteo_source,
+            criteo_csv_path=args.criteo_csv_path,
+            algo_pool=pool,
+            full_cohort=args.full_cohort,
+        )
 
 
 if __name__ == "__main__":

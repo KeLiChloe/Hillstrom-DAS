@@ -1,0 +1,115 @@
+{
+  "ALGO_LIST": [
+    "dast-logistic-action",
+    "dast-dim-action",
+    "dast-dr-action",
+    "mst",
+    "kmeans",
+    "gmm",
+    "clr",
+    "policytree",
+    "causal_forest_100",
+    "causal_forest_1000",
+    "t_learner",
+    "s_learner",
+    "x_learner",
+    "dr_learner",
+    "uniform_control",
+    "uniform_treatment"
+  ],
+  "M_candidates": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "N_sim": 30,
+  "action_method": "diff_in_means",
+  "algorithm_groups": [
+    [
+      "t_learner",
+      "s_learner",
+      "x_learner",
+      "dr_learner",
+      "uniform"
+    ],
+    [
+      "causal_forest_100",
+      "causal_forest_1000"
+    ],
+    [
+      "dast-logistic-action"
+    ],
+    [
+      "dast-dim-action"
+    ],
+    [
+      "dast-dr-action"
+    ],
+    [
+      "mst"
+    ],
+    [
+      "kmeans"
+    ],
+    [
+      "gmm"
+    ],
+    [
+      "clr"
+    ],
+    [
+      "policytree"
+    ]
+  ],
+  "attempts_used": 1,
+  "cohort_size": 125816,
+  "criteo_source": "sklift",
+  "dast_action_methods": {
+    "dast-dim-action": "diff_in_means",
+    "dast-dr-action": "gamma",
+    "dast-logistic-action": "logistic"
+  },
+  "data_split": {
+    "dataset": "criteo",
+    "experiment_rows": 1258164,
+    "method": "sklift_pcg64_permutation_v1",
+    "seed": 42,
+    "source_rows": 1397960,
+    "tuning_rows": 139796
+  },
+  "dataset": "criteo",
+  "eval_methods": [
+    "dr",
+    "dual_dr",
+    "ipw",
+    "dm"
+  ],
+  "logistic_min_per_arm_class": 5,
+  "meta_learner_mu_model_type": "lightgbm_clf",
+  "min_leaf_size": 20,
+  "mst_grow_protocol": "deterministic_depth_reuse",
+  "mu_crossfit_folds": null,
+  "mu_hparams_json": "/home/5880.li/Hillstrom-DAS/hparams_separate/criteo/conversion.json",
+  "mu_model_type": "lightgbm_clf",
+  "n_folds_dams": 5,
+  "out_path": "exp_dec/criteo/conversion/lightgbm_clf/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_010.pkl",
+  "pilot_frac": 0.4,
+  "reuse_seeds": null,
+  "reuse_seeds_from": null,
+  "sample_frac": 0.1,
+  "seed_sequence": 1088,
+  "seeds": [
+    559536
+  ],
+  "stz_path": "exp_dec/criteo/conversion/lightgbm_clf/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_010_stz.pkl",
+  "target_col": "conversion",
+  "train_frac": 0.7,
+  "treatment_action_order": null,
+  "treatment_cost": 0.0,
+  "value_type": "hybrid"
+}

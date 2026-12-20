@@ -1,0 +1,81 @@
+evaluation_method,comparator,comparator_label,sample_frac,sample_size,mean_pct,ci_half_width_pct,ci_lower_pct,ci_upper_pct,n_simulations,sweep_parameter,fixed_pilot_frac,dataset,plot_title,figure_stem
+dual_dr,kmeans,K-Means,0.5,32000,11.284304193249712,2.4833687024395537,8.800935490810158,13.767672895689266,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,gmm,GMM,0.5,32000,12.186857552399825,2.3410926874857125,9.845764864914113,14.527950239885538,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,clr,CLR,0.5,32000,28.30527975209895,9.508595732464217,18.796684019634732,37.81387548456317,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,mst,MST,0.5,32000,6.162703342869843,2.3425447354353803,3.820158607434463,8.505248078305224,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,causal_forest,Causal Forest,0.5,32000,3.2334519900773318,1.5492293402242594,1.6842226498530724,4.782681330301591,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,t_learner,T-Learner,0.5,32000,25.02990565157078,3.4840829499896944,21.545822701581084,28.513988601560474,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,s_learner,S-Learner,0.5,32000,22.70370500998533,2.739131443990232,19.9645735659951,25.442836453975563,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,x_learner,X-Learner,0.5,32000,19.683002376142642,2.4660208649792446,17.216981511163397,22.14902324112189,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,dr_learner,DR-Learner,0.5,32000,29.236215967095387,3.6485689088824973,25.587647058212887,32.884784875977886,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,policytree,Policy Tree,0.5,32000,3.6986690925525343,1.546009722607246,2.1526593699452885,5.24467881515978,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,kmeans,K-Means,1.0,64000,5.30337296540497,0.8378606241349803,4.4655123412699895,6.14123358953995,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,gmm,GMM,1.0,64000,5.280107371023885,0.9097965201817008,4.370310850842184,6.189903891205585,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,clr,CLR,1.0,64000,11.464747960049008,2.9962905536917117,8.468457406357297,14.46103851374072,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,mst,MST,1.0,64000,3.622059635911894,1.101145686529191,2.520913949382703,4.7232053224410855,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,causal_forest,Causal Forest,1.0,64000,7.344297904274398,0.7563222855645841,6.587975618709813,8.100620189838981,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,t_learner,T-Learner,1.0,64000,21.161523348807474,1.8026347989477423,19.35888854985973,22.964158147755217,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,s_learner,S-Learner,1.0,64000,17.99623546525404,2.1328319996278506,15.863403465626188,20.12906746488189,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,x_learner,X-Learner,1.0,64000,16.181955244500678,1.3986614836824791,14.783293760818198,17.580616728183156,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,dr_learner,DR-Learner,1.0,64000,21.44843810041641,1.7435814423346963,19.704856658081713,23.192019542751108,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dual_dr,policytree,Policy Tree,1.0,64000,2.8501748046771502,0.7854902961356529,2.0646845085414975,3.635665100812803,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dual_dr
+dr,kmeans,K-Means,0.5,32000,6.112652195359472,4.653225583982623,1.4594266113768493,10.765877779342095,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,gmm,GMM,0.5,32000,8.071388570107645,4.752207442487993,3.319181127619652,12.823596012595639,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,clr,CLR,0.5,32000,13.460788606443721,9.356450452743521,4.1043381537001995,22.817239059187244,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,mst,MST,0.5,32000,1.8414745483945099,5.563998763079517,-3.7225242146850066,7.405473311474027,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,causal_forest,Causal Forest,0.5,32000,10.909076737297871,4.344368830981786,6.564707906316086,15.253445568279657,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,t_learner,T-Learner,0.5,32000,25.381611952234554,6.715001751098484,18.66661020113607,32.096613703333034,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,s_learner,S-Learner,0.5,32000,19.557421879680266,6.20137560374193,13.356046275938336,25.758797483422196,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,x_learner,X-Learner,0.5,32000,21.788151427259134,5.753910002562741,16.034241424696393,27.542061429821874,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,dr_learner,DR-Learner,0.5,32000,27.767089707368598,6.525899934445423,21.241189772923175,34.29298964181402,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,policytree,Policy Tree,0.5,32000,1.5000811996427266,3.277742551525535,-1.7776613518828084,4.7778237511682615,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,kmeans,K-Means,1.0,64000,2.787600352150034,1.6283455420452961,1.1592548101047377,4.41594589419533,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,gmm,GMM,1.0,64000,1.904719109727456,1.873152806224188,0.031566303503268056,3.777871915951644,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,clr,CLR,1.0,64000,4.522870734089908,3.9485593092377003,0.5743114248522079,8.471430043327608,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,mst,MST,1.0,64000,1.44533470234392,2.2222569601424156,-0.7769222577984956,3.667591662486336,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,causal_forest,Causal Forest,1.0,64000,13.70358955139938,2.134976958037996,11.568612593361385,15.838566509437376,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,t_learner,T-Learner,1.0,64000,20.323852955421838,3.3733564677267918,16.950496487695048,23.697209423148628,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,s_learner,S-Learner,1.0,64000,17.836856003307123,3.1738111608943567,14.663044842412766,21.01066716420148,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,x_learner,X-Learner,1.0,64000,16.843281624684824,2.813512422083699,14.029769202601125,19.656794046768525,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,dr_learner,DR-Learner,1.0,64000,20.973350216195577,3.060685288087,17.912664928108576,24.034035504282578,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+dr,policytree,Policy Tree,1.0,64000,4.203611485651497,1.7666673447532368,2.4369441408982606,5.970278830404734,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dr
+ipw,kmeans,K-Means,0.5,32000,5.75143590002499,4.611990877179248,1.1394450228457425,10.36342677720424,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,gmm,GMM,0.5,32000,7.896267051371613,4.530488679229438,3.3657783721421746,12.426755730601052,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,clr,CLR,0.5,32000,13.21314381560256,9.250666506734069,3.9624773088684915,22.463810322336627,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,mst,MST,0.5,32000,1.504169620905879,5.3972313132167224,-3.8930616923108436,6.901400934122601,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,causal_forest,Causal Forest,0.5,32000,10.247992065768509,4.168154814135917,6.079837251632592,14.416146879904426,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,t_learner,T-Learner,0.5,32000,24.945910901917742,6.655098169231724,18.290812732686017,31.601009071149466,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,s_learner,S-Learner,0.5,32000,18.783330380350385,6.002268244356363,12.781062135994024,24.785598624706747,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,x_learner,X-Learner,0.5,32000,21.91005620195839,5.85131980859616,16.05873639336223,27.76137601055455,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,dr_learner,DR-Learner,0.5,32000,27.833505411697747,6.652770509207316,21.180734902490432,34.486275920905065,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,policytree,Policy Tree,0.5,32000,1.1286361059452732,3.3567959050692315,-2.2281597991239583,4.485432011014504,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,kmeans,K-Means,1.0,64000,2.554247173344532,1.6615195052696454,0.8927276680748868,4.215766678614178,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,gmm,GMM,1.0,64000,1.7745900362441205,1.9152337510954147,-0.14064371485129423,3.6898237873395354,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,clr,CLR,1.0,64000,4.470657598421672,3.9849172693472945,0.4857403290743778,8.455574867768966,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,mst,MST,1.0,64000,1.2366587324279101,2.139475014302974,-0.9028162818750638,3.376133746730884,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,causal_forest,Causal Forest,1.0,64000,13.411716582403363,2.112199587911507,11.299516994491857,15.52391617031487,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,t_learner,T-Learner,1.0,64000,20.195011088862216,3.3327714039545744,16.862239684907642,23.52778249281679,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,s_learner,S-Learner,1.0,64000,17.43890375283935,3.1873403311359083,14.251563421703443,20.62624408397526,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,x_learner,X-Learner,1.0,64000,16.89868484853006,2.7632964942132054,14.135388354316854,19.661981342743264,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,dr_learner,DR-Learner,1.0,64000,21.070256603436324,3.005479015662147,18.064777587774177,24.07573561909847,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+ipw,policytree,Policy Tree,1.0,64000,4.074721505492842,1.7508072328265623,2.323914272666279,5.825528738319404,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_ipw
+dm,kmeans,K-Means,0.5,32000,13.664090648714593,2.897912469550575,10.766178179164019,16.562003118265167,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,gmm,GMM,0.5,32000,14.15670932271205,2.9439935235981656,11.212715799113884,17.100702846310217,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,clr,CLR,0.5,32000,35.63784414588797,10.429013381832956,25.208830764055012,46.06685752772093,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,mst,MST,0.5,32000,8.196291830921261,2.3950797501504444,5.801212080770817,10.591371581071705,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,causal_forest,Causal Forest,0.5,32000,0.5087083690700791,1.6795875489420695,-1.1708791798719904,2.1882959180121486,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,t_learner,T-Learner,0.5,32000,25.18184137180627,3.781117244553882,21.40072412725239,28.962958616360154,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,s_learner,S-Learner,0.5,32000,24.036868431791067,2.659082386264827,21.37778604552624,26.695950818055895,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,x_learner,X-Learner,0.5,32000,19.141059292681877,2.4887758622514036,16.652283430430472,21.629835154933282,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,dr_learner,DR-Learner,0.5,32000,30.318492822092157,4.211794560116227,26.10669826197593,34.530287382208385,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,policytree,Policy Tree,0.5,32000,4.64425571691737,1.631919472969764,3.0123362439476065,6.276175189887134,26,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,kmeans,K-Means,1.0,64000,6.50375813169063,1.0226795218097378,5.481078609880893,7.526437653500368,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,gmm,GMM,1.0,64000,6.937514677852951,1.0970842756880026,5.840430402164948,8.034598953540954,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,clr,CLR,1.0,64000,15.241643270362896,3.1553663814519783,12.086276888910918,18.397009651814876,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,mst,MST,1.0,64000,4.742605914425374,1.1689624778263499,3.573643436599024,5.9115683922517235,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,causal_forest,Causal Forest,1.0,64000,4.7763620465794165,0.7262273390111882,4.050134707568228,5.502589385590605,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,t_learner,T-Learner,1.0,64000,21.733088355241456,1.7897753396689504,19.943313015572507,23.522863694910406,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,s_learner,S-Learner,1.0,64000,18.25012290547688,2.2311992397367457,16.018923665740132,20.481322145213625,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,x_learner,X-Learner,1.0,64000,16.01846881806829,1.2963317237952987,14.722137094272991,17.314800541863587,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,dr_learner,DR-Learner,1.0,64000,21.818205039961022,1.815637140481892,20.00256789947913,23.633842180442915,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm
+dm,policytree,Policy Tree,1.0,64000,2.314913753817117,0.837619562516534,1.477294191300583,3.152533316333651,50,sample_frac,0.4,hillstrom,Hillstrom – Conversion,sample_frac_hillstrom_conversion_dm

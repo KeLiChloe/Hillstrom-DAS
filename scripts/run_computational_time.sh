@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
 # Rerun the Hillstrom conversion fold5 timing experiment with logistic actions:
-# DAST 5 folds, MST independently fixed at 5 folds, Causal Forest 1000 trees.
+# DAST 5 folds, MST independently fixed at 5 folds, Causal Forest with 100 and 1000 trees.
 # Each algorithm records its total fit/selection/prediction/OPE time in "time".
 # Usage (after activating the Python environment):
 #   bash scripts/run_computational_time.sh
-# Optional overrides: PYTHON_BIN, N_SIM, OUTDIR, N_FOLDS_DAMS.
+# Optional overrides: PYTHON_BIN, N_SIM, OUTDIR, N_FOLDS_DAMS, MU_MODEL_TYPE.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
+VALUE_TYPE="${VALUE_TYPE:-auto}"
 N_SIM="${N_SIM:-50}"
 N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
-OUTDIR="${OUTDIR:-exp_nov/computational_time/logistic}"
+MU_MODEL_TYPE="${MU_MODEL_TYPE:-lightgbm_reg}"
+OUTDIR="${OUTDIR:-exp_fixed_split/computational_time/logistic}"
 OUTPATH="${OUTDIR}/n_fold_dams_${N_FOLDS_DAMS}_logistic.pkl"
 
 # Match the algorithm list saved in the original sample_frac_100.pkl,
 # including PolicyTree, which is absent from run_sims.py's default list.
 ALGO_LIST=(
-    dast causal_forest mst clr kmeans gmm
+    dast causal_forest_100 causal_forest_1000 mst clr kmeans gmm
     t_learner s_learner x_learner dr_learner policytree
 )
 
@@ -49,7 +51,7 @@ echo "[PYTHON] $(command -v "${PYTHON_BIN}")"
 echo "[RUN] Hillstrom/conversion, sample_frac=1, pilot_frac=0.40, N_sim=${N_SIM}"
 echo "[OUT] ${OUTPATH}"
 echo "[DAST] ${N_FOLDS_DAMS}-fold CV for DAMS (n_folds_dams=${N_FOLDS_DAMS})."
-echo "[PROFILE] MST 5 folds; Causal Forest 1000 trees."
+echo "[PROFILE] MST 5 folds; Causal Forest with 100 and 1000 trees."
 if [[ -f "${OUTPATH}" ]]; then
     echo "[SKIP] ${OUTPATH} already exists. Use a new OUTDIR to rerun."
     exit 0
@@ -62,7 +64,8 @@ echo "[TIME] Saving total runtime per algorithm in time (seconds)."
     --target conversion \
     --sample_frac 1.0 \
     --pilot_frac 0.40 \
-    --mu_model_type lightgbm_reg \
+    --value_type "$VALUE_TYPE" \
+    --mu_model_type "${MU_MODEL_TYPE}" \
     --action_method logistic \
     --treatment_cost 0 \
     --seed_sequence 1088 \
@@ -74,21 +77,14 @@ echo "[TIME] Saving total runtime per algorithm in time (seconds)."
 # continue using the defaults in run_sims.py and segmentation.py.
 import runpy
 import sys
-import causal_forest
 import segmentation
 
-fit_cf = causal_forest.fit_multiarm_causal_forest
 fit_mst = segmentation.run_mst_dams
-
-def historical_cf(*args, **kwargs):
-    kwargs["num_trees"] = 1000
-    return fit_cf(*args, **kwargs)
 
 def historical_mst(*args, **kwargs):
     kwargs["n_folds"] = 5
     return fit_mst(*args, **kwargs)
 
-causal_forest.fit_multiarm_causal_forest = historical_cf
 segmentation.run_mst_dams = historical_mst
 sys.argv[0] = "run_sims.py"
 runpy.run_path("run_sims.py", run_name="__main__")

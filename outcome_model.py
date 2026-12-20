@@ -46,6 +46,13 @@ def make_mu_model(mu_model_type: str, *, random_state: int = 42, y=None, params:
     """
     p = _coerce_hparams(params)
 
+    if mu_model_type in ("lightgbm_reg", "lightgbm_clf"):
+        # Experiments already parallelize across jobs. Keep each LightGBM
+        # fit and prediction single-threaded even with saved tuning overrides.
+        for alias in ("num_threads", "num_thread", "nthread", "nthreads"):
+            p.pop(alias, None)
+        p["n_jobs"] = 1
+
     if mu_model_type == "linear":
         # LinearRegression has no useful tunable params in our grid.
         return LinearRegression()

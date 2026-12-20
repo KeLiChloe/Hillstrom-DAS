@@ -40,12 +40,16 @@ if str(_ANALYSIS_DIR) not in sys.path:
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from das_variants import DAS_ACTIONS
 from plot_style import PREFERRED_ORDER, baseline_label  # noqa: E402
 from stz import STZ_VR, STZ_basic  # noqa: E402
 
 DAST_ALGO = "dast"
 
 REQUESTED_COMPARATORS = [
+    *DAS_ACTIONS,
+    "uniform_no_email", "uniform_mens_email", "uniform_womens_email",
+    "uniform_control", "uniform_treatment",
     "kmeans",
     "kmeans_dams",
     "gmm",
@@ -54,6 +58,8 @@ REQUESTED_COMPARATORS = [
     "clr_dams",
     "mst",
     "causal_forest",
+    "causal_forest_100",
+    "causal_forest_1000",
     "t_learner",
     "s_learner",
     "x_learner",
@@ -75,6 +81,8 @@ _APPLY_REMOVE_EXTREME = {
     "dr_learner": True,
     "s_learner": True,
     "causal_forest": True,
+    "causal_forest_100": True,
+    "causal_forest_1000": True,
     "policytree": True,
     "kmeans_dams": True,
     "gmm_dams": True,
@@ -130,9 +138,13 @@ def print_params(params: dict) -> None:
         "seed_sequence",
         "mu_model_type",
         "meta_learner_mu_model_type",
+        "cohort_size",
+        "data_split",
+        "value_type",
         "value_type_dast",
         "value_type_dams",
         "action_method",
+        "dast_action_methods",
         "n_folds_dams",
         "min_leaf_size",
         "attempts_used",
@@ -258,7 +270,7 @@ def print_coverage(
 ) -> None:
     target = int(expected_n) if expected_n is not None else n_results
     print("\nCoverage (usable DAS vs comparator pairs):")
-    for comp in REQUESTED_COMPARATORS:
+    for comp in raw_counts:
         n = int(raw_counts.get(comp, 0))
         label = baseline_label(comp)
         flag = "" if n >= target else "  [incomplete]"
@@ -321,7 +333,17 @@ def summarize_results(
     expected_n: int | None = None,
     params: dict | None = None,
 ) -> None:
-    present = discover_comparators(results)
+    keys = {key for row in results for key in row}
+    for ref in (DAST_ALGO, *DAS_ACTIONS):
+        if ref in keys:
+            _report_ratios(results, ref, metric, eval_method, sigma_clip, remove_extreme,
+                           title_prefix, expected_n, params)
+
+
+def _report_ratios(results, ref, metric, eval_method, sigma_clip, remove_extreme,
+                   title_prefix, expected_n, params):
+    present = [k for k in discover_comparators(results) if k != ref]
+    label = "DAS" if ref == DAST_ALGO else baseline_label(ref)
     if params is not None:
         print_params(params)
     print(f"n_results: {len(results)}")
@@ -330,16 +352,14 @@ def summarize_results(
     apply_extreme = _APPLY_REMOVE_EXTREME if remove_extreme else {}
 
     if metric == "improvement":
-        ratios = compute_ope_improvement(results, present, eval_method)
-        title = f"{title_prefix} DAS improvement ratio (%)  eval={eval_method}".strip()
+        ratios = compute_ope_improvement(results, present, eval_method, das_algo=ref)
+        title = f"{title_prefix} {label} improvement ratio (%)  eval={eval_method}".strip()
     else:
         stz_fn = STZ_basic if metric == "stz" else STZ_VR
-        ratios = compute_stz_improvement(results, present, stz_fn=stz_fn)
-        title = f"{title_prefix} DAS improvement ratio (%)  metric={metric}".strip()
+        ratios = compute_stz_improvement(results, present, stz_fn=stz_fn, das_algo=ref)
+        title = f"{title_prefix} {label} improvement ratio (%)  metric={metric}".strip()
 
     raw_counts = {c: len(v) for c, v in ratios.items()}
-    for c in REQUESTED_COMPARATORS:
-        raw_counts.setdefault(c, 0)
 
     print_coverage(len(results), raw_counts, expected_n)
     filtered = filter_ratios(ratios, apply_extreme, sigma_clip)

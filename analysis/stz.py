@@ -103,13 +103,22 @@ def STZ_VR(
         return np.nan
 
     D, y, a_dast, a_comp = arrays
-    n = len(D)
+    if np.array_equal(a_dast, a_comp):
+        return 0.0
+    delta_stz = _disagreement_delta(D, y, a_dast, a_comp)
+    comp_factual_overall = D == a_comp
+    if not comp_factual_overall.any():
+        return np.nan
+    return _pct_of_comp(delta_stz, float(y[comp_factual_overall].mean()))
 
+
+def _disagreement_delta(D, y, a_dast, a_comp) -> float:
+    """Full-population difference estimated from policy disagreements."""
     disagree_mask = a_dast != a_comp
     n_disagree = int(disagree_mask.sum())
     if n_disagree == 0:
         return 0.0
-    weight = n_disagree / n
+    weight = n_disagree / len(D)
 
     dast_factual = disagree_mask & (D == a_dast)
     if dast_factual.sum() == 0:
@@ -121,14 +130,23 @@ def STZ_VR(
         return np.nan
     v_c = float(y[comp_factual_disagree].mean())
 
-    delta_stz = weight * (v_d - v_c)
+    return weight * (v_d - v_c)
 
-    comp_factual_overall = D == a_comp
-    if comp_factual_overall.sum() == 0:
+
+def matched_action_value(run: dict, algo: str, *, variance_reduced: bool = False) -> float:
+    """Estimate a policy's absolute value, anchoring VR to the all-control policy."""
+    arrays = _impl_action_array(run, algo)
+    if arrays is None:
         return np.nan
-    v_comp_overall = float(y[comp_factual_overall].mean())
-
-    return _pct_of_comp(delta_stz, v_comp_overall)
+    D, y, actions = arrays
+    if variance_reduced:
+        control = D == REFERENCE_ACTION
+        if not control.any():
+            return np.nan
+        reference = np.full_like(actions, REFERENCE_ACTION)
+        return float(y[control].mean()) + _disagreement_delta(D, y, actions, reference)
+    matched = D == actions
+    return float(y[matched].mean()) if matched.any() else np.nan
 
 
 def _factual_net_mean(y, a_policy, D, treatment_cost, reference_action=REFERENCE_ACTION):

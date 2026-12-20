@@ -12,6 +12,9 @@ from rpy2.robjects.conversion import localconverter
 from rpy2.robjects.packages import importr
 from rpy2.robjects.vectors import FloatVector, StrVector
 
+GRF_NUM_THREADS = 2
+CAUSAL_FOREST_VARIANTS = {"causal_forest_100": 100, "causal_forest_1000": 1000}
+
 # R package
 grf = importr("grf")
 
@@ -142,6 +145,7 @@ def fit_multiarm_causal_forest(
         num_trees=num_trees,
         seed=seed,
         min_node_size=2,
+        num_threads=GRF_NUM_THREADS,
     )
 
     return {
@@ -164,7 +168,7 @@ def predict_mu_hat_matrix_multiarm(cf_model: Dict, X: np.ndarray) -> np.ndarray:
     with localconverter(default_converter + numpy2ri.converter):
         X_r = ro.conversion.py2rpy(X)
 
-    pred = grf.predict_multi_arm_causal_forest(forest, X_r)
+    pred = grf.predict_multi_arm_causal_forest(forest, X_r, num_threads=GRF_NUM_THREADS)
 
     with localconverter(default_converter + numpy2ri.converter):
         tau_hat = np.asarray(ro.conversion.rpy2py(pred.rx2("predictions")), dtype=float)

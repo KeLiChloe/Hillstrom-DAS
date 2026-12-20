@@ -1,7 +1,13 @@
 # estimation.py
 
+import warnings
+
 import numpy as np
+from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
+
+# Minimum observed outcomes of each class, per action within the segment.
+LOGISTIC_MIN_PER_ARM_CLASS = 5
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
@@ -94,10 +100,18 @@ def _fit_logistic_or_fallback(
     actions: np.ndarray,
     K: int,
 ):
-    """Fit logistic on [X, D_dummy]; return (intercept, beta, theta_full) or None."""
+    """Fit a regularized binary model when each action has enough of both outcomes.
+
+    Return None to use observed action means when support or fit quality is insufficient.
+    """
     n_sub = len(y_sub)
+    if not np.isin(y_sub, (0, 1)).all():
+        return None
     y_int = y_sub.astype(int)
-    if n_sub < 2 or len(np.unique(y_int)) < 2:
+    arm_sizes = np.bincount(D_sub, minlength=K)[actions]
+    events = np.bincount(D_sub[y_int == 1], minlength=K)[actions]
+    if (np.any(events < LOGISTIC_MIN_PER_ARM_CLASS)
+            or np.any(arm_sizes - events < LOGISTIC_MIN_PER_ARM_CLASS)):
         return None
 
     if K == 2:
@@ -110,8 +124,12 @@ def _fit_logistic_or_fallback(
     XD = np.hstack([X_sub, D_dummy])
     clf = LogisticRegression(max_iter=500, solver="lbfgs", C=1.0)
     try:
-        clf.fit(XD, y_int)
-    except Exception:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", ConvergenceWarning)
+            clf.fit(XD, y_int)
+    except (ValueError, FloatingPointError, np.linalg.LinAlgError, ConvergenceWarning):
+        return None
+    if not np.isfinite(clf.intercept_).all() or not np.isfinite(clf.coef_).all():
         return None
 
     d_feat = X_sub.shape[1]
@@ -251,7 +269,10 @@ def _action_for_subset(
             mean_by_action = {}
             for a in actions:
                 mask = D_sub == a
-                mean_by_action[int(a)] = float(y_sub[mask].mean()) if mask.any() else 0.0
+                if mask.any():
+                    mean_by_action[int(a)] = float(y_sub[mask].mean())
+            for a in actions:
+                mean_by_action.setdefault(int(a), -np.inf)
             return _cost_adjusted_argmax(mean_by_action, actions, treatment_cost)
 
         intercept, beta, theta_full = fit

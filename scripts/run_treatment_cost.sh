@@ -5,15 +5,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
-EXP_ROOT="${EXP_ROOT:-exp_nov_action_logistic}"
+EXP_ROOT="${EXP_ROOT:-exp_fixed_split}"
 DATASET="${DATASET:-criteo}"
 TARGET="${TARGET:-conversion}"
+# Fraction of the experiment pool (Hillstrom 51,200, Criteo 1,258,164).
 SAMPLE_FRAC="${SAMPLE_FRAC:-0.05}"
 PILOT_FRAC="${PILOT_FRAC:-0.40}"
 MU_MODEL_TYPE="${MU_MODEL_TYPE:-lightgbm_reg}"
-VALUE_TYPE_DAST="${VALUE_TYPE_DAST:-hybrid}"
-VALUE_TYPE_DAMS="${VALUE_TYPE_DAMS:-hybrid}"
-ACTION_METHOD="${ACTION_METHOD:-logistic}"
+VALUE_TYPE="${VALUE_TYPE:-auto}"
+# MST and clustering baselines only.
+BASELINE_ACTION_METHOD="${BASELINE_ACTION_METHOD:-${ACTION_METHOD:-logistic}}"
 SEED_SEQUENCE="${SEED_SEQUENCE:-1088}"
 N_SIM="${N_SIM:-50}"
 N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
@@ -25,8 +26,11 @@ PYTHON_BIN="${PYTHON_BIN:-python}"
 COST_VALUES="${COST_VALUES:-0.0005 0.001 0.0015 0.002 0.0025 0.0030}"
 
 ALGO_LIST=(
-    dast
-    causal_forest
+    dast-logistic-action
+    dast-dim-action
+    dast-dr-action
+    causal_forest_100
+    causal_forest_1000
     mst
     clr
     kmeans
@@ -36,6 +40,7 @@ ALGO_LIST=(
     x_learner
     dr_learner
     policytree
+    uniform
 )
 
 OUTDIR="${EXP_ROOT}/${DATASET}/${TARGET}/${MU_MODEL_TYPE}/treatment_cost_with_fixed_${SAMPLE_FRAC}_sample_frac_${PILOT_FRAC}_pilot_frac"
@@ -119,14 +124,13 @@ for cost in "${costs[@]}"; do
     echo "[RUN ] treatment_cost=${cost} -> ${outpath}"
     "${PYTHON_BIN}" -u run_sims.py \
         --mu_model_type "${MU_MODEL_TYPE}" \
-        --value_type_dast "${VALUE_TYPE_DAST}" \
-        --value_type_dams "${VALUE_TYPE_DAMS}" \
+        --value_type "${VALUE_TYPE}" \
         --seed_sequence "${SEED_SEQUENCE}" \
         --dataset "${DATASET}" \
         --target "${TARGET}" \
         --sample_frac "${SAMPLE_FRAC}" \
         --pilot_frac "${PILOT_FRAC}" \
-        --action_method "${ACTION_METHOD}" \
+        --action_method "${BASELINE_ACTION_METHOD}" \
         --treatment_cost "${cost}" \
         --N_sim "${N_SIM}" \
         --n_folds_dams "${N_FOLDS_DAMS}" \

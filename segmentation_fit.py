@@ -23,7 +23,7 @@ def _max_binary_deviance(n: int) -> float:
     return float(n * np.log(2.0))
 
 
-def node_impurity(X_design: np.ndarray, y: np.ndarray) -> float:
+def node_impurity(X_design: np.ndarray, y: np.ndarray, *, jitter: bool = True) -> float:
     """Node/plane impurity for tree splitting (lower is better): logistic deviance."""
     y = np.asarray(y, dtype=float)
     n = len(y)
@@ -41,7 +41,7 @@ def node_impurity(X_design: np.ndarray, y: np.ndarray) -> float:
     except (ValueError, np.linalg.LinAlgError):
         loss = _max_binary_deviance(n)
 
-    return loss + float(np.random.rand() * 1e-9)
+    return loss + float(np.random.rand() * 1e-9) if jitter else loss
 
 
 def plane_predict_loss(model, X: np.ndarray, y: np.ndarray) -> np.ndarray:

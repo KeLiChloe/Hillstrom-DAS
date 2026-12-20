@@ -9,7 +9,7 @@ Pickle layout (same sidecar convention as run_sims.py):
   results[i]["t_learner"]["dual_dr"]  -> scalar baseline (no M axis)
 
   STZ implementation actions live in {stem}_stz.pkl sidecar next to the main pkl.
-  Uses hparams/{dataset}/{target}.json (finetune_mu + finetune_leaf), like run_sims.
+  Uses hparams_separate/{dataset}/{target}.json (finetune_mu + finetune_dast), like run_sims.
 """
 
 from __future__ import annotations
@@ -32,7 +32,8 @@ _REPO_ROOT = Path(__file__).resolve().parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from causal_forest import fit_multiarm_causal_forest, predict_best_action_multiarm
+from causal_forest import CAUSAL_FOREST_VARIANTS, fit_multiarm_causal_forest, predict_best_action_multiarm
+from cohort_split import cohort_size, split_metadata
 from data_utils import (
     load_criteo,
     load_hillstrom,
@@ -57,14 +58,18 @@ from evaluation import (
 )
 from outcome_model import tau_model_type_from_mu
 from exp_io import write_run_params_json
-from mu_hparams import resolve_hparams
+from experiment_progress import simulation_progress
+from mu_hparams import (
+    resolve_hparams,
+    selected_value_type,
+)
 from s_learner import fit_s_learner, predict_mu_s_learner_matrix
-from segmentation import run_dast_all_M_curves
+from segmentation import DEFAULT_M_CANDIDATES, run_dast_all_M_curves
 from t_learner import fit_t_learner, predict_mu_t_learner_matrix
 from x_learner import fit_x_learner, predict_best_action_x_learner
 
 # Meta-learner baselines only (DAST is evaluated per M separately).
-ALGO_LIST = ["causal_forest", "t_learner", "s_learner", "x_learner", "dr_learner"]
+ALGO_LIST = [*CAUSAL_FOREST_VARIANTS, "t_learner", "s_learner", "x_learner", "dr_learner"]
 
 eval_methods = ["dr", "dual_dr", "ipw", "dm"]
 eval_classes = {
@@ -74,8 +79,7 @@ eval_classes = {
     "dm": evaluate_policy_dm,
 }
 
-DEFAULT_M_CANDIDATES = [2, 3, 4, 5, 6, 7, 8, 9, 10]
-DEFAULT_EXP_ROOT = "exp_sept"
+DEFAULT_EXP_ROOT = "exp_fixed_split"
 TRAIN_FRAC = 0.7
 
 
@@ -205,6 +209,9 @@ def _stz_payload_for_save(experiment_data: dict, stz_path: str) -> dict:
     params = experiment_data["params"]
     return {
         "params": {
+            "sample_frac": params.get("sample_frac"),
+            "data_split": params.get("data_split"),
+            "cohort_size": params.get("cohort_size"),
             "seed_sequence": params.get("seed_sequence"),
             "seeds": list(params.get("seeds", [])),
             "N_sim": params.get("N_sim"),
@@ -226,6 +233,7 @@ def _save_experiment_checkpoints(out_path: str, stz_path: str, experiment_data: 
     _pkl_dump(out_path, _main_payload_for_save(experiment_data))
     _pkl_dump(stz_path, _stz_payload_for_save(experiment_data, stz_path))
     write_run_params_json(out_path, experiment_data.get("params", {}))
+    simulation_progress(experiment_data, "全 M 实验")
 
 
 def _compute_dast_stz_scores(sim_result: dict, M_candidates: list[int]) -> None:
@@ -277,6 +285,10 @@ def _prepare_fresh_experiment(
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.is_file():
+        with gzip.open(out, "rb") as stream:
+            previous = pickle.load(stream)["params"]
+        if previous.get("data_split") != expected_params.get("data_split"):
+            raise ValueError(f"Different data partition in {out}. Choose another --exp-root.")
         out.unlink()
         print(f"[OVERWRITE] Removed existing checkpoint: {out}")
 
@@ -387,10 +399,10 @@ def _evaluate_baseline(
             mu_hat_dr, treatment_cost=treatment_cost,
         )
 
-    elif algo == "causal_forest":
+    elif algo in CAUSAL_FOREST_VARIANTS:
         cf_model = fit_multiarm_causal_forest(
             X_pilot, y_pilot, D_pilot,
-            action_levels=actions_all, num_trees=50, seed=int(seed),
+            action_levels=actions_all, num_trees=CAUSAL_FOREST_VARIANTS[algo], seed=int(seed),
         )
         seg_labels_impl, mu_hat_cf = predict_best_action_multiarm(cf_model, X_impl)
         seg_labels_impl = cost_adjusted_argmax_rows(
@@ -410,6 +422,8 @@ def _evaluate_baseline(
             propensities=None,
         )
         out[ev] = float(value["value_mean"])
+    if algo in CAUSAL_FOREST_VARIANTS:
+        out["num_trees"] = CAUSAL_FOREST_VARIANTS[algo]
     out["time"] = float(time.perf_counter() - t0)
     return out, seg_labels_impl.astype(int)
 
@@ -679,7 +693,11 @@ def run_multiple_all_M_experiments(
     out_path = str(Path(out_path).expanduser().resolve())
 
     expected_params = {
+        "data_split": split_metadata(dataset),
+        "cohort_size": cohort_size(dataset, sample_frac),
+        "value_type": value_type_dast,
         "experiment_type": "all_M",
+        "action_method": action_method,
         "seed_sequence": seed_sequence,
         "sample_frac": sample_frac,
         "pilot_frac": pilot_frac,
@@ -708,6 +726,7 @@ def run_multiple_all_M_experiments(
     stz_path = resolve_stz_pkl_path(out_path)
     experiment_data["params"]["stz_path"] = stz_path
     json_path = write_run_params_json(out_path, experiment_data["params"])
+    simulation_progress(experiment_data, "全 M 实验")
     print(f"Wrote run params → {json_path}")
 
     print("Experiment parameters:")
@@ -885,7 +904,7 @@ def main() -> None:
         required=True,
     )
     parser.add_argument("--target", type=str, required=True, help="Target column")
-    parser.add_argument("--sample_frac", type=float, required=True)
+    parser.add_argument("--sample_frac", type=float, required=True, help="Fraction of the experiment partition")
     parser.add_argument(
         "--pilot_frac",
         type=float,
@@ -894,6 +913,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--mu_model_type",
+        "--mu-head",
         type=str,
         required=True,
         choices=[
@@ -906,35 +926,11 @@ def main() -> None:
             "xgboost_reg",
             "xgboost_clf",
         ],
-        help="Outcome model for pilot nuisances / DAST / OPE",
+        help="Shared outcome model for DR scores, policy evaluation, and meta-learners.",
     )
     parser.add_argument(
-        "--meta_learner_mu_model_type",
-        type=str,
-        required=True,
-        choices=[
-            "linear",
-            "mlp_reg",
-            "lightgbm_reg",
-            "logistic",
-            "mlp_clf",
-            "lightgbm_clf",
-            "xgboost_reg",
-            "xgboost_clf",
-        ],
-        help="μ head for t/s/x/dr_learner baselines; required",
-    )
-    parser.add_argument(
-        "--value_type_dast",
-        type=str,
-        default="hybrid",
-        help="Value type for DAST splitting ('dr' or 'hybrid')",
-    )
-    parser.add_argument(
-        "--value_type_dams",
-        type=str,
-        default="hybrid",
-        help="Value type for DAMS criterion ('dr' or 'hybrid')",
+        "--value_type", "--value-type", choices=("auto", "hybrid", "dr"), default="auto",
+        help="Shared value estimator for DAST splitting and DAMS selection.",
     )
     parser.add_argument(
         "--action_method",
@@ -1003,7 +999,7 @@ def main() -> None:
         default=None,
         help=(
             "Optional override path to hparams JSON. If omitted, requires "
-            "hparams/{dataset}/{target}.json (finetune_mu + finetune_leaf)."
+            "hparams_separate/{dataset}/{target}.json (finetune_mu + finetune_dast)."
         ),
     )
     args = parser.parse_args()
@@ -1021,20 +1017,24 @@ def main() -> None:
 
     M_candidates = _parse_M_candidates(args.M_candidates)
 
+    if args.value_type == "auto":
+        args.value_type = selected_value_type(
+            args.dataset, args.target, args.mu_model_type, args.treatment_cost, args.mu_hparams_json
+        )
+    print(f"  value_type: {args.value_type}")
     mu_hparams_path, ope_mu_hparams, meta_mu_hparams, min_leaf_size = resolve_hparams(
         dataset=args.dataset,
         target=args.target,
         mu_model_type=args.mu_model_type,
-        meta_learner_mu_model_type=args.meta_learner_mu_model_type,
-        value_type_dast=args.value_type_dast,
-        value_type_dams=args.value_type_dams,
+        meta_learner_mu_model_type=args.mu_model_type,
+        value_type_dast=args.value_type,
+        value_type_dams=args.value_type,
         explicit_path=args.mu_hparams_json,
         require_leaf=True,
         treatment_cost=args.treatment_cost,
     )
     print(f"Loaded permanent hparams from {mu_hparams_path}")
-    print(f"  ope ({args.mu_model_type}): {ope_mu_hparams}")
-    print(f"  meta ({args.meta_learner_mu_model_type}): {meta_mu_hparams}")
+    print(f"  shared outcome model ({args.mu_model_type}): {ope_mu_hparams}")
     print(f"  min_leaf_size: {min_leaf_size}")
 
     out_path = resolve_out_path(
@@ -1062,9 +1062,9 @@ def main() -> None:
         dataset=args.dataset,
         target_col=args.target,
         mu_model_type=args.mu_model_type,
-        meta_learner_mu_model_type=args.meta_learner_mu_model_type,
-        value_type_dast=args.value_type_dast,
-        value_type_dams=args.value_type_dams,
+        meta_learner_mu_model_type=args.mu_model_type,
+        value_type_dast=args.value_type,
+        value_type_dams=args.value_type,
         action_method=args.action_method,
         M_candidates=M_candidates,
         seed_sequence=args.seed_sequence,

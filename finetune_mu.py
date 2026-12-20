@@ -2,9 +2,9 @@
 """
 One-shot μ hyperparameter finetune (standalone; not part of experiment sweeps).
 
-For each (dataset, target), tune ALL μ model types on the full sample and write
-one permanent JSON under hparams/{dataset}/{target}.json. run_sims.py later
-picks the entry matching --mu_model_type / --meta_learner_mu_model_type.
+For each (dataset, target), tune ALL μ model types on the tuning partition and write
+one permanent JSON under hparams_separate/{dataset}/{target}.json. run_sims.py later
+picks the entry matching --mu_model_type for both DR scores and meta-learners.
 """
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ from sklearn.metrics import log_loss, mean_squared_error
 from sklearn.model_selection import KFold
 from tqdm import tqdm
 
+from experiment_progress import report
+from cohort_split import split_metadata, validate_tuning_partition
 from data_utils import load_criteo, load_hillstrom
 from mu_hparams import ALL_MU_MODEL_TYPES, default_mu_hparams_path, load_hparams_payload, merge_hparams_payload, save_hparams_payload
 from outcome_model import is_classifier_mu_type, make_mu_model
@@ -29,7 +31,6 @@ DATASET_LOADERS = {
 
 N_FOLDS = 5
 DEFAULT_SEED = 42
-DEFAULT_SAMPLE_FRAC = 1.0
 
 
 def _param_grid(mu_model_type: str) -> list[dict]:
@@ -169,6 +170,7 @@ def tune_mu_model(
     *,
     n_folds: int,
     seed: int,
+    progress=None,
 ) -> dict:
     grid = _param_grid(mu_model_type)
     metric = "log_loss" if is_classifier_mu_type(mu_model_type) else "mse"
@@ -178,6 +180,8 @@ def tune_mu_model(
     print(f"[finetune] type={mu_model_type} grid_size={len(grid)} metric={metric}")
     pbar = tqdm(grid, desc=f"grid:{mu_model_type}", leave=False)
     for i, params in enumerate(pbar):
+        if progress:
+            progress(i, len(grid))
         score = cv_score_for_params(
             X, D, y, mu_model_type, params, n_folds=n_folds, seed=seed
         )
@@ -205,14 +209,13 @@ def load_tuning_cohort(
     *,
     dataset: str,
     target: str,
-    sample_frac: float,
     seed: int,
 ):
-    """Load full available sample; no pilot/impl split."""
+    """Load fixed tuning partition; no pilot/impl split."""
     if dataset not in DATASET_LOADERS:
         raise ValueError(f"Unknown dataset: {dataset}")
     X, y, D = DATASET_LOADERS[dataset](
-        sample_frac=sample_frac, seed=seed, target_col=target
+        sample_frac=1.0, seed=seed, target_col=target, tuning=True
     )
     return (
         np.asarray(X),
@@ -230,23 +233,17 @@ def main():
     parser = argparse.ArgumentParser(
         description=(
             "Tune ALL μ model types once per dataset/target; "
-            "save permanently under hparams/{dataset}/{target}.json."
+            "save permanently under hparams_separate/{dataset}/{target}.json."
         )
     )
     parser.add_argument("--dataset", required=True, choices=list(DATASET_LOADERS))
     parser.add_argument("--target", required=True)
-    parser.add_argument(
-        "--sample_frac",
-        type=float,
-        default=DEFAULT_SAMPLE_FRAC,
-        help="Fraction of full dataset used for CV (default: 1.0)",
-    )
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument(
         "--out_json",
         type=str,
         default=None,
-        help="Override output path (default: hparams/{dataset}/{target}.json)",
+        help="Override output path (default: hparams_separate/{dataset}/{target}.json)",
     )
     parser.add_argument(
         "--mu_model_types", nargs="+", choices=ALL_MU_MODEL_TYPES, default=None,
@@ -263,10 +260,15 @@ def main():
     if out_path.is_file():
         print(f"[finetune] existing {out_path} will be updated (models overwritten; dast preserved if present)")
 
+    label = ", ".join(args.mu_model_types or []) or "全部模型"
+    def update(done, total, detail, complete=False):
+        report("μ 调参", out_path, args.dataset, args.target, label, done, total, detail,
+               complete=complete)
+
+    update(0, 0, "加载调参集")
     X, D, y = load_tuning_cohort(
         dataset=args.dataset,
         target=args.target,
-        sample_frac=args.sample_frac,
         seed=args.seed,
     )
     binary_y = _y_is_binary(y)
@@ -280,42 +282,48 @@ def main():
         )
 
     print(
-        f"[finetune] n={len(y)} sample_frac={args.sample_frac} "
+        f"[finetune] n={len(y)} "
         f"seed={args.seed} types={types_to_tune}"
     )
 
     # Incremental save: keep prior models/dast; overwrite one type at a time.
     existing = load_hparams_payload(out_path) or {}
+    if existing:
+        validate_tuning_partition(existing, args.dataset, args.target)
+    existing.update(data_split=split_metadata(args.dataset), target=args.target)
     models = dict(existing.get("models") or {})
     protocol = {
         "dataset": args.dataset,
         "target": args.target,
-        "sample_frac": float(args.sample_frac),
-        "tuning_on": (
-            "full_sample"
-            if float(args.sample_frac) >= 1.0 - 1e-12
-            else "subsample"
-        ),
+        "tuning_on": "full_tuning_partition",
         "n_folds": int(args.n_folds),
         "seed": int(args.seed),
+        "n_samples": len(y),
         "types_planned": types_to_tune,
         "types_completed": [
             t for t in types_to_tune if t in models
         ],
     }
 
+    total = sum(len(_param_grid(model)) for model in types_to_tune)
+    completed = 0
     type_bar = tqdm(types_to_tune, desc="μ types")
     for i, mtype in enumerate(type_bar):
         type_bar.set_postfix_str(mtype)
         tqdm.write("\n" + "=" * 60)
         tqdm.write(f"[{i + 1}/{len(types_to_tune)}] {mtype}")
         tqdm.write("=" * 60)
+        def progress(index, count):
+            update(completed + index, total,
+                   f"模型 {i+1}/{len(types_to_tune)} · {mtype} · 候选 {index+1}/{count} · {args.n_folds} 折")
+
         models[mtype] = tune_mu_model(
             X,
             D,
             y,
             mtype,
             n_folds=args.n_folds,
+            progress=progress,
             seed=args.seed + 17 * ALL_MU_MODEL_TYPES.index(mtype),
         )
         protocol["types_completed"] = [
@@ -328,6 +336,8 @@ def main():
         )
         saved = save_hparams_payload(out_path, payload)
         existing = payload
+        completed += len(_param_grid(mtype))
+        update(completed, total, f"已保存 {i+1}/{len(types_to_tune)} 个模型", completed == total)
         block = models[mtype]
         tqdm.write(
             f"[finetune] checkpoint → {saved} "

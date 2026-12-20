@@ -86,7 +86,7 @@ def compute_residual_value(
     y_m = y[indices]
     D_m = D[indices]
     X_design = _build_design_matrix(X_m, D_m, actions=actions)
-    return node_impurity(X_design, y_m)
+    return node_impurity(X_design, y_m, jitter=False)
 
 
 class MSTNode:
@@ -166,6 +166,29 @@ class MSTree:
     def copy(self):
         return copy.deepcopy(self)
 
+    def at_depth(self, max_depth: int):
+        """Copy only the topology through max_depth. Node indices and data are read-only."""
+        if self.root is None or not 0 <= max_depth <= self.max_depth:
+            raise ValueError("Requested depth must be within a built tree.")
+
+        def truncate(node):
+            new_node = copy.copy(node)
+            if node.depth == max_depth:
+                new_node.prune()
+            elif not node.is_leaf:
+                new_node.left = truncate(node.left)
+                new_node.right = truncate(node.right)
+            if new_node.is_leaf:
+                new_node.segment_id = len(tree.leaf_nodes)
+                tree.leaf_nodes.append(new_node)
+            return new_node
+
+        tree = copy.copy(self)
+        tree.max_depth = max_depth
+        tree.leaf_nodes = []
+        tree.root = truncate(self.root)
+        return tree
+
     def prune_to_M(self, M: int):
         """
         和 DAST 的 prune_to_M 完全同构，只是 node.value 换成了 -SSE。
@@ -244,17 +267,12 @@ class MSTree:
     # ======================================================
     # Growing
     # ======================================================
-    def _grow_node(self, indices: np.ndarray, depth: int) -> MSTNode:
+    def _grow_node(self, indices: np.ndarray, depth: int, value=None) -> MSTNode:
         node = MSTNode(indices=indices, depth=depth)
 
-        impurity = compute_residual_value(
-            self.x,
-            self.y,
-            self.D,
-            indices,
-            actions=self.actions,
+        node.value = value if value is not None else -compute_residual_value(
+            self.x, self.y, self.D, indices, actions=self.actions,
         )
-        node.value = -impurity
 
         if depth == self.max_depth:
             self.leaf_nodes.append(node)
@@ -266,10 +284,11 @@ class MSTree:
         d = self.x.shape[1]
 
         for j in range(d):
-            thresholds = self.H[j] if isinstance(self.H, dict) else self.H[j]
+            thresholds = self.H[j]
+            feature_values = self.x[indices, j]
             for t in thresholds:
-                left_idx = indices[self.x[indices, j] <= t]
-                right_idx = indices[self.x[indices, j] > t]
+                left_idx = indices[feature_values <= t]
+                right_idx = indices[feature_values > t]
 
                 if not (self._check_leaf_constraints(left_idx) and
                         self._check_leaf_constraints(right_idx)):
@@ -297,7 +316,7 @@ class MSTree:
 
                 if gain > best_gain + 1e-12:
                     best_gain = gain
-                    best_split = (j, t, left_idx, right_idx)
+                    best_split = (j, t, left_idx, right_idx, left_val, right_val)
 
         # gain 太小可以用 epsilon 阈值截断（可选）
         if best_split is None or best_gain <= self.epsilon:
@@ -306,11 +325,11 @@ class MSTree:
 
         # 执行 split
         node.is_leaf = False
-        feature, threshold, left_idx, right_idx = best_split
+        feature, threshold, left_idx, right_idx, left_val, right_val = best_split
         node.split_feature = feature
         node.split_threshold = threshold
-        node.left = self._grow_node(left_idx, depth + 1)
-        node.right = self._grow_node(right_idx, depth + 1)
+        node.left = self._grow_node(left_idx, depth + 1, left_val)
+        node.right = self._grow_node(right_idx, depth + 1, right_val)
 
         return node
 
