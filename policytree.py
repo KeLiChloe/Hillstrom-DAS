@@ -26,6 +26,13 @@ import numpy as np
 
 from estimation import gamma_with_action_cost
 
+DEFAULT_POLICYTREE_CONFIG = {
+    "depth": 3,
+    "search_depth": 2,
+    "split_step": 1,
+    "min_node_size": 1,
+}
+
 _r_initialized = False
 _ro = None
 _grf = None
@@ -184,6 +191,7 @@ def run_policytree_individual(
     split_step: int = 1,
     min_node_size: int = 1,
     seed: int | None = None,
+    diagnostics: dict | None = None,
 ) -> np.ndarray:
     """
     Classic policytree usage: fit on pilot, predict individual actions for
@@ -222,11 +230,27 @@ def run_policytree_individual(
     seed : int or None
         Passed to grf::multi_arm_causal_forest for reproducibility.
 
+    diagnostics : dict or None
+        Optional output for the structural leaf count.
+
     Returns
     -------
     action_impl : np.ndarray, shape (N_impl,)
         Per-customer recommended action, using the original treatment codes.
     """
+    prepared = prepare_policytree(
+        X_pilot, y_pilot, D_pilot, X_impl, treatment_cost=treatment_cost,
+        reference_action=reference_action, seed=seed,
+    )
+    return predict_prepared_policytree(
+        prepared, depth=depth, search_depth=search_depth,
+        split_step=split_step, min_node_size=min_node_size, diagnostics=diagnostics,
+    )
+
+
+def prepare_policytree(X_pilot, y_pilot, D_pilot, X_impl, *,
+                       treatment_cost=0.0, reference_action=None, seed=None):
+    """Fit the training forest once for all policy-tree candidates."""
     _init_r()
 
     # ── normalise inputs ──────────────────────────────────────────────────────
@@ -248,14 +272,9 @@ def run_policytree_individual(
     c = float(treatment_cost)
 
     n_train, n_impl = X_pilot.shape[0], X_impl.shape[0]
-    mode = (
-        f"hybrid(search.depth={int(search_depth)})"
-        if search_depth is not None
-        else "exact"
-    )
     print(
         f"[policytree] start: n_train={n_train}, n_impl={n_impl}, "
-        f"d={X_pilot.shape[1]}, depth={depth}, mode={mode}, "
+        f"d={X_pilot.shape[1]}, "
         f"actions={unique_actions.tolist()}, treatment_cost={c}, ref={ref}",
         flush=True,
     )
@@ -279,9 +298,8 @@ def run_policytree_individual(
     print("[policytree] computing double_robust_scores (Gamma) ...", flush=True)
     gamma_r = _policytree_r.double_robust_scores(forest)
     action_identity = _gamma_column_actions(gamma_r)  # actual action labels per column
-    gamma_np = _gamma_r_to_numpy(gamma_r)
     if c > 0:
-        gamma_np = _net_gamma_matrix(gamma_np, action_identity, c, ref)
+        gamma_np = _net_gamma_matrix(_gamma_r_to_numpy(gamma_r), action_identity, c, ref)
         gamma_r = _as_r_gamma_matrix(gamma_np, action_identity)
         # Confirm colnames stuck (guards the old colnames(x, value) bug).
         mapped = _gamma_column_actions(gamma_r)
@@ -300,6 +318,13 @@ def run_policytree_individual(
         flush=True,
     )
 
+    return X_r, X_impl_r, gamma_r, action_identity
+
+
+def predict_prepared_policytree(prepared, *, depth, search_depth, split_step, min_node_size,
+                                diagnostics=None):
+    """Fit one policy tree using the prepared training scores and predict actions."""
+    X_r, X_impl_r, gamma_r, action_identity = prepared
     # ── policy tree ───────────────────────────────────────────────────────────
     tree = _fit_policy_tree(
         X_r,
@@ -309,6 +334,11 @@ def run_policytree_individual(
         split_step=split_step,
         min_node_size=min_node_size,
     )
+
+    if diagnostics is not None:
+        diagnostics["n_leaves"] = sum(
+            bool(node.rx2("is_leaf")[0]) for node in tree.rx2("nodes")
+        )
 
     # ── predict on implementation set ─────────────────────────────────────────
     print("[policytree] predicting on implementation set ...", flush=True)

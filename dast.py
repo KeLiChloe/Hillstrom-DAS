@@ -15,7 +15,8 @@ exactly M leaves are reached or no positive-gain split exists.
 import copy
 import warnings
 import numpy as np
-from estimation import _action_for_subset, gamma_with_action_cost
+from dast_prefix import SplitStats, variance_finalists
+from estimation import DEFAULT_LOGISTIC_ACTION_C, _action_for_subset, gamma_with_action_cost
 
 
 class DASTNode:
@@ -57,6 +58,8 @@ class DASTree:
         value_type_dast: str,
         action_method: str,
         treatment_cost: float = 0.0,
+        *,
+        logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     ):
         """
         Parameters
@@ -83,6 +86,7 @@ class DASTree:
         self.min_leaf_size = min_leaf_size
         self.value_type_dast = value_type_dast
         self.action_method = action_method
+        self.logistic_action_c = logistic_action_c
         self.treatment_cost = float(treatment_cost)
 
         self.actions = np.unique(self.D)
@@ -95,6 +99,7 @@ class DASTree:
 
         self.root: DASTNode | None = None
         self.leaf_nodes: list[DASTNode] = []
+        self._bins = None
 
     # ======================================================================
     # Public API
@@ -122,8 +127,11 @@ class DASTree:
             print(f"Building DAST Tree  (N={self.x.shape[0]}, target M={M})")
             print(f"{'='*60}")
 
-        self._grow_to(M)
-        self._finalize_leaves()
+        try:
+            self._grow_to(M, {})
+            self._finalize_leaves()
+        finally:
+            self._bins = None
 
     def iter_leaf_counts(self, candidates):
         """Grow one tree and yield each target in increasing order.
@@ -132,27 +140,35 @@ class DASTree:
         If growth stalls, later targets use the same terminal tree.
         """
         self._reset_tree()
+        split_cache = {}
         can_grow = True
-        for M in sorted(set(candidates)):
-            if can_grow:
-                can_grow = self._grow_to(M)
-                self._finalize_leaves()
-            yield M
+        try:
+            for M in sorted(set(candidates)):
+                if can_grow:
+                    can_grow = self._grow_to(M, split_cache)
+                    self._finalize_leaves()
+                yield M
+        finally:
+            self._bins = None
 
     def _reset_tree(self):
+        self._bins = {}
         self.root = DASTNode(np.arange(self.x.shape[0]), depth=0)
         self.leaf_nodes = [self.root]
 
-    def _grow_to(self, M: int) -> bool:
+    def _grow_to(self, M: int, split_cache: dict) -> bool:
         while len(self.leaf_nodes) < M:
             best_global_gain = -np.inf
             best_leaf = None
             best_split = None  # (feature, threshold, left_idx, right_idx)
 
-            # Snapshot to avoid iterating over a list modified after the loop
-            for leaf in list(self.leaf_nodes):
-                split, gain, V_node = self._find_best_split(leaf)
-                leaf.value = V_node  # cache V̂_node; reused if leaf survives
+            for leaf in self.leaf_nodes:
+                # The leaf's training rows and candidate thresholds are fixed
+                # until the leaf is split. Cache failed searches as well.
+                if leaf not in split_cache:
+                    split, gain, leaf.value = self._find_best_split(leaf)
+                    split_cache[leaf] = (split, gain)
+                split, gain = split_cache[leaf]
 
                 if gain > best_global_gain:
                     best_global_gain = gain
@@ -180,6 +196,7 @@ class DASTree:
             best_leaf.left = left_node
             best_leaf.right = right_node
 
+            del split_cache[best_leaf]
             self.leaf_nodes.remove(best_leaf)
             self.leaf_nodes.append(left_node)
             self.leaf_nodes.append(right_node)
@@ -234,6 +251,61 @@ class DASTree:
         gain   : best gain achieved (-inf if no admissible split found)
         V_node : DR value of the node itself
         """
+        indices = node.indices
+        # Preserve the original search for inputs whose comparison or
+        # reduction semantics differ from float64.
+        if (self.action_method not in ("diff_in_means", "gamma", "logistic")
+                or self.min_leaf_size < 1
+                or any(a.dtype.kind not in "biu" and a.dtype != np.float64
+                       for a in (self.x, self.y, self.gamma))
+                or not all(np.isfinite(a[indices]).all() for a in (self.x, self.y, self.gamma))):
+            return self._find_best_split_reference(node)
+
+        parent = node.value if node.value is not None else self._compute_node_value(indices)
+        if len(indices) < 2 * self.K * self.min_leaf_size:
+            return None, -np.inf, parent
+        stats = SplitStats(self, indices, self._bins)
+
+        def partition(candidate):
+            j, t = candidate
+            mask = self.x[indices, j] <= t
+            return indices[mask], indices[~mask]
+
+        def exact_gain(candidate):
+            left, right = partition(candidate)
+            return self._compute_node_value(left) + self._compute_node_value(right) - parent
+
+        # Preserve the sequential tolerance rule: a variance tie-break changes
+        # the chosen cut, but NOT the gain used to compare subsequent cuts.
+        best = -np.inf
+        ties = []
+        for j in range(self.x.shape[1]):
+            for t, total in stats.candidates(j):
+                gain = total - parent
+                if ties and abs(abs(gain - best) - 1e-9) <= stats.gain_error:
+                    best = exact_gain(ties[0])
+                    gain = exact_gain((j, t))
+                if gain > best + 1e-9:
+                    best = gain
+                    ties = [(j, t)]
+                elif abs(gain - best) <= 1e-9:
+                    ties.append((j, t))
+
+        if not ties:
+            return None, -np.inf, parent
+
+        finalists = variance_finalists(self.x, indices, ties, stats.bins)
+
+        def reduction(candidate):
+            return self._compute_variance_reduction(indices, *partition(candidate))
+
+        winner = finalists[0] if len(finalists) == 1 else max(finalists, key=reduction)
+        # Global best-first growth compares gains strictly (no tolerance).
+        # Re-evaluate the gain in input order to preserve even last-bit ties.
+        return (*winner, *partition(winner)), exact_gain(ties[0]), parent
+
+    def _find_best_split_reference(self, node: DASTNode):
+        """Original exhaustive search, also used to verify prefix scoring."""
         indices = node.indices
 
         # Reuse cached value if available (avoids redundant computation)
@@ -298,7 +370,7 @@ class DASTree:
         return _action_for_subset(
             self.x, self.y, self.D, self.gamma,
             indices, self.action_method, self.actions,
-            self.treatment_cost,
+            self.treatment_cost, logistic_action_c=self.logistic_action_c,
         )
 
     # ======================================================================

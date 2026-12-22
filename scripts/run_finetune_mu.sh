@@ -4,14 +4,16 @@
 #
 # Usage:
 #   ./scripts/run_finetune_mu.sh
-#       → all targets under all datasets
+#       → all Hillstrom and Criteo targets
+#   DATASET=lazada ./scripts/run_finetune_mu.sh
+#       → randomized test pool, target=response
 #   DATASET=hillstrom ./scripts/run_finetune_mu.sh
 #       → all targets for that dataset
 #   DATASET=hillstrom TARGET=conversion ./scripts/run_finetune_mu.sh
 #       → single pair
 #
 # Set MU_MODEL_TYPE for one model.
-# Tuning only: Hillstrom 20% (12,800), Criteo 10% of sklift percent10 (139,796).
+# Tuning pools: Hillstrom 12,800; Criteo 139,796; Lazada randomized test 36,333.
 set -euo pipefail
 
 # Always run from repo root (this file lives in scripts/).
@@ -31,6 +33,7 @@ targets_for_dataset() {
     case "$1" in
         hillstrom) echo conversion visit spend ;;
         criteo) echo conversion visit ;;
+        lazada) echo response ;;
         *)
             echo "[finetune_mu] unknown DATASET=$1" >&2
             return 1

@@ -35,8 +35,7 @@ if str(_REPO_ROOT) not in sys.path:
 from causal_forest import CAUSAL_FOREST_VARIANTS, fit_multiarm_causal_forest, predict_best_action_multiarm
 from cohort_split import cohort_size, split_metadata
 from data_utils import (
-    load_criteo,
-    load_hillstrom,
+    DATASET_LOADERS,
     prepare_pilot_impl,
     verify_impl_customer_alignment,
 )
@@ -46,7 +45,7 @@ from dr_learner import (
     fit_dr_learner_binary,
     fit_dr_learner_k_armed,
 )
-from estimation import cost_adjusted_argmax_rows
+from estimation import DEFAULT_LOGISTIC_ACTION_C, cost_adjusted_argmax_rows
 from evaluation import (
     _build_mu_matrix,
     _get_propensity_per_action,
@@ -57,14 +56,16 @@ from evaluation import (
     evaluate_policy_ipw,
 )
 from outcome_model import tau_model_type_from_mu
-from exp_io import write_run_params_json
+from exp_io import json_safe, write_run_params_json
 from experiment_progress import simulation_progress
 from mu_hparams import (
+    load_logistic_action_c,
+    logistic_action_key,
     resolve_hparams,
     selected_value_type,
 )
 from s_learner import fit_s_learner, predict_mu_s_learner_matrix
-from segmentation import DEFAULT_M_CANDIDATES, run_dast_all_M_curves
+from segmentation import DAMS_TIE_BREAK, DEFAULT_M_CANDIDATES, run_dast_all_M_curves
 from t_learner import fit_t_learner, predict_mu_t_learner_matrix
 from x_learner import fit_x_learner, predict_best_action_x_learner
 
@@ -445,6 +446,7 @@ def run_single_all_M_experiment(
     ope_mu_hparams=None,
     meta_mu_hparams=None,
     min_leaf_size: int,
+    logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     treatment_cost: float = 0.0,
     n_folds_dams: int = 5,
     mu_crossfit_folds: int | None = None,
@@ -454,22 +456,20 @@ def run_single_all_M_experiment(
     min_leaf_size = int(min_leaf_size)
     treatment_cost = float(treatment_cost)
     n_folds_dams = int(n_folds_dams)
-    dataset_loaders = {
-        "hillstrom": load_hillstrom,
-        "criteo": load_criteo,
-    }
-    if dataset not in dataset_loaders:
+    if dataset not in DATASET_LOADERS:
         raise ValueError(f"Unknown dataset: {dataset}")
 
-    X, y, D = dataset_loaders[dataset](
+    X, y, D = DATASET_LOADERS[dataset](
         sample_frac=sample_frac, seed=seed, target_col=target_col
     )
 
+    timings = {}
     prep_out = prepare_pilot_impl(
         X, y, D, pilot_frac=pilot_frac, mu_model_type=mu_model_type,
         return_impl_customer_id=True,
         mu_hparams=ope_mu_hparams,
         mu_crossfit_folds=mu_crossfit_folds,
+        timings=timings,
     )
     mu_pilot_oof = None
     if mu_crossfit_folds is not None:
@@ -486,6 +486,7 @@ def run_single_all_M_experiment(
         impl_customer_id,
     ) = prep_out
     cohort_size = len(X)
+    scores_started = time.perf_counter()
     gamma_impl = compute_dr_gamma_matrix(
         X_impl,
         D_impl,
@@ -497,10 +498,11 @@ def run_single_all_M_experiment(
         mu_pilot_models, X_impl, Gamma_pilot.shape[1]
     ).astype(np.float32)
 
+    common_time = timings["common_time"] + (time.perf_counter() - scores_started)
     action_K = Gamma_pilot.shape[1]
     impl_actions: dict[str, np.ndarray] = {}
 
-    sim_result: dict = {"seed": int(seed)}
+    sim_result: dict = {"seed": int(seed), "common_time": common_time}
     for algo in ALGO_LIST:
         sim_result[algo] = {}
     sim_result["dast"] = {}
@@ -536,8 +538,10 @@ def run_single_all_M_experiment(
         action_method=action_method,
         n_folds=n_folds_dams,
         treatment_cost=treatment_cost,
+        logistic_action_c=logistic_action_c,
     )
     sim_result["dast"]["best_M"] = int(best_M)
+    sim_result["dast"]["n_leaves"] = len(pilot_by_M[best_M][1])
     for ev in eval_methods:
         sim_result["dast"][ev] = {}
         for M, (seg_labels_impl, action_pilot) in pilot_by_M.items():
@@ -604,6 +608,7 @@ def _run_worker(payload: dict) -> dict:
             ope_mu_hparams=payload.get("ope_mu_hparams"),
             meta_mu_hparams=payload.get("meta_mu_hparams"),
             min_leaf_size=int(payload["min_leaf_size"]),
+            logistic_action_c=payload["logistic_action_c"],
             treatment_cost=float(payload.get("treatment_cost", 0.0)),
             n_folds_dams=int(payload.get("n_folds_dams", 5)),
             mu_crossfit_folds=payload.get("mu_crossfit_folds"),
@@ -676,6 +681,7 @@ def run_multiple_all_M_experiments(
     ope_mu_hparams=None,
     meta_mu_hparams=None,
     min_leaf_size: int,
+    logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     treatment_cost: float = 0.0,
     n_folds_dams: int = 5,
     mu_crossfit_folds: int | None = None,
@@ -698,6 +704,7 @@ def run_multiple_all_M_experiments(
         "value_type": value_type_dast,
         "experiment_type": "all_M",
         "action_method": action_method,
+        "logistic_action_c": logistic_action_c,
         "seed_sequence": seed_sequence,
         "sample_frac": sample_frac,
         "pilot_frac": pilot_frac,
@@ -708,6 +715,10 @@ def run_multiple_all_M_experiments(
         "mu_model_type": mu_model_type,
         "treatment_cost": float(treatment_cost),
         "mu_hparams_json": mu_hparams_json,
+        "meta_learner_mu_model_type": meta_learner_mu_model_type,
+        "ope_mu_hparams": json_safe(ope_mu_hparams or {}),
+        "meta_mu_hparams": json_safe(meta_mu_hparams or {}),
+        "dams_tie_break": DAMS_TIE_BREAK,
         "min_leaf_size": min_leaf_size,
         "n_folds_dams": n_folds_dams,
         "mu_crossfit_folds": mu_crossfit_folds,
@@ -754,6 +765,7 @@ def run_multiple_all_M_experiments(
             "ope_mu_hparams": ope_mu_hparams,
             "meta_mu_hparams": meta_mu_hparams,
             "min_leaf_size": min_leaf_size,
+            "logistic_action_c": logistic_action_c,
             "treatment_cost": treatment_cost,
             "n_folds_dams": n_folds_dams,
             "mu_crossfit_folds": mu_crossfit_folds,
@@ -790,6 +802,7 @@ def run_multiple_all_M_experiments(
                     ope_mu_hparams=ope_mu_hparams,
                     meta_mu_hparams=meta_mu_hparams,
                     min_leaf_size=min_leaf_size,
+                    logistic_action_c=logistic_action_c,
                     treatment_cost=treatment_cost,
                     n_folds_dams=n_folds_dams,
                     mu_crossfit_folds=mu_crossfit_folds,
@@ -900,7 +913,7 @@ def main() -> None:
     parser.add_argument(
         "--dataset",
         type=str,
-        choices=["hillstrom", "criteo"],
+        choices=DATASET_LOADERS,
         required=True,
     )
     parser.add_argument("--target", type=str, required=True, help="Target column")
@@ -1036,6 +1049,12 @@ def main() -> None:
     print(f"Loaded permanent hparams from {mu_hparams_path}")
     print(f"  shared outcome model ({args.mu_model_type}): {ope_mu_hparams}")
     print(f"  min_leaf_size: {min_leaf_size}")
+    logistic_action_c = DEFAULT_LOGISTIC_ACTION_C
+    if args.action_method == "logistic":
+        key = logistic_action_key(args.mu_model_type, args.value_type, args.value_type,
+                                  args.treatment_cost, min_leaf_size, args.n_folds_dams, M_candidates)
+        logistic_action_c = load_logistic_action_c(mu_hparams_path, key)
+        print(f"  DAST Logistic action C: {logistic_action_c:g}")
 
     out_path = resolve_out_path(
         exp_root=args.exp_root,
@@ -1075,6 +1094,7 @@ def main() -> None:
         ope_mu_hparams=ope_mu_hparams,
         meta_mu_hparams=meta_mu_hparams,
         min_leaf_size=min_leaf_size,
+        logistic_action_c=logistic_action_c,
         treatment_cost=args.treatment_cost,
         n_folds_dams=args.n_folds_dams,
         mu_crossfit_folds=args.mu_crossfit_folds,

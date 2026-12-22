@@ -56,6 +56,7 @@ REQUESTED_COMPARATORS = [
     "gmm_dams",
     "clr",
     "clr_dams",
+    "mst-dams",
     "mst",
     "causal_forest",
     "causal_forest_100",
@@ -74,6 +75,7 @@ _METRICS = ("improvement", "stz", "stz_vr")
 _APPLY_REMOVE_EXTREME = {
     "gmm": True,
     "kmeans": True,
+    "mst-dams": True,
     "mst": True,
     "clr": True,
     "t_learner": True,
@@ -149,6 +151,7 @@ def print_params(params: dict) -> None:
         "min_leaf_size",
         "attempts_used",
         "ALGO_LIST",
+        "policytree_config",
         "POLICYTREE_DEPTH",
         "POLICYTREE_SEARCH_DEPTH",
     ]
@@ -432,8 +435,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--eval-method",
         choices=OPE_EVAL_METHODS,
-        default="dual_dr",
-        help="OPE field for --metric improvement (default: dual_dr)",
+        default="dr",
+        help="OPE field for --metric improvement (default: dr)",
     )
     p.add_argument(
         "--sigma-clip",

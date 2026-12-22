@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Edit these settings to choose what to run. Percentages use the experiment pool (Hillstrom 51,200, Criteo 1,258,164).
+# Percentages use the experiment pool (Hillstrom 51,200, Criteo 1,258,164, Lazada 145,336).
 EXP_ROOT="${EXP_ROOT:-exp_dec}"
-DEFAULT_DATASET=criteo
-TARGET="${TARGET:-conversion}"
+DEFAULT_DATASET=hillstrom
+DEFAULT_TARGET=conversion  # conversion or visit. Lazada defaults to response.
 CRITEO_SAMPLE_PCTS=(5 10 15 20)
 HILLSTROM_SAMPLE_PCTS=(50 75 100 all)  # all includes the 12,800 tuning rows
+LAZADA_SAMPLE_PCTS=(25 50 75 100)
+MU_MODEL_TYPE="${MU_MODEL_TYPE:-xgboost_reg}"
+N_SIM="${N_SIM:-30}"
 MAX_JOBS="${MAX_JOBS:-4}"      # Sample sizes in parallel.
-ALGO_JOBS="${ALGO_JOBS:-10}"    # Algorithm groups per sample size.
-MU_MODEL_TYPE="${MU_MODEL_TYPE:-lightgbm_clf}"  # lightgbm, linear, or ridge.
+ALGO_JOBS="${ALGO_JOBS:-10}"    # Total concurrent tasks per sample size.
+GROUP_JOBS="${GROUP_JOBS:-5}"    # Concurrent seeds per algorithm group.
+R_GROUP_JOBS="${R_GROUP_JOBS:-2}" # Additional cap per PolicyTree / Causal Forest group.
+RESUME="${RESUME:-0}"           # Set to 1 to continue matching checkpoints.
 PILOT_FRAC="${PILOT_FRAC:-0.40}"
 SEED_SEQUENCE="${SEED_SEQUENCE:-1088}"
-N_SIM="${N_SIM:-30}"
 N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
 MU_CROSSFIT_FOLDS="${MU_CROSSFIT_FOLDS:-}"
 ALGORITHMS=(
@@ -20,16 +24,13 @@ ALGORITHMS=(
     dast-logistic-action
     dast-dim-action
     dast-dr-action
+    mst-dams
     mst
     kmeans
     gmm
     clr
     policytree
-
-    # One shared group for the two Causal Forest variants.
-    causal_forest_100
     causal_forest_1000
-
      # One shared group for the meta-learners and uniform benchmarks.
     t_learner
     s_learner
@@ -37,7 +38,6 @@ ALGORITHMS=(
     dr_learner
     uniform
 )
-
 seed_dir=""
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if (( $# > 0 )); then
@@ -55,6 +55,7 @@ cd "$repo_root"
 case "/${seed_dir%/}/" in
     */hillstrom/conversion/*) seed_dataset=hillstrom ;;
     */criteo/conversion/*) seed_dataset=criteo ;;
+    */lazada/response/*) seed_dataset=lazada ;;
     *) seed_dataset="" ;;
 esac
 DATASET="${DATASET:-${seed_dataset:-$DEFAULT_DATASET}}"
@@ -66,8 +67,14 @@ fi
 case "$DATASET" in
     criteo) sample_pcts=("${CRITEO_SAMPLE_PCTS[@]}"); default_step=5 ;;
     hillstrom) sample_pcts=("${HILLSTROM_SAMPLE_PCTS[@]}"); default_step=25 ;;
+    lazada) sample_pcts=("${LAZADA_SAMPLE_PCTS[@]}"); default_step=25; DEFAULT_TARGET=response ;;
     *) echo "[ERROR] Unsupported dataset: $DATASET" >&2; exit 2 ;;
 esac
+TARGET="${TARGET:-$DEFAULT_TARGET}"
+if [[ "$DATASET" == lazada && "$TARGET" != response ]]; then
+    echo "[ERROR] Lazada uses TARGET=response." >&2
+    exit 2
+fi
 if [[ -n "${SAMPLE_PCT_START:-}${SAMPLE_PCT_STEP:-}${SAMPLE_PCT_END:-}" ]]; then
     if [[ "${SAMPLE_PCT_START:-}" == all && "${SAMPLE_PCT_END:-all}" == all ]]; then
         sample_pcts=(all)
@@ -91,8 +98,9 @@ if [[ ! "$MAX_JOBS" =~ ^[1-9][0-9]*$ ]]; then
     echo "[ERROR] MAX_JOBS must be a positive integer." >&2
     exit 2
 fi
-if [[ ! "$ALGO_JOBS" =~ ^[1-9][0-9]*$ ]]; then
-    echo "[ERROR] ALGO_JOBS must be a positive integer." >&2
+if [[ ! "$ALGO_JOBS" =~ ^[1-9][0-9]*$ || ! "$GROUP_JOBS" =~ ^[1-9][0-9]*$ ||
+      ! "$R_GROUP_JOBS" =~ ^[1-9][0-9]*$ ]]; then
+    echo "[ERROR] ALGO_JOBS, GROUP_JOBS and R_GROUP_JOBS must be positive integers." >&2
     exit 2
 fi
 if (( MAX_JOBS > 1 && (BASH_VERSINFO[0] < 5 ||
@@ -111,11 +119,6 @@ if [[ -n "$MU_CROSSFIT_FOLDS" ]]; then
     output_dir+="_mu_crossfit_${MU_CROSSFIT_FOLDS}"
 fi
 output_dir+="/$sweep_dir"
-
-if [[ -e "$output_dir" || -L "$output_dir" ]]; then
-    echo "[ERROR] Output path already exists: $output_dir" >&2
-    exit 2
-fi
 
 if [[ -n "$seed_dir" && ! -d "$seed_dir" ]]; then
     echo "[ERROR] Seed directory not found: $seed_dir" >&2
@@ -143,6 +146,8 @@ common_args=(
     --N_sim "$N_SIM"
     --n_folds_dams "$N_FOLDS_DAMS"
     --algo-jobs "$ALGO_JOBS"
+    --group-jobs "$GROUP_JOBS"
+    --r-group-jobs "$R_GROUP_JOBS"
     --algo_list "${ALGORITHMS[@]}"
 )
 if [[ -n "$MU_CROSSFIT_FOLDS" ]]; then
@@ -163,13 +168,26 @@ fi
 
 echo "[INFO] $DATASET / $TARGET | ${ALGORITHMS[*]} | $MU_MODEL_TYPE"
 echo "[INFO] sample percentages: ${sample_pcts[*]} ($N_SIM runs per size)"
-echo "[INFO] parallel sample sizes: $MAX_JOBS | algorithm groups per size: $ALGO_JOBS"
+echo "[INFO] parallel sample sizes: $MAX_JOBS | tasks per size: $ALGO_JOBS | per group: $GROUP_JOBS | R group cap: $R_GROUP_JOBS"
 echo "[INFO] seeds: ${seed_dir:-sequence $SEED_SEQUENCE}"
 echo "[INFO] output: $output_dir"
 
 sample_fractions=()
 checkpoints=()
 seen_checkpoints=" "
+check_output_pkls() {
+    local path="$output_dir/$1"
+    if [[ "$RESUME" == 1 && -f "$path" && -f "${path%.pkl}_stz.pkl" ]]; then
+        return
+    fi
+    local candidate
+    for candidate in "$path" "${path%.pkl}_stz.pkl"; do
+        if [[ -e "$candidate" || -L "$candidate" ]]; then
+            echo "[ERROR] Output PKL already exists: $candidate" >&2
+            exit 2
+        fi
+    done
+}
 for sample_pct in "${sample_pcts[@]}"; do
     if [[ "$sample_pct" == all ]]; then
         if [[ "$DATASET" != hillstrom ]]; then
@@ -186,6 +204,7 @@ for sample_pct in "${sample_pcts[@]}"; do
         }')
     fi
     checkpoint="sample_frac_${sample_tag}.pkl"
+    check_output_pkls "$checkpoint"
     if [[ "$seen_checkpoints" == *" $checkpoint "* ]]; then
         echo "[ERROR] Multiple sample percentages resolve to $checkpoint." >&2
         exit 2
@@ -199,12 +218,18 @@ for sample_pct in "${sample_pcts[@]}"; do
     fi
 done
 
-# Reserve the directory once, including when two launches use the same path.
-mkdir -p -- "${output_dir%/*}"
-if ! mkdir -- "$output_dir"; then
-    echo "[ERROR] Cannot reserve output path: $output_dir" >&2
-    exit 2
-fi
+mkdir -p -- "$output_dir" "$repo_root/logs/sample_frac_locks"
+absolute_output_dir="$(cd "$output_dir" && pwd -P)"
+# Hold a lock per destination PKL across this launch so different tiers can share a directory.
+for checkpoint in "${checkpoints[@]}"; do
+    lock_key=$(printf '%s' "$absolute_output_dir/$checkpoint" | sha256sum)
+    exec {lock_fd}>>"$repo_root/logs/sample_frac_locks/${lock_key%% *}"
+    if ! flock -n "$lock_fd"; then
+        echo "[ERROR] Output PKL is in use: $output_dir/$checkpoint" >&2
+        exit 2
+    fi
+    check_output_pkls "$checkpoint"
+done
 
 sample_args() {
     local index="$1"

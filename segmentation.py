@@ -5,11 +5,12 @@ from sklearn.mixture import GaussianMixture
 from sklearn.model_selection import KFold, train_test_split
 from scoring import dams_score, kmeans_silhouette_score
 from dast import DASTree
-from estimation import estimate_segment_policy  
+from estimation import DEFAULT_LOGISTIC_ACTION_C, estimate_segment_policy
 from clr import CLRSeg, clr_bic_score
 from mst import MSTree
 
 DEFAULT_M_CANDIDATES = tuple(range(1, 9))
+DAMS_TIE_BREAK = "smaller"
 
 
 class BaseSegmentation:
@@ -161,6 +162,14 @@ def _prepare_dams_kfold(
 def _dams_cv_label(n_folds: int) -> str:
     return "heldout" if n_folds == 1 else f"{n_folds}-fold"
 
+
+def _is_better_dams_candidate(M, score, best_M, best_score):
+    """Prefer higher validation scores and fewer segments on an exact tie."""
+    return score > best_score or (
+        score == best_score and (best_M is None or M < best_M)
+    )
+
+
 def run_kmeans_dams_segmentation(
     X_pilot,
     D_pilot,
@@ -230,7 +239,7 @@ def run_kmeans_dams_segmentation(
             f"  M={M}: mean DAMS={score_M:.6f} "
             f"(folds={[f'{s:.6f}' for s in fold_scores]})"
         )
-        if score_M >= best_score:  # tie break by larger M
+        if _is_better_dams_candidate(M, score_M, best_M, best_score):
             best_score = score_M
             best_M = M
 
@@ -342,7 +351,7 @@ def run_gmm_dams_segmentation(
             f"  M={M}: mean DAMS={score_M:.6f} "
             f"(folds={[f'{s:.6f}' for s in fold_scores]})"
         )
-        if score_M >= best_score:  # tie break by larger M
+        if _is_better_dams_candidate(M, score_M, best_M, best_score):
             best_score = score_M
             best_M = M
 
@@ -394,12 +403,14 @@ def select_dast_M_via_dams(
     n_folds: int,
     cv_random_state: int = 0,
     treatment_cost: float = 0.0,
+    *,
+    logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
 ):
     """
     Pick M by K-fold DAMS on the full pilot set.
 
     Grow one best-first tree per training fold, scoring each candidate M
-    on the corresponding held-out fold. On ties, the last candidate wins.
+    on the corresponding held-out fold. On ties, prefer the smaller M.
     Threshold grid H_full is computed once on the full pilot.
     """
     M_candidates = tuple(M_candidates)
@@ -444,6 +455,7 @@ def select_dast_M_via_dams(
             value_type_dast=value_type_dast,
             action_method=action_method,
             treatment_cost=treatment_cost,
+            logistic_action_c=logistic_action_c,
         )
         for M in tree.iter_leaf_counts(M_candidates):
             leaves_by_M[M].append(len(tree.leaf_nodes))
@@ -457,6 +469,7 @@ def select_dast_M_via_dams(
                 method=action_method,
                 Gamma=Gamma_tr,
                 treatment_cost=treatment_cost,
+                logistic_action_c=logistic_action_c,
             )
             score_fold = dams_score(
                 seg_model=tree,
@@ -479,7 +492,7 @@ def select_dast_M_via_dams(
             f"(folds={[f'{s:.6f}' for s in fold_scores]}, "
             f"leaves={fold_leaves})"
         )
-        if score_M >= best_score:
+        if _is_better_dams_candidate(M, score_M, best_M, best_score):
             best_score = score_M
             best_M = M
 
@@ -501,6 +514,8 @@ def fit_dast_pilot_tree_at_M(
     value_type_dast,
     action_method,
     treatment_cost: float = 0.0,
+    *,
+    logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
 ):
     tree = DASTree(
         x=X_pilot,
@@ -512,6 +527,7 @@ def fit_dast_pilot_tree_at_M(
         value_type_dast=value_type_dast,
         action_method=action_method,
         treatment_cost=treatment_cost,
+        logistic_action_c=logistic_action_c,
     )
     tree.build(M)
     seg_labels_pilot = tree.assign(X_pilot)
@@ -523,6 +539,7 @@ def fit_dast_pilot_tree_at_M(
         method=action_method,
         Gamma=Gamma_pilot,
         treatment_cost=treatment_cost,
+        logistic_action_c=logistic_action_c,
     )
     return tree, seg_labels_pilot, action_pilot
 
@@ -541,6 +558,8 @@ def run_dast_all_M_curves(
     n_folds: int,
     cv_random_state: int = 0,
     treatment_cost: float = 0.0,
+    *,
+    logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
 ):
     """
     K-fold DAMS-select best_M, then fit one pilot tree per candidate M for OPE curves.
@@ -560,6 +579,7 @@ def run_dast_all_M_curves(
         n_folds=n_folds,
         cv_random_state=cv_random_state,
         treatment_cost=treatment_cost,
+        logistic_action_c=logistic_action_c,
     )
     pilot_by_M = {}
     for M in M_candidates:
@@ -574,6 +594,7 @@ def run_dast_all_M_curves(
             value_type_dast,
             action_method,
             treatment_cost=treatment_cost,
+            logistic_action_c=logistic_action_c,
         )
         seg_labels_impl = tree.assign(X_impl)
         pilot_by_M[M] = (seg_labels_impl, action_pilot)
@@ -597,6 +618,8 @@ def run_dast_dams(
     n_folds: int,
     cv_random_state: int = 0,
     treatment_cost: float = 0.0,
+    *,
+    logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
 ):
     best_M, _, H_full = select_dast_M_via_dams(
         X_pilot,
@@ -611,6 +634,7 @@ def run_dast_dams(
         n_folds=n_folds,
         cv_random_state=cv_random_state,
         treatment_cost=treatment_cost,
+        logistic_action_c=logistic_action_c,
     )
     tree_final, seg_labels_pilot, action_full_pilot = fit_dast_pilot_tree_at_M(
         X_pilot,
@@ -623,6 +647,7 @@ def run_dast_dams(
         value_type_dast,
         action_method,
         treatment_cost=treatment_cost,
+        logistic_action_c=logistic_action_c,
     )
     return tree_final, seg_labels_pilot, best_M, action_full_pilot
 
@@ -730,7 +755,7 @@ def run_clr_dams_segmentation(
             f"  M={M}: mean DAMS={score_M:.6f} "
             f"(folds={[f'{s:.6f}' for s in fold_scores]})"
         )
-        if score_M >= best_score:  # tie break by larger M
+        if _is_better_dams_candidate(M, score_M, best_M, best_score):
             best_score = score_M
             best_M = M
 
@@ -747,6 +772,27 @@ def run_clr_dams_segmentation(
     seg_labels_pilot = final_seg.assign(X_pilot)
 
     return final_seg, seg_labels_pilot, best_M
+
+
+def _mst_candidate_thresholds(X):
+    thresholds = {}
+    for j in range(X.shape[1]):
+        col = X[:, j]
+        grid = np.unique(col)
+        if len(grid) > 201:
+            grid = np.unique(np.quantile(col, np.linspace(0, 1, num=201)))
+        thresholds[j] = grid
+    return thresholds
+
+
+def fit_mst_fixed(X, D, y, *, max_depth, min_leaf_size):
+    """Fit one MST with the chosen depth and leaf constraint."""
+    tree = MSTree(X, y, D, _mst_candidate_thresholds(X), min_leaf_size,
+                  max_depth=max_depth, epsilon=0.0)
+    tree.build()
+    for segment_id, leaf in enumerate(tree.leaf_nodes):
+        leaf.segment_id = segment_id
+    return tree, tree.assign(X)
 
 
 def run_mst_dams(
@@ -772,30 +818,7 @@ def run_mst_dams(
         M_candidates=M_candidates,
     )
 
-    d = X_pilot.shape[1]
-
-    # candidate thresholds: same construction as before (full pilot)
-    d_full = X_pilot.shape[1]
-    bins = 200
-    H_full = {}
-
-    for j in range(d_full):
-        col = X_pilot[:, j]
-        unique_values = np.unique(col)
-
-        if len(unique_values) <= 1:
-            H_full[j] = unique_values
-        else:
-            if len(unique_values) > bins + 1:
-                qs = np.linspace(0, 1, num=bins + 1)
-                grid = np.quantile(col, qs)
-                grid = np.unique(grid)
-            else:
-                grid = unique_values
-
-            H_full[j] = grid
-
-    print(f"Candidate thresholds computed for {d} features.")
+    H_full = _mst_candidate_thresholds(X_pilot)
 
     depths = {M: int(np.ceil(np.log2(M))) for M in M_candidates}
     max_depth = max(depths.values())
@@ -834,7 +857,7 @@ def run_mst_dams(
             f"  M={M}: mean DAMS={score_M:.6f} "
             f"(folds={[f'{s:.6f}' for s in fold_scores]})"
         )
-        if score_M >= best_score:  # tie break by larger M
+        if _is_better_dams_candidate(M, score_M, best_M, best_score):
             best_score = score_M
             best_M = M
 

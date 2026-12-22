@@ -1,7 +1,7 @@
-"""Plot mean selected segment count (best_M) per algorithm.
+"""Plot mean segment counts per algorithm.
 
 Reads main experiment pickles under --exp-dir (skips *_stz.pkl).
-Algorithms without best_M (meta-learners, causal_forest, ...) are skipped.
+Tree methods use recorded leaf counts. Clustering methods use their selected M.
 
 Examples:
   python analysis/plot_segment_count.py \\
@@ -29,7 +29,10 @@ _ANALYSIS_DIR = Path(__file__).resolve().parent
 _REPO_ROOT = _ANALYSIS_DIR.parent
 if str(_ANALYSIS_DIR) not in sys.path:
     sys.path.insert(0, str(_ANALYSIS_DIR))
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
+from das_variants import DAS_ACTIONS
 from plot_style import (  # noqa: E402
     PREFERRED_ORDER,
     baseline_color,
@@ -39,6 +42,7 @@ from plot_style import (  # noqa: E402
 
 DAST_ALGO = "dast"
 DAST_COLOR = "#000000"
+TREE_SEGMENTERS = {"mst", "mst-dams", "policytree", DAST_ALGO, *DAS_ACTIONS}
 M_MIN_DEFAULT = 2
 M_MAX_DEFAULT = 10
 
@@ -56,6 +60,7 @@ _SEGMENT_LABEL = {
     "gmm_dams": "GMM + DAMS",
     "clr": "CLR",
     "clr_dams": "CLR + DAMS",
+    "mst-dams": "MST-DAMS",
     "mst": "MST",
 }
 
@@ -68,6 +73,7 @@ _SEGMENT_ORDER = [
     "CLR",
     "CLR + DAMS",
     "MST",
+    "MST-DAMS",
 ]
 
 # Legend left→right ≈ top→bottom on the segment-count plot.
@@ -78,6 +84,7 @@ _LEGEND_ORDER = [
     "K-Means + DAMS",
     "DAS",
     "MST",
+    "MST-DAMS",
     "CLR",
     "CLR + DAMS",
 ]
@@ -220,7 +227,7 @@ def collect_best_m(
     min_sims: int,
     algo_filter: set[str] | None,
 ) -> tuple[list[dict], list[str]]:
-    """Return (rows, algo_keys). Each row: x, algo, best_M, path."""
+    """Return (rows, algo_keys). Each row: x, algo, segment_count, path."""
     rows: list[dict] = []
     algos: set[str] = set()
     for path in pkls:
@@ -242,18 +249,17 @@ def collect_best_m(
             for algo, payload in run.items():
                 if algo == "seed" or not isinstance(payload, dict):
                     continue
-                if "best_M" not in payload:
-                    continue
                 if algo_filter is not None and algo not in algo_filter:
                     continue
-                m = payload["best_M"]
+                count_field = "n_leaves" if algo in TREE_SEGMENTERS else "best_M"
+                m = payload.get(count_field)
                 if m is None or (isinstance(m, float) and not np.isfinite(m)):
                     continue
                 rows.append(
                     {
                         "x": x,
                         "algo": algo,
-                        "best_M": float(m),
+                        "segment_count": float(m),
                         "path": path.name,
                         "params": params,
                     }
@@ -261,8 +267,7 @@ def collect_best_m(
                 algos.add(algo)
     if not rows:
         raise RuntimeError(
-            "No best_M entries found. Algorithms with segment counts "
-            "(dast/kmeans/gmm/clr/mst/*_dams) may be missing from these pickles."
+            "No segment counts found. Trees require n_leaves and clustering methods require best_M."
         )
     ordered = _order_algos(sorted(algos))
     return rows, ordered
@@ -299,12 +304,12 @@ def _mean_ci(vals: np.ndarray, alpha: float = 0.05) -> tuple[float, float, float
 
 
 def summarize(rows: list[dict], algos: list[str]) -> list[dict]:
-    """Aggregate mean / CI of best_M by (x, algo)."""
+    """Aggregate mean / CI of segment counts by (x, algo)."""
     from collections import defaultdict
 
     buckets: dict[tuple, list[float]] = defaultdict(list)
     for r in rows:
-        buckets[(r["x"], r["algo"])].append(r["best_M"])
+        buckets[(r["x"], r["algo"])].append(r["segment_count"])
 
     out = []
     for (x, algo), vals in sorted(
@@ -334,7 +339,7 @@ def _subtitle(params: dict, n_sims: int | None) -> str | None:
 
 
 def plot_bars(summary: list[dict], *, title: str, out_stem: Path, m_max=M_MAX_DEFAULT) -> None:
-    """Single-point (or pooled) bar chart of mean best_M."""
+    """Single-point (or pooled) bar chart of mean segment count."""
     configure_plot_style()
     by_algo: dict[str, dict] = {}
     for row in summary:
@@ -530,7 +535,7 @@ def plot_lines(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Visualize mean selected segment count (best_M) per algorithm."
+        description="Visualize mean segment count per algorithm."
     )
     parser.add_argument(
         "exp_dir",
@@ -601,11 +606,11 @@ def main() -> None:
     ns = {r["n"] for r in summary}
     if len(ns) == 1:
         n_sims = next(iter(ns))
-    title = "Mean Number of Segments Selected"
+    title = "Mean Number of Segments"
     subtitle = _subtitle(rows[0]["params"], n_sims)
 
     print(
-        f"Loaded {len(pkls)} pickle(s), {len(rows)} (sim,algo) best_M values; "
+        f"Loaded {len(pkls)} pickle(s), {len(rows)} (sim,algo) segment counts; "
         f"algos={algos}"
     )
     for row in summary:
@@ -623,7 +628,8 @@ def main() -> None:
         m_min = float(M_MIN_DEFAULT)
         m_max = float(M_MAX_DEFAULT)
 
-    if len(x_vals) == 1 or (None in x_vals and len(x_vals) == 1):
+    m_max = max(m_max, max(row["segment_count"] for row in rows))
+    if len(x_vals) == 1:
         plot_bars(summary, title=title, out_stem=out_stem, m_max=m_max)
     elif None in x_vals:
         warnings.warn("Some pickles lack a sweep x; plotting pooled bar chart.")
@@ -632,7 +638,7 @@ def main() -> None:
 
         by_algo = defaultdict(list)
         for r in rows:
-            by_algo[r["algo"]].append(r["best_M"])
+            by_algo[r["algo"]].append(r["segment_count"])
         for algo in algos:
             mean, lo, hi = _mean_ci(np.asarray(by_algo[algo]))
             pooled.append(

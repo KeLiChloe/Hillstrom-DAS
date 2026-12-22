@@ -2,6 +2,7 @@
 import unittest
 
 import numpy as np
+from mu_hparams import default_mu_hparams_path
 
 from cohort_split import (
     PARTITIONS, cohort_indices, cohort_size, split_metadata, validate_tuning_partition,
@@ -29,6 +30,9 @@ class FixedSplitTests(unittest.TestCase):
                         )
 
     def test_sample_sizes(self):
+        self.assertEqual(cohort_size("lazada", 1, tuning=True), 36333)
+        self.assertEqual(cohort_size("lazada", 1), 145336)
+        self.assertEqual(cohort_size("lazada", 0.25), 36334)
         self.assertEqual(cohort_size("hillstrom", 1), 51200)
         self.assertEqual(cohort_size("hillstrom", 1, tuning=True), 12800)
         self.assertEqual(cohort_size("hillstrom", 0.29), 14848)
@@ -38,6 +42,15 @@ class FixedSplitTests(unittest.TestCase):
         self.assertEqual(cohort_size("criteo", 0.05), 62908)
         self.assertEqual(cohort_size("criteo", 0.1), 125816)
         self.assertEqual(cohort_size("criteo", 0.15), 188724)
+
+    def test_lazada_shared_parameters(self):
+        old = dict(split_metadata("lazada"), tuning_rows=72667, experiment_rows=109002)
+        validate_tuning_partition({"target": "response", "data_split": old}, "lazada", "response")
+        with self.assertRaises(ValueError):
+            validate_tuning_partition({"target": "response", "data_split": dict(old, seed=7)},
+                                      "lazada", "response")
+        path = default_mu_hparams_path("lazada", "response")
+        self.assertEqual(path.parts[-2:], ("lazada", "response.json"))
 
     def test_reject_incompatible_inputs(self):
         for fraction in (0, -0.5, 1.01, float("nan")):

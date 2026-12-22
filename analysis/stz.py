@@ -79,6 +79,16 @@ def STZ_basic(
     return _pct_of_comp(v_dast - v_comp, v_comp)
 
 
+def STZ_basic_many(run: dict, algo_dast: str, comparators: list[str]):
+    """Yield basic STZ advantages, evaluating the reference policy once per run."""
+    v_dast = matched_action_value(run, algo_dast)
+    if not np.isfinite(v_dast):
+        return
+    for algo in comparators:
+        v_comp = matched_action_value(run, algo)
+        yield algo, _pct_of_comp(v_dast - v_comp, v_comp)
+
+
 def STZ_VR(
     run: dict,
     algo_dast: str,

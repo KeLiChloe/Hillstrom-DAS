@@ -1,0 +1,1801 @@
+{
+  "dast": {
+    "lightgbm_clf|dr|dr": {
+      "cv_score": 0.035938410124658086,
+      "fold_M": [
+        2,
+        6,
+        6,
+        1,
+        6
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.035938410124658086,
+          "fold_M": [
+            2,
+            6,
+            6,
+            1,
+            6
+          ],
+          "min_leaf_size": 5,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.035938410124658086,
+          "fold_M": [
+            2,
+            6,
+            6,
+            1,
+            6
+          ],
+          "min_leaf_size": 10,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.035938410124658086,
+          "fold_M": [
+            2,
+            6,
+            6,
+            1,
+            6
+          ],
+          "min_leaf_size": 20,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.035938410124658086,
+          "fold_M": [
+            2,
+            6,
+            6,
+            1,
+            6
+          ],
+          "min_leaf_size": 50,
+          "value_type": "dr"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "lightgbm_clf",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "dr",
+        "value_type_dast": "dr",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "lightgbm_clf|hybrid|hybrid": {
+      "cv_score": 0.0374827846117766,
+      "fold_M": [
+        8,
+        8,
+        8,
+        7,
+        8
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.0374827846117766,
+          "fold_M": [
+            8,
+            8,
+            8,
+            7,
+            8
+          ],
+          "min_leaf_size": 5,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.0374827846117766,
+          "fold_M": [
+            8,
+            8,
+            8,
+            7,
+            8
+          ],
+          "min_leaf_size": 10,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.03743870578176129,
+          "fold_M": [
+            8,
+            8,
+            8,
+            7,
+            8
+          ],
+          "min_leaf_size": 20,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.037232638404539824,
+          "fold_M": [
+            8,
+            8,
+            8,
+            7,
+            8
+          ],
+          "min_leaf_size": 50,
+          "value_type": "hybrid"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "lightgbm_clf",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "hybrid",
+        "value_type_dast": "hybrid",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "lightgbm_reg|dr|dr": {
+      "cv_score": 0.0372632603583309,
+      "fold_M": [
+        1,
+        1,
+        1,
+        2,
+        1
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.037187915133372565,
+          "fold_M": [
+            1,
+            1,
+            1,
+            7,
+            1
+          ],
+          "min_leaf_size": 5,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.037187915133372565,
+          "fold_M": [
+            1,
+            1,
+            1,
+            7,
+            1
+          ],
+          "min_leaf_size": 10,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.037187915133372565,
+          "fold_M": [
+            1,
+            1,
+            1,
+            7,
+            1
+          ],
+          "min_leaf_size": 20,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.0372632603583309,
+          "fold_M": [
+            1,
+            1,
+            1,
+            2,
+            1
+          ],
+          "min_leaf_size": 50,
+          "value_type": "dr"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 50,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "lightgbm_reg",
+        "n_folds_dams": 5,
+        "n_samples": 72667,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "dr",
+        "value_type_dast": "dr",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "lightgbm_reg|hybrid|hybrid": {
+      "cv_score": 0.037793494448898436,
+      "fold_M": [
+        3,
+        3,
+        8,
+        8,
+        8
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.037793494448898436,
+          "fold_M": [
+            3,
+            3,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 5,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.037793494448898436,
+          "fold_M": [
+            3,
+            3,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 10,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.037793494448898436,
+          "fold_M": [
+            3,
+            3,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 20,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.037793494448898436,
+          "fold_M": [
+            3,
+            3,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 50,
+          "value_type": "hybrid"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "lightgbm_reg",
+        "n_folds_dams": 5,
+        "n_samples": 72667,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "hybrid",
+        "value_type_dast": "hybrid",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "linear|dr|dr": {
+      "cv_score": 0.037429252317346756,
+      "fold_M": [
+        1,
+        1,
+        6,
+        1,
+        1
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.037165136585326844,
+          "fold_M": [
+            1,
+            1,
+            8,
+            1,
+            1
+          ],
+          "min_leaf_size": 5,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.037165136585326844,
+          "fold_M": [
+            1,
+            1,
+            8,
+            1,
+            1
+          ],
+          "min_leaf_size": 10,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.037165136585326844,
+          "fold_M": [
+            1,
+            1,
+            8,
+            1,
+            1
+          ],
+          "min_leaf_size": 20,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.037429252317346756,
+          "fold_M": [
+            1,
+            1,
+            6,
+            1,
+            1
+          ],
+          "min_leaf_size": 50,
+          "value_type": "dr"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 50,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "linear",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "dr",
+        "value_type_dast": "dr",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "linear|hybrid|hybrid": {
+      "cv_score": 0.03766484016573968,
+      "fold_M": [
+        6,
+        1,
+        7,
+        1,
+        8
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.03766484016573968,
+          "fold_M": [
+            6,
+            1,
+            7,
+            1,
+            8
+          ],
+          "min_leaf_size": 5,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.03766484016573968,
+          "fold_M": [
+            6,
+            1,
+            7,
+            1,
+            8
+          ],
+          "min_leaf_size": 10,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.03766484016573968,
+          "fold_M": [
+            6,
+            1,
+            7,
+            1,
+            8
+          ],
+          "min_leaf_size": 20,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.037327619521400617,
+          "fold_M": [
+            4,
+            8,
+            7,
+            1,
+            8
+          ],
+          "min_leaf_size": 50,
+          "value_type": "hybrid"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "linear",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "hybrid",
+        "value_type_dast": "hybrid",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "logistic|dr|dr": {
+      "cv_score": 0.03768697149171452,
+      "fold_M": [
+        1,
+        1,
+        7,
+        1,
+        1
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.03768697149171452,
+          "fold_M": [
+            1,
+            1,
+            7,
+            1,
+            1
+          ],
+          "min_leaf_size": 5,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03768697149171452,
+          "fold_M": [
+            1,
+            1,
+            7,
+            1,
+            1
+          ],
+          "min_leaf_size": 10,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03768697149171452,
+          "fold_M": [
+            1,
+            1,
+            7,
+            1,
+            1
+          ],
+          "min_leaf_size": 20,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03768697149171452,
+          "fold_M": [
+            1,
+            1,
+            7,
+            1,
+            1
+          ],
+          "min_leaf_size": 50,
+          "value_type": "dr"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "logistic",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "dr",
+        "value_type_dast": "dr",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "logistic|hybrid|hybrid": {
+      "cv_score": 0.03642198443094735,
+      "fold_M": [
+        4,
+        1,
+        8,
+        1,
+        5
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.03642198443094735,
+          "fold_M": [
+            4,
+            1,
+            8,
+            1,
+            5
+          ],
+          "min_leaf_size": 5,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.03642198443094735,
+          "fold_M": [
+            4,
+            1,
+            8,
+            1,
+            5
+          ],
+          "min_leaf_size": 10,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.03642198443094735,
+          "fold_M": [
+            4,
+            1,
+            8,
+            1,
+            5
+          ],
+          "min_leaf_size": 20,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.03642198443094735,
+          "fold_M": [
+            4,
+            1,
+            8,
+            1,
+            5
+          ],
+          "min_leaf_size": 50,
+          "value_type": "hybrid"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "logistic",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "hybrid",
+        "value_type_dast": "hybrid",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "mlp_clf|dr|dr": {
+      "cv_score": 0.03788560819227699,
+      "fold_M": [
+        1,
+        1,
+        5,
+        1,
+        1
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.03788560819227699,
+          "fold_M": [
+            1,
+            1,
+            5,
+            1,
+            1
+          ],
+          "min_leaf_size": 5,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03788560819227699,
+          "fold_M": [
+            1,
+            1,
+            5,
+            1,
+            1
+          ],
+          "min_leaf_size": 10,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03788560819227699,
+          "fold_M": [
+            1,
+            1,
+            5,
+            1,
+            1
+          ],
+          "min_leaf_size": 20,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03788560819227699,
+          "fold_M": [
+            1,
+            1,
+            5,
+            1,
+            1
+          ],
+          "min_leaf_size": 50,
+          "value_type": "dr"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "mlp_clf",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "dr",
+        "value_type_dast": "dr",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "mlp_clf|hybrid|hybrid": {
+      "cv_score": 0.03490906739566715,
+      "fold_M": [
+        4,
+        7,
+        8,
+        8,
+        7
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.03490789711911185,
+          "fold_M": [
+            4,
+            7,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 5,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.03490789711911185,
+          "fold_M": [
+            4,
+            7,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 10,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.03490789711911185,
+          "fold_M": [
+            4,
+            7,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 20,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.03490906739566715,
+          "fold_M": [
+            4,
+            7,
+            8,
+            8,
+            7
+          ],
+          "min_leaf_size": 50,
+          "value_type": "hybrid"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 50,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "mlp_clf",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "hybrid",
+        "value_type_dast": "hybrid",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "mlp_reg|dr|dr": {
+      "cv_score": 0.03615077731551884,
+      "fold_M": [
+        2,
+        1,
+        5,
+        8,
+        1
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.03603369395672682,
+          "fold_M": [
+            2,
+            1,
+            5,
+            7,
+            1
+          ],
+          "min_leaf_size": 5,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03603369395672682,
+          "fold_M": [
+            2,
+            1,
+            5,
+            7,
+            1
+          ],
+          "min_leaf_size": 10,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03615077731551884,
+          "fold_M": [
+            2,
+            1,
+            5,
+            8,
+            1
+          ],
+          "min_leaf_size": 20,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03615077731551884,
+          "fold_M": [
+            2,
+            1,
+            5,
+            8,
+            1
+          ],
+          "min_leaf_size": 50,
+          "value_type": "dr"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 20,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "mlp_reg",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "dr",
+        "value_type_dast": "dr",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "mlp_reg|hybrid|hybrid": {
+      "cv_score": 0.036428033640895384,
+      "fold_M": [
+        7,
+        7,
+        8,
+        8,
+        8
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.036428033640895384,
+          "fold_M": [
+            7,
+            7,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 5,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.036428033640895384,
+          "fold_M": [
+            7,
+            7,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 10,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.036428033640895384,
+          "fold_M": [
+            7,
+            7,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 20,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.036188660177906354,
+          "fold_M": [
+            7,
+            7,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 50,
+          "value_type": "hybrid"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "mlp_reg",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "hybrid",
+        "value_type_dast": "hybrid",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "xgboost_clf|dr|dr": {
+      "cv_score": 0.03763408273843869,
+      "fold_M": [
+        1,
+        1,
+        8,
+        1,
+        1
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.03763408273843869,
+          "fold_M": [
+            1,
+            1,
+            8,
+            1,
+            1
+          ],
+          "min_leaf_size": 5,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03763408273843869,
+          "fold_M": [
+            1,
+            1,
+            8,
+            1,
+            1
+          ],
+          "min_leaf_size": 10,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03763408273843869,
+          "fold_M": [
+            1,
+            1,
+            8,
+            1,
+            1
+          ],
+          "min_leaf_size": 20,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03763278277987977,
+          "fold_M": [
+            1,
+            1,
+            7,
+            1,
+            1
+          ],
+          "min_leaf_size": 50,
+          "value_type": "dr"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "xgboost_clf",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "dr",
+        "value_type_dast": "dr",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "xgboost_clf|hybrid|hybrid": {
+      "cv_score": 0.036695560586436235,
+      "fold_M": [
+        8,
+        8,
+        6,
+        7,
+        4
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.03645833007726431,
+          "fold_M": [
+            8,
+            8,
+            6,
+            8,
+            4
+          ],
+          "min_leaf_size": 5,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.03645833007726431,
+          "fold_M": [
+            8,
+            8,
+            6,
+            8,
+            4
+          ],
+          "min_leaf_size": 10,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.03658996779650376,
+          "fold_M": [
+            8,
+            8,
+            6,
+            8,
+            4
+          ],
+          "min_leaf_size": 20,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.036695560586436235,
+          "fold_M": [
+            8,
+            8,
+            6,
+            7,
+            4
+          ],
+          "min_leaf_size": 50,
+          "value_type": "hybrid"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 50,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "xgboost_clf",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "hybrid",
+        "value_type_dast": "hybrid",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "xgboost_reg|dr|dr": {
+      "cv_score": 0.03815493155598038,
+      "fold_M": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.03815493155598038,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 5,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03815493155598038,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 10,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03815493155598038,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 20,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.03815493155598038,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 50,
+          "value_type": "dr"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "xgboost_reg",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "dr",
+        "value_type_dast": "dr",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "xgboost_reg|hybrid|hybrid": {
+      "cv_score": 0.037990565782042775,
+      "fold_M": [
+        8,
+        8,
+        8,
+        8,
+        4
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.03794295143824751,
+          "fold_M": [
+            8,
+            8,
+            8,
+            8,
+            4
+          ],
+          "min_leaf_size": 5,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.03794295143824751,
+          "fold_M": [
+            8,
+            8,
+            8,
+            8,
+            4
+          ],
+          "min_leaf_size": 10,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.037990565782042775,
+          "fold_M": [
+            8,
+            8,
+            8,
+            8,
+            4
+          ],
+          "min_leaf_size": 20,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.037471743064877494,
+          "fold_M": [
+            2,
+            7,
+            8,
+            8,
+            4
+          ],
+          "min_leaf_size": 50,
+          "value_type": "hybrid"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 20,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dataset": "lazada",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "xgboost_reg",
+        "n_folds_dams": 5,
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "response",
+        "treatment_cost": 0.0,
+        "value_type_dams": "hybrid",
+        "value_type_dast": "hybrid",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "hybrid"
+    }
+  },
+  "dast_selection": {
+    "lightgbm_clf|cost=0": {
+      "cv_score": 0.0374827846117766,
+      "fold_M": [
+        8,
+        8,
+        8,
+        7,
+        8
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "lightgbm_reg|cost=0": {
+      "cv_score": 0.037793494448898436,
+      "fold_M": [
+        3,
+        3,
+        8,
+        8,
+        8
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "linear|cost=0": {
+      "cv_score": 0.03766484016573968,
+      "fold_M": [
+        6,
+        1,
+        7,
+        1,
+        8
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "logistic|cost=0": {
+      "cv_score": 0.03768697149171452,
+      "fold_M": [
+        1,
+        1,
+        7,
+        1,
+        1
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "mlp_clf|cost=0": {
+      "cv_score": 0.03788560819227699,
+      "fold_M": [
+        1,
+        1,
+        5,
+        1,
+        1
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "mlp_reg|cost=0": {
+      "cv_score": 0.036428033640895384,
+      "fold_M": [
+        7,
+        7,
+        8,
+        8,
+        8
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "xgboost_clf|cost=0": {
+      "cv_score": 0.03763408273843869,
+      "fold_M": [
+        1,
+        1,
+        8,
+        1,
+        1
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "xgboost_reg|cost=0": {
+      "cv_score": 0.03815493155598038,
+      "fold_M": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "status": "complete",
+      "value_type": "dr"
+    }
+  },
+  "data_split": {
+    "dataset": "lazada",
+    "experiment_rows": 109002,
+    "method": "sklift_pcg64_permutation_v1",
+    "seed": 42,
+    "source": "lazada_randomized_test",
+    "source_rows": 181669,
+    "source_sha256": "1eec5f10b838ca3a43f6ccaf1b7af9260e300be36df452be58ee6678d7e1a326",
+    "tuning_rows": 72667
+  },
+  "models": {
+    "lightgbm_clf": {
+      "cv_score": 0.2720788455316291,
+      "metric": "log_loss",
+      "mu_model_type": "lightgbm_clf",
+      "params": {
+        "learning_rate": 0.05,
+        "min_child_samples": 20,
+        "n_estimators": 300,
+        "num_leaves": 31
+      }
+    },
+    "lightgbm_reg": {
+      "cv_score": 0.03232935243879403,
+      "metric": "mse",
+      "mu_model_type": "lightgbm_reg",
+      "params": {
+        "learning_rate": 0.05,
+        "min_child_samples": 50,
+        "n_estimators": 100,
+        "num_leaves": 8
+      }
+    },
+    "linear": {
+      "cv_score": 0.03249631891830474,
+      "metric": "mse",
+      "mu_model_type": "linear",
+      "params": {}
+    },
+    "logistic": {
+      "cv_score": 0.1339318604797447,
+      "metric": "log_loss",
+      "mu_model_type": "logistic",
+      "params": {
+        "C": 10.0
+      }
+    },
+    "mlp_clf": {
+      "cv_score": 0.1486579923341354,
+      "metric": "log_loss",
+      "mu_model_type": "mlp_clf",
+      "params": {
+        "alpha": 0.001,
+        "hidden_layer_sizes": [
+          64
+        ]
+      }
+    },
+    "mlp_reg": {
+      "cv_score": 0.03720525443154042,
+      "metric": "mse",
+      "mu_model_type": "mlp_reg",
+      "params": {
+        "alpha": 0.01,
+        "hidden_layer_sizes": [
+          32
+        ]
+      }
+    },
+    "xgboost_clf": {
+      "cv_score": 0.13285162941909187,
+      "metric": "log_loss",
+      "mu_model_type": "xgboost_clf",
+      "params": {
+        "learning_rate": 0.03,
+        "max_depth": 3,
+        "min_child_weight": 5,
+        "n_estimators": 300
+      }
+    },
+    "xgboost_reg": {
+      "cv_score": 0.03231780654128929,
+      "metric": "mse",
+      "mu_model_type": "xgboost_reg",
+      "params": {
+        "learning_rate": 0.03,
+        "max_depth": 5,
+        "min_child_weight": 5,
+        "n_estimators": 100
+      }
+    }
+  },
+  "protocol": {
+    "dataset": "lazada",
+    "n_folds": 5,
+    "n_samples": 72667,
+    "seed": 42,
+    "target": "response",
+    "tuning_on": "full_tuning_partition",
+    "types_completed": [
+      "linear",
+      "mlp_reg",
+      "lightgbm_reg",
+      "logistic",
+      "mlp_clf",
+      "lightgbm_clf",
+      "xgboost_reg",
+      "xgboost_clf"
+    ],
+    "types_planned": [
+      "linear",
+      "mlp_reg",
+      "lightgbm_reg",
+      "logistic",
+      "mlp_clf",
+      "lightgbm_clf",
+      "xgboost_reg",
+      "xgboost_clf"
+    ],
+    "types_tuned": [
+      "linear",
+      "mlp_reg",
+      "lightgbm_reg",
+      "logistic",
+      "mlp_clf",
+      "lightgbm_clf",
+      "xgboost_reg",
+      "xgboost_clf"
+    ]
+  },
+  "target": "response"
+}

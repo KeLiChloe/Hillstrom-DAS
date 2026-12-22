@@ -34,7 +34,8 @@ def report(stage, output, dataset, target, model, done, total, detail, *, comple
         pass
 
 
-def simulation_progress(data, stage="模拟实验", *, group_states=None):
+def simulation_progress(data, stage="模拟实验", *, group_states=None, group_counts=None,
+                        group_workers=None):
     p = data["params"]
     done = len(data["results"])
     total = p["N_sim"]
@@ -44,8 +45,11 @@ def simulation_progress(data, stage="模拟实验", *, group_states=None):
     groups = None
     if p.get("algorithm_groups"):
         states = group_states or {}
+        counts = group_counts or {}
+        workers = group_workers or {}
         groups = [
-            dict(algorithms=algorithms, done=done, total=total,
+            dict(algorithms=algorithms, done=counts.get(tuple(algorithms), done), total=total,
+                 workers=workers.get(tuple(algorithms), 0),
                  state=states.get(tuple(algorithms), "complete" if done >= total else "waiting"))
             for algorithms in p["algorithm_groups"]
         ]

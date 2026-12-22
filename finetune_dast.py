@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Tune DAS value type and leaf size by held-out AIPW value."""
+"""Tune DAS value type and leaf size, or Logistic action C, by held-out AIPW value."""
 from __future__ import annotations
 
 import argparse
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -11,25 +12,24 @@ from tqdm import tqdm
 
 from experiment_progress import report
 from cohort_split import validate_tuning_partition
-from data_utils import load_criteo, load_hillstrom
+from data_utils import DATASET_LOADERS
 from evaluation import compute_dr_gamma_matrix
+from estimation import DEFAULT_LOGISTIC_ACTION_C
 from mu_hparams import (
     DEFAULT_LEAF_GRID,
     default_mu_hparams_path,
     selection_key,
     load_hparams_payload,
-    save_hparams_payload,
+    logistic_action_key,
+    selected_value_type,
+    edit_hparams_payload,
     upsert_dast_entry,
     _params_for_type,
     _has_type,
+    _require_dast_leaf,
 )
 from outcome_model import fit_mu_models
-from segmentation import DEFAULT_M_CANDIDATES, run_dast_dams
-
-DATASET_LOADERS = {
-    "hillstrom": load_hillstrom,
-    "criteo": load_criteo,
-}
+from segmentation import DAMS_TIE_BREAK, DEFAULT_M_CANDIDATES, run_dast_dams
 
 DEFAULT_SEED = 42
 DEFAULT_N_FOLDS_DAMS = 5
@@ -122,12 +122,28 @@ def main():
         help="Per-unit implementation cost c for action selection and DAST/DAMS (default: 0)",
     )
     parser.add_argument("--out_json", type=str, default=None)
+    parser.add_argument("--logistic-action-only", action="store_true",
+                        help="Tune C using the existing DAST value type and leaf size")
+    parser.add_argument("--logistic-c-grid", default="0.01,0.1,1",
+                        help="Comma-separated C grid for --logistic-action-only")
     args = parser.parse_args()
 
     if args.n_folds_dams < 2:
         parser.error("--n_folds_dams must be at least 2")
     if args.treatment_cost < 0:
         parser.error("--treatment_cost must be >= 0")
+    if args.logistic_action_only:
+        try:
+            c_grid = sorted({float(c) for c in args.logistic_c_grid.split(",")})
+        except ValueError:
+            parser.error("--logistic-c-grid must contain comma-separated positive numbers")
+        if any(not np.isfinite(c) or c <= 0 for c in c_grid):
+            parser.error("--logistic-c-grid must contain finite positive numbers")
+        if args.leaf_grid:
+            parser.error("--logistic-action-only uses the tuned leaf size and cannot take --leaf_grid")
+        args.action_method = "logistic"
+    else:
+        c_grid = [DEFAULT_LOGISTIC_ACTION_C]
 
     out_path = Path(
         args.out_json
@@ -143,6 +159,12 @@ def main():
     validate_tuning_partition(existing, args.dataset, args.target)
     if not _has_type(existing, args.mu_model_type):
         raise SystemExit(f"Missing μ hyperparameters for {args.mu_model_type} in {out_path}")
+    if args.dataset == "lazada" and not args.logistic_action_only:
+        key = selection_key(args.mu_model_type, args.treatment_cost)
+        saved = existing.get("dast_selection", {}).get(key, {})
+        if saved.get("status") == "complete" and args.value_type == "auto":
+            print(f"[finetune_dast] {key} already complete in {out_path}")
+            return
     ope_params = _params_for_type(existing, args.mu_model_type)
     work_units = 0
 
@@ -161,6 +183,20 @@ def main():
     value_types = ("hybrid", "dr") if args.value_type == "auto" else (args.value_type,)
     M_candidates = _parse_int_list(args.M_candidates, DEFAULT_M_CANDIDATES)
     leaf_grid = _parse_int_list(args.leaf_grid, list(DEFAULT_LEAF_GRID))
+    if args.logistic_action_only:
+        if not np.isin(y, [0, 1]).all():
+            parser.error("--logistic-action-only requires a binary outcome")
+        value_type = args.value_type
+        if value_type == "auto":
+            value_type = selected_value_type(
+                args.dataset, args.target, args.mu_model_type, args.treatment_cost, out_path
+            )
+        value_types = (value_type,)
+        leaf_grid = [_require_dast_leaf(
+            existing, out_path, dataset=args.dataset, target=args.target,
+            value_type_dast=value_type, value_type_dams=value_type,
+            mu_model_type=args.mu_model_type, treatment_cost=args.treatment_cost,
+        )]
     if min(leaf_grid) < 1 or min(M_candidates) < 1:
         parser.error("Leaf sizes and segment counts must be positive")
     print(
@@ -169,7 +205,8 @@ def main():
     )
 
     # Reuse the same held-out observations and nuisance predictions across the grid.
-    work_units = len(value_types) * len(leaf_grid) * args.n_folds_dams
+    grid = list(product(value_types, leaf_grid, c_grid))
+    work_units = len(grid) * args.n_folds_dams
     update(0, "准备交叉验证折")
     folds = []
     for fold, train, val, models, gamma_val in policy_folds(X, D, y, args, ope_params):
@@ -184,6 +221,7 @@ def main():
         "outer_folds": args.n_folds_dams,
         "target": args.target,
         "n_folds_dams": int(args.n_folds_dams),
+        "dams_tie_break": DAMS_TIE_BREAK,
         "M_candidates": list(M_candidates),
         "leaf_grid": list(leaf_grid),
         "value_types": list(value_types),
@@ -193,39 +231,42 @@ def main():
     }
 
     def ranking(row):
-        return (-row["cv_score"], row["min_leaf_size"], value_types.index(row["value_type"]))
+        return (-row["cv_score"], row["min_leaf_size"], value_types.index(row["value_type"]),
+                row.get("C", DEFAULT_LOGISTIC_ACTION_C))
 
     def checkpoint(status):
-        store = existing.get("dast")
-        for value_type in value_types:
-            rows = [r for r in results if r["value_type"] == value_type]
-            if not rows:
-                continue
-            entry = {
-                **min(rows, key=ranking),
-                "metric": "aipw_net_policy_value", "grid_results": rows, "status": status,
-                "protocol": dict(protocol, value_type_dast=value_type, value_type_dams=value_type),
+        with edit_hparams_payload(out_path) as payload:
+            store = payload.get("dast")
+            for value_type in value_types:
+                rows = [r for r in results if r["value_type"] == value_type]
+                if not rows:
+                    continue
+                entry = {
+                    **min(rows, key=ranking),
+                    "metric": "aipw_net_policy_value", "grid_results": rows, "status": status,
+                    "protocol": dict(protocol, value_type_dast=value_type, value_type_dams=value_type),
+                }
+                store = upsert_dast_entry(
+                    store, entry, mu_model_type=args.mu_model_type,
+                    value_type_dast=value_type, value_type_dams=value_type,
+                    treatment_cost=args.treatment_cost,
+                )
+            payload["dast"] = store
+            key = selection_key(args.mu_model_type, args.treatment_cost)
+            payload.setdefault("dast_selection", {})[key] = {
+                **min(results, key=ranking), "status": status, "metric": "aipw_net_policy_value",
             }
-            store = upsert_dast_entry(
-                store, entry, mu_model_type=args.mu_model_type,
-                value_type_dast=value_type, value_type_dams=value_type,
-                treatment_cost=args.treatment_cost,
-            )
-        existing["dast"] = store
-        key = selection_key(args.mu_model_type, args.treatment_cost)
-        existing.setdefault("dast_selection", {})[key] = {
-            **min(results, key=ranking), "status": status, "metric": "aipw_net_policy_value",
-        }
-        save_hparams_payload(out_path, existing)
 
-    grid = [(v, size) for v in value_types for size in leaf_grid]
-    for value_type, L in tqdm(grid, desc="DAST grid"):
-        tqdm.write(f"value_type={value_type}, min_leaf_size={L}")
+    for value_type, L, c in tqdm(grid, desc="DAST grid"):
+        detail = f"{value_type}, min_leaf_size={L}"
+        if args.logistic_action_only:
+            detail += f", Logistic action C={c:g}"
+        tqdm.write(detail)
         total = 0.0
         fold_segments = []
         for fold, train, val, gamma_train, gamma_val in folds:
             update(len(results) * args.n_folds_dams + fold - 1,
-                   f"候选 {len(results)+1}/{len(grid)} · {value_type} · 叶子下限 {L} · 第 {fold}/{args.n_folds_dams} 折")
+                   f"候选 {len(results)+1}/{len(grid)} · {detail} · 第 {fold}/{args.n_folds_dams} 折")
             # Inner DAMS selects M without seeing the outer validation fold.
             tree, _, M, actions = run_dast_dams(
                 X[train], D[train], y[train], gamma_train,
@@ -233,6 +274,7 @@ def main():
                 value_type_dast=value_type, value_type_dams=value_type,
                 action_method=args.action_method, n_folds=args.n_folds_dams,
                 cv_random_state=args.seed + fold, treatment_cost=args.treatment_cost,
+                logistic_action_c=c,
             )
             action = np.asarray(actions)[tree.assign(X[val])]
             total += float(policy_values(gamma_val, action, args.treatment_cost).sum())
@@ -240,10 +282,25 @@ def main():
         score = total / len(y)
         results.append({"value_type": value_type, "min_leaf_size": L,
                         "fold_M": fold_segments, "cv_score": score})
-        checkpoint("in_progress")
+        if args.logistic_action_only:
+            results[-1]["C"] = c
+        else:
+            checkpoint("in_progress")
 
-    checkpoint("complete")
     best = min(results, key=ranking)
+    if args.logistic_action_only:
+        key = logistic_action_key(args.mu_model_type, best["value_type"], best["value_type"],
+                                  args.treatment_cost, best["min_leaf_size"], args.n_folds_dams,
+                                  M_candidates)
+        with edit_hparams_payload(out_path) as payload:
+            payload.setdefault("logistic_action", {})[key] = {
+                **best, "metric": "aipw_net_policy_value", "grid_results": results, "protocol": protocol,
+            }
+        update(work_units, f"选中 Logistic action C={best['C']:g}", True)
+        print(f"[finetune_dast] selected Logistic action C={best['C']:g} "
+              f"AIPW={best['cv_score']:.7g} → {out_path}")
+        return
+    checkpoint("complete")
     update(work_units, f"选中 {best['value_type']} · 叶子下限 {best['min_leaf_size']}", True)
     print(f"[finetune_dast] selected value_type={best['value_type']} "
           f"min_leaf_size={best['min_leaf_size']} AIPW={best['cv_score']:.7g} → {out_path}")

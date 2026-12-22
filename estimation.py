@@ -8,6 +8,7 @@ from sklearn.linear_model import LogisticRegression
 
 # Minimum observed outcomes of each class, per action within the segment.
 LOGISTIC_MIN_PER_ARM_CLASS = 5
+DEFAULT_LOGISTIC_ACTION_C = 1.0
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
@@ -99,6 +100,7 @@ def _fit_logistic_or_fallback(
     D_sub: np.ndarray,
     actions: np.ndarray,
     K: int,
+    logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
 ):
     """Fit a regularized binary model when each action has enough of both outcomes.
 
@@ -122,7 +124,7 @@ def _fit_logistic_or_fallback(
             D_dummy[:, j] = (D_sub == a).astype(float)
 
     XD = np.hstack([X_sub, D_dummy])
-    clf = LogisticRegression(max_iter=500, solver="lbfgs", C=1.0)
+    clf = LogisticRegression(max_iter=500, solver="lbfgs", C=logistic_action_c)
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", ConvergenceWarning)
@@ -214,6 +216,8 @@ def _action_for_subset(
     method: str,
     actions: np.ndarray,
     treatment_cost: float = 0.0,
+    *,
+    logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
 ) -> int:
     """
     Return the best action for the subset of samples selected by `indices`.
@@ -264,7 +268,7 @@ def _action_for_subset(
     elif method == "logistic":
         K = int(actions.max()) + 1
         X_sub = X[indices]
-        fit = _fit_logistic_or_fallback(X_sub, y_sub, D_sub, actions, K)
+        fit = _fit_logistic_or_fallback(X_sub, y_sub, D_sub, actions, K, logistic_action_c)
         if fit is None:
             mean_by_action = {}
             for a in actions:
@@ -299,6 +303,8 @@ def estimate_segment_policy(
     method,
     Gamma=None,
     treatment_cost: float = 0.0,
+    *,
+    logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
 ):
     """
     Estimate segment-level policy action assignments.
@@ -344,7 +350,8 @@ def estimate_segment_policy(
     for m in range(M):
         indices = np.where(seg_labels == m)[0]
         action_M[m] = _action_for_subset(
-            X, y, D, Gamma, indices, method, actions, treatment_cost
+            X, y, D, Gamma, indices, method, actions, treatment_cost,
+            logistic_action_c=logistic_action_c,
         )
 
     return action_M

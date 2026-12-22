@@ -20,14 +20,9 @@ from tqdm import tqdm
 
 from experiment_progress import report
 from cohort_split import split_metadata, validate_tuning_partition
-from data_utils import load_criteo, load_hillstrom
-from mu_hparams import ALL_MU_MODEL_TYPES, default_mu_hparams_path, load_hparams_payload, merge_hparams_payload, save_hparams_payload
+from data_utils import DATASET_LOADERS
+from mu_hparams import ALL_MU_MODEL_TYPES, default_mu_hparams_path, load_hparams_payload, edit_hparams_payload
 from outcome_model import is_classifier_mu_type, make_mu_model
-
-DATASET_LOADERS = {
-    "hillstrom": load_hillstrom,
-    "criteo": load_criteo,
-}
 
 N_FOLDS = 5
 DEFAULT_SEED = 42
@@ -257,8 +252,16 @@ def main():
         if args.out_json
         else default_mu_hparams_path(args.dataset, args.target)
     )
-    if out_path.is_file():
-        print(f"[finetune] existing {out_path} will be updated (models overwritten; dast preserved if present)")
+    existing = load_hparams_payload(out_path) or {}
+    if existing:
+        validate_tuning_partition(existing, args.dataset, args.target)
+    models = dict(existing.get("models") or {})
+    types_to_tune = list(dict.fromkeys(args.mu_model_types or ALL_MU_MODEL_TYPES))
+    if args.dataset == "lazada":
+        types_to_tune = [t for t in types_to_tune if t not in models]
+        if not types_to_tune:
+            print(f"[finetune] requested models already saved in {out_path}")
+            return
 
     label = ", ".join(args.mu_model_types or []) or "全部模型"
     def update(done, total, detail, complete=False):
@@ -272,7 +275,6 @@ def main():
         seed=args.seed,
     )
     binary_y = _y_is_binary(y)
-    types_to_tune = list(dict.fromkeys(args.mu_model_types or ALL_MU_MODEL_TYPES))
     if not binary_y:
         # Classifiers require {0,1} labels (e.g. spend is continuous).
         types_to_tune = [t for t in types_to_tune if not is_classifier_mu_type(t)]
@@ -287,11 +289,6 @@ def main():
     )
 
     # Incremental save: keep prior models/dast; overwrite one type at a time.
-    existing = load_hparams_payload(out_path) or {}
-    if existing:
-        validate_tuning_partition(existing, args.dataset, args.target)
-    existing.update(data_split=split_metadata(args.dataset), target=args.target)
-    models = dict(existing.get("models") or {})
     protocol = {
         "dataset": args.dataset,
         "target": args.target,
@@ -330,12 +327,14 @@ def main():
             t for t in types_to_tune if t in models
         ]
         protocol["types_tuned"] = list(protocol["types_completed"])
-        payload = merge_hparams_payload(
-            existing,
-            {"models": models, "protocol": dict(protocol)},
-        )
-        saved = save_hparams_payload(out_path, payload)
-        existing = payload
+        with edit_hparams_payload(out_path) as payload:
+            if payload:
+                validate_tuning_partition(payload, args.dataset, args.target)
+            payload.setdefault("data_split", split_metadata(args.dataset))
+            payload["target"] = args.target
+            payload.setdefault("models", {})[mtype] = models[mtype]
+            payload["protocol"] = dict(protocol)
+        saved = out_path.resolve()
         completed += len(_param_grid(mtype))
         update(completed, total, f"已保存 {i+1}/{len(types_to_tune)} 个模型", completed == total)
         block = models[mtype]

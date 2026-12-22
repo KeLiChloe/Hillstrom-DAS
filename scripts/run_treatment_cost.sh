@@ -7,8 +7,12 @@ cd "${ROOT}"
 
 EXP_ROOT="${EXP_ROOT:-exp_fixed_split}"
 DATASET="${DATASET:-criteo}"
-TARGET="${TARGET:-conversion}"
-# Fraction of the experiment pool (Hillstrom 51,200, Criteo 1,258,164).
+default_target=conversion
+if [[ "$DATASET" == lazada ]]; then
+    default_target=response
+fi
+TARGET="${TARGET:-$default_target}"
+# Fraction of the experiment pool (Hillstrom 51,200, Criteo 1,258,164, Lazada 145,336).
 SAMPLE_FRAC="${SAMPLE_FRAC:-0.05}"
 PILOT_FRAC="${PILOT_FRAC:-0.40}"
 MU_MODEL_TYPE="${MU_MODEL_TYPE:-lightgbm_reg}"
@@ -29,8 +33,8 @@ ALGO_LIST=(
     dast-logistic-action
     dast-dim-action
     dast-dr-action
-    causal_forest_100
     causal_forest_1000
+    mst-dams
     mst
     clr
     kmeans
@@ -42,7 +46,6 @@ ALGO_LIST=(
     policytree
     uniform
 )
-
 OUTDIR="${EXP_ROOT}/${DATASET}/${TARGET}/${MU_MODEL_TYPE}/treatment_cost_with_fixed_${SAMPLE_FRAC}_sample_frac_${PILOT_FRAC}_pilot_frac"
 MU_CROSSFIT_ARGS=()
 if [[ -n "${MU_CROSSFIT_FOLDS}" ]]; then

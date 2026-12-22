@@ -7,7 +7,8 @@ from sklearn.preprocessing import StandardScaler
 from functools import lru_cache
 from pathlib import Path
 from hashlib import sha256
-from cohort_split import cohort_indices, split_metadata
+from time import perf_counter
+from cohort_split import LAZADA_TEST_SHA256, cohort_indices, split_metadata
 
 def split_pilot_impl(X, D, y, pilot_frac, random_state=0, return_indices=False):
     """
@@ -347,6 +348,51 @@ def load_criteo(sample_frac, seed, target_col, *, criteo_source="sklift",
     return X_np, y_np, D_np
 
 
+LAZADA_TEST_PATH = Path(__file__).resolve().parent / "data" / "lazada" / "full_testset.csv"
+LAZADA_FEATURES = tuple(f"f{i}" for i in range(83))
+
+
+@lru_cache(maxsize=1)
+def _read_lazada_test(path, file_size, modified_ns):
+    digest = sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+        if digest.hexdigest() != LAZADA_TEST_SHA256:
+            raise ValueError(f"{path}: expected the original Lazada randomized full_testset.csv in its published row order")
+        source.seek(0)
+        frame = pd.read_csv(source, usecols=[*LAZADA_FEATURES, "label", "is_treat"])
+    X = frame.loc[:, list(LAZADA_FEATURES)].to_numpy(dtype=float)
+    y = frame["label"].to_numpy()
+    D = frame["is_treat"].to_numpy()
+    if not np.isfinite(X).all() or not np.isin(y, [0, 1]).all() or not np.isin(D, [0, 1]).all():
+        raise ValueError(f"{path}: invalid Lazada features, outcomes, or actions")
+    return X, y.astype(float), D.astype(int)
+
+
+def load_lazada(sample_frac, seed, target_col, *, tuning=False):
+    """Load a sample from the fixed Lazada randomized tuning or experiment pool."""
+    if target_col != "response":
+        raise ValueError("Lazada supports target=response (the published binary label)")
+    path = LAZADA_TEST_PATH
+    try:
+        info = path.stat()
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(
+            f"Missing {path}. Extract full_testset.csv from the authors' Lazada data release."
+        ) from exc
+    X, y, D = _read_lazada_test(path, info.st_size, info.st_mtime_ns)
+    split = split_metadata("lazada")
+    indices = cohort_indices("lazada", len(X), sample_frac, seed, tuning=tuning)
+    print(f"Lazada randomized test: tuning={split['tuning_rows']:,}, "
+          f"experiment={split['experiment_rows']:,}, selected={len(indices):,} "
+          f"({'tuning' if tuning else 'experiment'})")
+    return X[indices], y[indices], D[indices]
+
+
+DATASET_LOADERS = {"hillstrom": load_hillstrom, "criteo": load_criteo, "lazada": load_lazada}
+
+
 # =========================================================
 # 1. pilot / implementation 划分 + outcome model + Gamma (K-action)
 # =========================================================
@@ -378,7 +424,7 @@ def _crossfit_pilot_mu(X, D, y, actions, mu_model_type, mu_hparams, n_folds):
 
 def prepare_pilot_impl(
     X, y, D, pilot_frac, mu_model_type, return_impl_customer_id=False, mu_hparams=None,
-    *, mu_crossfit_folds: int | None = None,
+    *, mu_crossfit_folds: int | None = None, timings: dict | None = None,
 ):
     """Prepare pilot and implementation data, appending OOF μ when enabled."""
     print("\n" + "=" * 60)
@@ -419,6 +465,7 @@ def prepare_pilot_impl(
     )
 
     # ---- 2) fit μ_a models----
+    fit_started = perf_counter()
     mu_pilot_models = fit_mu_models(
         X_pilot,
         D_pilot,
@@ -470,6 +517,9 @@ def prepare_pilot_impl(
         Gamma_pilot[:, a] = mu_a_hat + (mask_a.astype(float) / e_a) * (y_pilot - mu_a_hat)
 
         
+    if timings is not None:
+        timings["common_time"] = perf_counter() - fit_started
+
     out = (
         X_pilot,
         X_impl,

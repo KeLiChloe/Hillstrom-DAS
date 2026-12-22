@@ -20,7 +20,7 @@ OUTPATH="${OUTDIR}/n_fold_dams_${N_FOLDS_DAMS}_logistic.pkl"
 # Match the algorithm list saved in the original sample_frac_100.pkl,
 # including PolicyTree, which is absent from run_sims.py's default list.
 ALGO_LIST=(
-    dast causal_forest_100 causal_forest_1000 mst clr kmeans gmm
+    dast causal_forest_100 causal_forest_1000 mst-dams clr kmeans gmm
     t_learner s_learner x_learner dr_learner policytree
 )
 

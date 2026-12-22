@@ -259,10 +259,8 @@ def paired_lifts_vs(
     dams_values = np.asarray(dams_lifts)
     if trim_per_tail < 0:
         raise ValueError("trim_per_tail must be nonnegative")
-    if trim_per_tail:
-        n = len(base_values)
-        if n <= 2 * trim_per_tail:
-            raise ValueError(f"{base}/{eval_method}: cannot trim {trim_per_tail} from each tail of {n} paired runs")
+    n = len(base_values)
+    if trim_per_tail and n > 2 * trim_per_tail:
         order = np.argsort(base_values - dams_values, kind="stable")
         keep = np.ones(n, dtype=bool)
         keep[order[:trim_per_tail]] = False
@@ -277,10 +275,10 @@ def _comparison_lifts(runs, base, dams, eval_method, trim_per_tail):
     return lifts_vs(runs, base, eval_method), lifts_vs(runs, dams, eval_method)
 
 
-def _trim_subtitle(counts, trim_per_tail):
+def _run_count_subtitle(counts):
     lo, hi = min(counts), max(counts)
     count_text = str(lo) if lo == hi else f"{lo}–{hi}"
-    return f"{count_text} runs per method ({trim_per_tail} trimmed per tail)"
+    return f"{count_text} runs per method"
 
 
 def closed_proportion_ci(
@@ -627,7 +625,7 @@ def plot_das_improvement_side_by_side(
     )
     subtitle = f"Mean across {n_sims} runs"
     if trim_per_tail:
-        subtitle = _trim_subtitle(counts, trim_per_tail)
+        subtitle = _run_count_subtitle(counts)
     subtitle += ";\nhigher = DAS better than comparator"
     ax.set_title(title, fontweight="bold", fontsize=13, pad=34)
     ax.text(

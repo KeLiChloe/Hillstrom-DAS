@@ -9,8 +9,8 @@ Two figures:
   (A) mean_rank_sample_frac — average ranks over sample sizes; x = eval methods
   (B) mean_rank_by_sample_size — average ranks over eval methods; x = sample size
 
-Saves a PDF for each heatmap and a shared rank_data.csv. Conversion
-sweeps also get a heatmap with absolute conversion and rank in each cell.
+Saves a PDF for each heatmap and a shared rank_data.csv. Conversion and visit
+sweeps also get a heatmap with the absolute rate and rank in each cell.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ if str(_ANALYSIS_DIR) not in sys.path:
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from cohort_split import comparable_sample_splits, sample_sweep_fraction
+from cohort_split import cohort_size, comparable_sample_splits, sample_sweep_fraction
 from plot_style import baseline_color, baseline_label, to_rgba  # noqa: E402
 from stz import matched_action_value  # noqa: E402
 
@@ -59,8 +59,10 @@ EXP_DEC_METHOD_SPECS = (
 _DATASET_BASE_N = {
     "hillstrom": 64_000,
     "criteo": 1_397_960,
+    "lazada": cohort_size("lazada", 1.0),
 }
-CONVERSION_METHODS = {"ipw": "IPW", "aipw": "AIPW", "stz": "STZ", "stz_vr": "STZ-VR"}
+RATE_METHODS = {"ipw": "IPW", "aipw": "AIPW", "stz": "STZ", "stz_vr": "STZ-VR"}
+RATE_LABELS = {"conversion": "conversion", "visit": "visit rate", "response": "response rate"}
 
 
 def _pkl_load(path: Path):
@@ -130,11 +132,6 @@ def discover_algorithms(results: list[dict]) -> list[str]:
     return algos
 
 
-def factual_mean(run: dict, algo: str) -> float:
-    """Restricting-style absolute score: mean(y | D == a_algo)."""
-    return matched_action_value(run, algo)
-
-
 def _check_partitions(experiments, sweep_kind):
     first = experiments[0]["params"].get("data_split")
     for e in experiments[1:]:
@@ -153,25 +150,32 @@ def _sample_size(exp):
     return sizes.pop() if sizes else None
 
 
-def plot_conversion_ranks(
-    experiments: list[dict], output: Path, sweep_kind: str, *, experiment_title: str | None = None,
-    aipw_only: bool = False,
+def plot_outcome_rate_ranks(
+    experiments: list[dict], output_dir: Path, sweep_kind: str, *, experiment_title: str | None = None,
+    trim_per_tail: int = 0, include_method_average: bool = False,
+    use_available_seeds: bool = False, min_sims: int = 1,
+    method_specs: tuple[tuple[str, str], ...] | None = None,
 ) -> None:
-    """Plot each estimator's absolute conversion and rank on shared seeds."""
+    """Plot each estimator's absolute outcome rate and rank on shared seeds."""
     _check_partitions(experiments, sweep_kind)
-    methods = {"aipw": "AIPW"} if aipw_only else CONVERSION_METHODS
+    target = experiments[0]["params"].get("target_col")
+    if target not in RATE_LABELS:
+        return
+    if any(exp["params"].get("target_col") != target for exp in experiments):
+        raise ValueError("Cannot rank outcome rates for different outcomes in one figure.")
+    output = output_dir / f"estimated_{target}_rank.pdf"
+    across_sizes = sweep_kind == "sample_frac"
+    if method_specs is not None:
+        methods = dict(method_specs)
+    elif across_sizes:
+        method_labels = dict(EXP_DEC_METHOD_SPECS)
+        methods = {method: method_labels[method] for method in ("dr", "ipw", "stz", "dm", "dual_dr")}
+    else:
+        methods = RATE_METHODS
     panels = {method: {} for method in methods}
-    sizes = {}
     for experiment in experiments:
-        params = experiment["params"]
-        if params.get("target_col") != "conversion":
-            continue
         runs = experiment["results"]
         point = float(experiment["x_value"])
-        if sweep_kind == "sample_frac":
-            size = _sample_size(experiment)
-            if size is not None:
-                sizes[point] = size
         for method in methods:
             values_by_algo = {}
             for algo in discover_algorithms(runs):
@@ -184,34 +188,45 @@ def plot_conversion_ranks(
                         value = run.get(algo, {}).get(key, np.nan)
                     if np.isfinite(value):
                         by_seed[run["seed"]] = value
-                if by_seed:
+                if len(by_seed) >= min_sims:
                     values_by_algo[algo] = by_seed
             if not values_by_algo:
                 continue
-            seeds = sorted(set.intersection(*(set(values) for values in values_by_algo.values())))
-            if not seeds:
-                print(f"[WARN] No shared seeds for {method} at {sweep_kind}={experiment['x_value']}")
-                continue
-            scores = {
-                algo: np.mean([values[seed] for seed in seeds])
-                for algo, values in values_by_algo.items()
-            }
-            ranks = ranks_from_scores(scores)
-            panels[method][point] = {algo: (100 * scores[algo], rank) for algo, rank in ranks.items()}
+            if use_available_seeds:
+                scores = {
+                    algo: mean_rank_score(list(values.values()), trim_per_tail)
+                    for algo, values in values_by_algo.items()
+                }
+            else:
+                seeds = sorted(set.intersection(*(set(values) for values in values_by_algo.values())))
+                if not seeds:
+                    print(f"[WARN] No shared seeds for {method} at {sweep_kind}={experiment['x_value']}")
+                    continue
+                scores = {
+                    algo: mean_rank_score([values[seed] for seed in seeds], trim_per_tail)
+                    for algo, values in values_by_algo.items()
+                }
+            panels[method][point] = scores
 
     points = sorted({point for panel in panels.values() for point in panel})
     if not points:
         return
-    ranks_by_algo = {}
-    for panel in panels.values():
-        for scores in panel.values():
-            for algo, (_, rank) in scores.items():
-                ranks_by_algo.setdefault(algo, []).append(rank)
-    algos = sorted(ranks_by_algo, key=lambda algo: (np.mean(ranks_by_algo[algo]), algo_display(algo)))
-    dataset = experiments[0]["params"]["dataset"]
-    if sweep_kind == "sample_frac":
-        labels = [f"{_format_n_tick(display_sample_size_k(point, dataset, sizes))}k" for point in points]
-        xlabel = "Sample size"
+    if across_sizes:
+        by_method = {}
+        for method, panel in panels.items():
+            if not panel:
+                by_method[method] = {}
+                continue
+            sets = [set(scores) for scores in panel.values()]
+            valid_algorithms = sorted(set.union(*sets) if use_available_seeds else set.intersection(*sets))
+            by_method[method] = {
+                algo: np.mean([scores[algo] for scores in panel.values() if algo in scores])
+                for algo in valid_algorithms
+            }
+        labels = list(methods.values())
+        points = list(methods)
+        panels = {"": by_method}
+        xlabel = "Evaluation method"
     elif sweep_kind == "treatment_cost":
         labels = [f"{1000 * point:g}" for point in points]
         xlabel = r"Treatment cost ($\times 10^{-3}$)"
@@ -219,33 +234,76 @@ def plot_conversion_ranks(
         labels = [f"{point:.0%}" for point in points]
         xlabel = "Pilot fraction"
 
+    dataset = experiments[0]["params"]["dataset"]
+    heading = experiment_title or dataset.title()
+    title = f"{heading} · Estimated {RATE_LABELS[target]} (%) and rank"
+    if across_sizes:
+        title += "\nEqual weight per sample size"
+        if include_method_average and target == "conversion":
+            shared_algorithms = sorted(set.intersection(*(set(scores) for scores in by_method.values())))
+            averages = {
+                algo: np.mean([scores[algo] for scores in by_method.values()])
+                for algo in shared_algorithms
+            }
+            if averages:
+                average_title = f"{heading} · Mean estimated conversion across evaluation methods"
+                if method_specs is not None:
+                    average_title += "\nEqual weights: " + ", ".join(methods.values())
+                _plot_outcome_rank_grid(
+                    {"": {"mean": averages}}, ["mean"], ["Mean conversion rate (%)"],
+                    "", average_title,
+                    output_dir / "estimated_conversion_mean_rank.pdf", single_panel=True,
+                )
+    _plot_outcome_rank_grid(panels, points, labels, xlabel, title, output, single_panel=across_sizes,
+                            panel_titles=methods)
+
+
+def _plot_outcome_rank_grid(panels, points, labels, xlabel, title, output, *,
+                            single_panel, panel_titles=None):
+    ranks_by_algo = {}
+    ranked_panels = {}
+    for method, panel in panels.items():
+        ranked_panels[method] = {}
+        for point, scores in panel.items():
+            ranks = ranks_from_scores(scores)
+            ranked_panels[method][point] = {algo: (100 * scores[algo], rank) for algo, rank in ranks.items()}
+            for algo, rank in ranks.items():
+                ranks_by_algo.setdefault(algo, []).append(rank)
+    if not ranks_by_algo:
+        return
+    algos = sorted(ranks_by_algo, key=lambda algo: (np.mean(ranks_by_algo[algo]), algo_display(algo)))
     configure_style()
-    layout = (1, 1) if aipw_only else (2, 2)
-    width = max(6.5, 1.3 * len(points) + 3) if aipw_only else max(9, 1.65 * len(points) + 4)
-    height = max(5, 0.37 * len(algos) + 1.6) if aipw_only else max(5, 0.63 * len(algos) + 2.4)
+    layout = (1, 1) if single_panel else ((len(panel_titles) + 1) // 2, 2)
+    if single_panel:
+        width = max(6.5, 1.3 * len(points) + 3)
+        height = max(5, 0.37 * len(algos) + 1.6)
+    else:
+        width = max(9, 1.65 * len(points) + 4)
+        height = layout[0] * max(2.5, 0.315 * len(algos) + 1.2)
     fig, axes = plt.subplots(
         *layout, figsize=(width, height), squeeze=False,
         layout="constrained",
     )
-    fig.suptitle(f"{experiment_title or dataset.title()} · Estimated conversion (%) and rank", fontweight="bold")
+    fig.suptitle(title, fontweight="bold")
     cmap = plt.get_cmap("RdYlGn_r")
-    for ax, (method, title) in zip(axes.flat, methods.items()):
+    panel_titles = {"": ""} if single_panel else panel_titles
+    for ax, (method, title) in zip(axes.flat, panel_titles.items()):
         ax.set_title(title, fontweight="bold")
-        if not panels[method]:
+        if not ranked_panels[method]:
             ax.text(0.5, 0.5, "No data", transform=ax.transAxes, ha="center", va="center")
             ax.set_axis_off()
             continue
         rank_matrix = np.full((len(algos), len(points)), np.nan)
         for col, point in enumerate(points):
-            scores = panels[method].get(point, {})
+            scores = ranked_panels[method].get(point, {})
             for row, algo in enumerate(algos):
                 if algo not in scores:
                     continue
-                conversion, rank = scores[algo]
+                rate, rank = scores[algo]
                 rank_matrix[row, col] = rank
                 color = cmap((rank - 1) / max(1, len(algos) - 1))
                 luminance = np.dot(color[:3], (0.299, 0.587, 0.114))
-                ax.text(col, row, f"{conversion:.4f}%\n#{rank:g}", ha="center", va="center",
+                ax.text(col, row, f"{rate:.4f}%\n#{rank:g}", ha="center", va="center",
                         fontsize=8, color="black" if luminance >= 0.55 else "white")
         ax.imshow(rank_matrix, aspect="auto", cmap=cmap, vmin=1, vmax=max(2, len(algos)))
         ax.set_xticks(np.arange(len(points)), labels)
@@ -255,21 +313,30 @@ def plot_conversion_ranks(
                 label.set_fontweight("bold")
         ax.set_xlabel(xlabel)
         ax.grid(False, which="both", axis="both")
+    for ax in list(axes.flat)[len(panel_titles):]:
+        ax.set_visible(False)
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output, facecolor="white", bbox_inches="tight")
     plt.close(fig)
-    print(f"[OK] Saved: {output}")
+
+
+def mean_rank_score(values: list[float], trim_per_tail: int = 0) -> float:
+    if trim_per_tail > 0 and len(values) > 2 * trim_per_tail:
+        values = sorted(values)[trim_per_tail:-trim_per_tail]
+    return float(np.mean(values)) if values else float("nan")
 
 
 def mean_score_at_point(
     results: list[dict],
     algo: str,
     method: str,
+    trim_per_tail: int = 0,
+    min_sims: int = 1,
 ) -> float:
     vals: list[float] = []
     for run in results:
         if method in ("stz", "stz_vr"):
-            v = factual_mean(run, algo)
+            v = matched_action_value(run, algo, variance_reduced=method == "stz_vr")
         else:
             block = run.get(algo)
             if not isinstance(block, dict) or method not in block:
@@ -281,9 +348,7 @@ def mean_score_at_point(
                 continue
         if np.isfinite(v):
             vals.append(v)
-    if not vals:
-        return float("nan")
-    return float(np.mean(vals))
+    return mean_rank_score(vals, trim_per_tail) if len(vals) >= min_sims else float("nan")
 
 
 def ranks_from_scores(scores: dict[str, float]) -> dict[str, float]:
@@ -308,6 +373,8 @@ def ranks_from_scores(scores: dict[str, float]) -> dict[str, float]:
 def collect_pointwise_ranks(
     experiments: list[dict],
     methods: list[str],
+    trim_per_tail: int = 0,
+    min_sims: int = 1,
 ) -> tuple[list[str], list[tuple[float, dict[str, dict[str, float]]]]]:
     """Return (algos, [(sample_frac, {method: {algo: rank}}), ...])."""
     algos = discover_algorithms(experiments[0]["results"])
@@ -321,7 +388,7 @@ def collect_pointwise_ranks(
         results = exp["results"]
         by_method: dict[str, dict[str, float]] = {}
         for method in methods:
-            scores = {a: mean_score_at_point(results, a, method) for a in algos}
+            scores = {a: mean_score_at_point(results, a, method, trim_per_tail, min_sims) for a in algos}
             by_method[method] = ranks_from_scores(scores)
         point_ranks.append((float(exp["x_value"]), by_method))
     return algos, point_ranks
@@ -349,6 +416,8 @@ def average_ranks_over_methods(
     point_ranks: list[tuple[float, dict[str, dict[str, float]]]],
     algos: list[str],
     methods: list[str],
+    *,
+    require_all_methods: bool = False,
 ) -> tuple[list[float], dict[str, list[float]]]:
     """
     For each sample-size point, average ranks across evaluation methods.
@@ -365,7 +434,11 @@ def average_ranks_over_methods(
                 for m in methods
                 if m in by_m and a in by_m[m] and np.isfinite(by_m[m][a])
             ]
-            mean_by_algo[a].append(float(np.mean(vals)) if vals else float("nan"))
+            complete = len(vals) == len(methods)
+            if vals and (complete or not require_all_methods):
+                mean_by_algo[a].append(float(np.mean(vals)))
+            else:
+                mean_by_algo[a].append(float("nan"))
     return x_values, mean_by_algo
 
 
@@ -422,14 +495,29 @@ def configure_style() -> None:
     )
 
 
-def _order_algos_by_ref(
-    algos: list[str],
-    ref_scores: dict[str, float],
+def _order_algos_by_mean_rank(
+    algos: list[str], ranks_by_algo: dict[str, list[float]], *, require_all: bool = False,
 ) -> list[str]:
-    return sorted(
-        algos,
-        key=lambda a: (ref_scores.get(a, 1e9), algo_display(a)),
-    )
+    """Order rows by their mean rank and put unavailable means last."""
+    scores = {}
+    for algo in algos:
+        ranks = np.asarray(ranks_by_algo[algo])
+        available = ranks[np.isfinite(ranks)]
+        if available.size and (not require_all or available.size == ranks.size):
+            scores[algo] = float(available.mean())
+        else:
+            scores[algo] = float("inf")
+    return sorted(algos, key=lambda a: (scores[a], algo_display(a)))
+
+
+def _order_algos_by_mean_method_rank(
+    algos: list[str], mean_rank: dict[str, dict[str, float]],
+) -> list[str]:
+    ranks_by_algo = {
+        algo: [method_ranks.get(algo, np.nan) for method_ranks in mean_rank.values()]
+        for algo in algos
+    }
+    return _order_algos_by_mean_rank(algos, ranks_by_algo, require_all=True)
 
 
 def _draw_rank_heatmap(
@@ -497,7 +585,6 @@ def _draw_rank_heatmap(
     for ext in ("pdf",):
         out = out_stem.with_suffix(f".{ext}")
         fig.savefig(out, bbox_inches="tight", facecolor="white")
-        print(f"[OK] Saved: {out}")
         saved.append(out)
     plt.close(fig)
     return saved
@@ -513,7 +600,7 @@ def plot_mean_ranks_by_method(
 ) -> list[Path]:
     """Figure A: x = evaluation methods; ranks averaged over sample sizes."""
     methods = list(mean_rank.keys())
-    order = _order_algos_by_ref(algos, mean_rank[methods[0]])
+    order = _order_algos_by_mean_method_rank(algos, mean_rank)
     mat = np.array(
         [[mean_rank[m].get(a, np.nan) for m in methods] for a in order],
         dtype=float,
@@ -541,11 +628,7 @@ def plot_mean_ranks_by_sample_size(
     sample_sizes=None,
 ) -> list[Path]:
     """Figure B: x = sample size; ranks averaged over evaluation methods."""
-    # Order by mean rank at the largest sample size (problematic regime).
-    last_scores = {
-        a: mean_by_algo[a][-1] if mean_by_algo[a] else 1e9 for a in algos
-    }
-    order = _order_algos_by_ref(algos, last_scores)
+    order = _order_algos_by_mean_rank(algos, mean_by_algo)
     mat = np.array(
         [[mean_by_algo[a][j] for j in range(len(x_values))] for a in order],
         dtype=float,
@@ -572,8 +655,8 @@ def plot_mean_ranks_by_sample_size(
 def save_rank_data(algos, mean_rank, x_values, mean_by_algo, *, dataset, out_a, out_b, sample_sizes=None):
     """Store both heatmaps' exact cell values in one readable CSV."""
     rows = []
-    order_a = _order_algos_by_ref(algos, mean_rank[next(iter(mean_rank))])
-    order_b = _order_algos_by_ref(algos, {a: mean_by_algo[a][-1] for a in algos})
+    order_a = _order_algos_by_mean_method_rank(algos, mean_rank)
+    order_b = _order_algos_by_mean_rank(algos, mean_by_algo)
     for method, values in mean_rank.items():
         for i, algo in enumerate(order_a):
             rows.append(dict(figure_stem=out_a.name, algorithm=algo,
@@ -595,7 +678,6 @@ def save_rank_data(algos, mean_rank, x_values, mean_by_algo, *, dataset, out_a, 
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    print(f"[OK] Saved: {path}")
 
 
 def parse_args() -> argparse.Namespace:
@@ -613,7 +695,12 @@ def parse_args() -> argparse.Namespace:
             "Figure B is written as <stem>_by_sample_size."
         ),
     )
-    return p.parse_args()
+    p.add_argument("--remove-extreme", nargs="?", const=1, default=0, type=int, metavar="N",
+                   help="Trim N policy values from each tail before ranking (default with flag: 1)")
+    args = p.parse_args()
+    if args.remove_extreme < 0:
+        p.error("--remove-extreme requires a nonnegative integer")
+    return args
 
 
 def main() -> None:
@@ -626,21 +713,26 @@ def main() -> None:
     out_stem = Path(args.out_stem).expanduser().resolve() if args.out_stem else (
         exp_dir / "mean_rank_sample_frac"
     )
-    plot_experiment_rankings(experiments, out_stem)
-    plot_conversion_ranks(experiments, out_stem.with_name("estimated_conversion_rank.pdf"), "sample_frac")
+    plot_experiment_rankings(experiments, out_stem, trim_per_tail=args.remove_extreme)
+    plot_outcome_rate_ranks(experiments, out_stem.parent, "sample_frac", trim_per_tail=args.remove_extreme)
 
 
 def plot_experiment_rankings(
     experiments: list[dict], out_a: Path, *, experiment_title: str | None = None,
     method_specs: tuple[tuple[str, str], ...] = METHOD_SPECS,
+    trim_per_tail: int = 0,
+    min_sims: int = 1,
+    require_all_methods: bool = False,
 ) -> None:
     """Draw both ranking figures from an already loaded sample-size sweep."""
     _check_partitions(experiments, "sample_frac")
     methods = [m for m, _ in method_specs]
     method_labels = dict(method_specs)
-    algos, point_ranks = collect_pointwise_ranks(experiments, methods)
+    algos, point_ranks = collect_pointwise_ranks(experiments, methods, trim_per_tail, min_sims)
     mean_rank = average_ranks_over_sample_sizes(point_ranks, algos, methods)
-    x_values, mean_by_algo = average_ranks_over_methods(point_ranks, algos, methods)
+    x_values, mean_by_algo = average_ranks_over_methods(
+        point_ranks, algos, methods, require_all_methods=require_all_methods,
+    )
     dataset = experiments[0]["params"].get("dataset")
     sample_sizes = {}
     for exp in experiments:
@@ -678,15 +770,20 @@ def plot_experiment_rankings(
         mean_rank,
         method_labels,
         out_stem=out_a,
-        title=title_prefix + "Mean Algorithm Rank (lower is better)",
+        title=title_prefix + "Mean Algorithm Rank (lower is better)\n"
+        "Rows ordered by mean rank across evaluation methods",
     )
+    average_title = title_prefix + "Mean Algorithm Rank across Evaluation Methods (lower is better)"
+    if require_all_methods:
+        average_title += "\nEqual weights: " + ", ".join(method_labels.values())
+    average_title += "\nRows ordered by mean rank across sample sizes"
     plot_mean_ranks_by_sample_size(
         algos,
         x_values,
         mean_by_algo,
         dataset=str(dataset) if dataset is not None else None,
         out_stem=out_b,
-        title=title_prefix + "Mean Algorithm Rank across Evaluation Methods (lower is better)",
+        title=average_title,
         sample_sizes=sample_sizes,
     )
 

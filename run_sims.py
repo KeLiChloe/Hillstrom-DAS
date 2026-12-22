@@ -24,16 +24,24 @@ import gzip
 import os
 import time
 import random
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
-from contextlib import nullcontext
+from pathlib import Path
+import traceback
+import uuid
 from multiprocessing import get_context
 
-from exp_io import write_run_params_json
+from exp_io import json_safe, write_run_params_json
 from experiment_progress import simulation_progress
 from das_variants import DAS_ACTIONS, das_methods
 from outcome_model import tau_model_type_from_mu
 from mu_hparams import (
+    default_mu_hparams_path,
+    load_logistic_action_c,
+    load_mst_config,
+    load_policytree_config,
+    logistic_action_key,
+    mst_config_key,
     resolve_hparams,
     selected_value_type,
 )
@@ -42,10 +50,15 @@ from mu_hparams import (
 # ---------------------------------------------------------------------------
 # gzip-transparent pickle helpers
 # ---------------------------------------------------------------------------
-def _pkl_dump(path: str, data) -> None:
+def _pkl_dump(path: str | Path, data, *, compresslevel=6) -> None:
     """Write data as gzip-compressed pickle (protocol 4)."""
-    with gzip.open(path, "wb", compresslevel=6) as f:
-        pickle.dump(data, f, protocol=4)
+    temporary = Path(f"{path}.{os.getpid()}.tmp")
+    try:
+        with gzip.open(temporary, "wb", compresslevel=compresslevel) as f:
+            pickle.dump(data, f, protocol=4)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _pkl_load(path: str):
@@ -72,13 +85,14 @@ def _set_thread_env(n: int = 1):
 from cohort_split import cohort_size, split_metadata
 from data_utils import (
     HILLSTROM_ACTION_ORDER,
-    load_criteo,
-    load_hillstrom,
+    DATASET_LOADERS,
     prepare_pilot_impl,
     verify_impl_customer_alignment,
 )
 
-from estimation import LOGISTIC_MIN_PER_ARM_CLASS, estimate_segment_policy, cost_adjusted_argmax_rows
+from estimation import (
+    DEFAULT_LOGISTIC_ACTION_C, LOGISTIC_MIN_PER_ARM_CLASS, estimate_segment_policy, cost_adjusted_argmax_rows,
+)
 from evaluation import (  # 已改成多 action 版
     evaluate_policy_dual_dr,
     evaluate_policy_dr,
@@ -101,6 +115,7 @@ from causal_forest import (
 
 
 from segmentation import (
+    DAMS_TIE_BREAK,
     DEFAULT_M_CANDIDATES,
     run_kmeans_segmentation,
     run_kmeans_dams_segmentation,
@@ -109,15 +124,12 @@ from segmentation import (
     run_dast_dams,
     run_clr_segmentation,
     run_clr_dams_segmentation,
+    fit_mst_fixed,
     run_mst_dams,
 )
-from policytree import run_policytree_individual
+from policytree import DEFAULT_POLICYTREE_CONFIG, run_policytree_individual
 
-POLICYTREE_DEPTH = 3
-# None → exact policy_tree(depth). Default 2 with DEPTH=3 → hybrid_policy_tree.
-POLICYTREE_SEARCH_DEPTH = 2
-
-ALGO_LIST = ["dast", *CAUSAL_FOREST_VARIANTS, "mst", "clr", "kmeans", "gmm", "t_learner", "s_learner", "x_learner", "dr_learner", "uniform"]
+ALGO_LIST = ["dast", *CAUSAL_FOREST_VARIANTS, "mst-dams", "mst", "clr", "kmeans", "gmm", "t_learner", "s_learner", "x_learner", "dr_learner", "uniform"]
 # ALGO_LIST = ["kmeans", "kmeans_dams", "gmm", "gmm_dams", "clr", "clr_dams", "dast"]
 
 eval_methods = ["dr", "dual_dr", "ipw", "dm"]
@@ -134,11 +146,12 @@ M_candidates = DEFAULT_M_CANDIDATES
 UNIFORM_BENCHMARKS = {
     "hillstrom": {"uniform_no_email": 0, "uniform_mens_email": 1, "uniform_womens_email": 2},
     "criteo": {"uniform_control": 0, "uniform_treatment": 1},
+    "lazada": {"uniform_control": 0, "uniform_treatment": 1},
 }
 
 
 def _requires_leaf():
-    return "mst" in ALGO_LIST or "dast" in ALGO_LIST or any(a in DAS_ACTIONS for a in ALGO_LIST)
+    return "mst-dams" in ALGO_LIST or "dast" in ALGO_LIST or any(a in DAS_ACTIONS for a in ALGO_LIST)
 
 
 META_LEARNERS = {"t_learner", "s_learner", "x_learner", "dr_learner"}
@@ -299,7 +312,6 @@ def _save_experiment_checkpoints(
     else:
         _pkl_dump(out_path, experiment_data)
     write_run_params_json(out_path, experiment_data.get("params", {}))
-    simulation_progress(experiment_data)
 
 
 def _attach_sim_implementation(
@@ -408,7 +420,7 @@ def _attach_sim_implementation(
     }
 
 
-def run_single_experiment(
+def _prepare_simulation(
     sample_frac,
     pilot_frac,
     train_frac,
@@ -424,12 +436,13 @@ def run_single_experiment(
     ope_mu_hparams=None,
     *,
     min_leaf_size: int | None,
+    logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
+    policytree_config: dict | None = None,
+    mst_config: dict | None = None,
     mu_crossfit_folds: int | None = None,
     treatment_cost: float = 0.0,
     criteo_source: str = "sklift",
     criteo_csv_path: str | None = None,
-    algo_pool: ProcessPoolExecutor | None = None,
-    group_progress=None,
     full_cohort: bool = False,
 ):
     if _requires_leaf():
@@ -441,16 +454,10 @@ def run_single_experiment(
     # Load dataset based on parameter
     # --------------------------------------------------
 
-    # 根据 dataset 参数选择加载函数
-    dataset_loaders = {
-        "hillstrom": load_hillstrom,
-        "criteo": load_criteo,
-    }
+    if dataset not in DATASET_LOADERS:
+        raise ValueError(f"Unknown dataset: {dataset}. Choose from {list(DATASET_LOADERS.keys())}")
     
-    if dataset not in dataset_loaders:
-        raise ValueError(f"Unknown dataset: {dataset}. Choose from {list(dataset_loaders.keys())}")
-    
-    loader = dataset_loaders[dataset]
+    loader = DATASET_LOADERS[dataset]
     loader_options = {"full_cohort": True} if full_cohort else {}
     if dataset == "criteo":
         loader_options = dict(criteo_source=criteo_source, criteo_csv_path=criteo_csv_path)
@@ -460,6 +467,7 @@ def run_single_experiment(
     # 1–3. pilot + outcome models + Gamma_pilot (K-action DR)
     # --------------------------------------------------
 
+    timings = {}
     prep_out = prepare_pilot_impl(
         X,
         y,
@@ -469,6 +477,7 @@ def run_single_experiment(
         return_impl_customer_id=save_offline_data,
         mu_hparams=ope_mu_hparams,
         mu_crossfit_folds=mu_crossfit_folds,
+        timings=timings,
     )
     mu_pilot_oof = None
     if mu_crossfit_folds is not None:
@@ -486,6 +495,7 @@ def run_single_experiment(
             impl_customer_id,
         ) = prep_out
         cohort_size = len(X)
+        scores_started = time.perf_counter()
         gamma_impl = compute_dr_gamma_matrix(
             X_impl,
             D_impl,
@@ -496,6 +506,7 @@ def run_single_experiment(
         mu_impl = _build_mu_matrix(
             mu_pilot_models, X_impl, Gamma_pilot.shape[1]
         ).astype(np.float32)
+        timings["common_time"] += time.perf_counter() - scores_started
     else:
         (
             X_pilot,
@@ -516,48 +527,30 @@ def run_single_experiment(
         X_impl=X_impl, D_impl=D_impl, y_impl=y_impl, mu_pilot_models=mu_pilot_models,
         mu_pilot_oof=mu_pilot_oof, value_type_dast=value_type_dast, value_type_dams=value_type_dams,
         action_method=action_method, min_leaf_size=min_leaf_size, n_folds_dams=n_folds_dams,
+        logistic_action_c=logistic_action_c,
+        policytree_config=policytree_config,
+        mst_config=mst_config,
         treatment_cost=treatment_cost,
         save_offline_data=save_offline_data,
+        common_time=timings["common_time"],
     )
-    if algo_pool is None:
-        sim_result, impl_actions = _evaluate_algorithm_group(ALGO_LIST, **inputs)
-    else:
-        rng_state = np.random.get_state()
-        groups = _algorithm_groups(ALGO_LIST)
-        states = {tuple(group): "pending" for group in groups}
-        if group_progress is not None:
-            group_progress(states)
-        futures = {
-            algo_pool.submit(_evaluate_algorithm_group, group, rng_state=rng_state, **inputs): tuple(group)
-            for group in groups
-        }
-        # Drain all groups before retrying a seed. Only publish full rounds to the PKL.
-        for future in as_completed(futures):
-            states[futures[future]] = "failed" if future.exception() is not None else "finished"
-            if group_progress is not None:
-                group_progress(states)
-        sim_result, impl_actions = {"seed": int(seed)}, {}
-        for future in futures:
-            group_results, group_actions = future.result()
-            sim_result.update(group_results)
-            impl_actions.update(group_actions)
-
-    # --------------------------------------------------
-    # 输出 summary
-    # --------------------------------------------------
+    offline = None
     if save_offline_data:
-        _attach_sim_implementation(
-            sim_result,
-            impl_actions,
-            impl_customer_id=impl_customer_id,
-            D_impl=D_impl,
-            y_impl=y_impl,
-            D_cohort=np.asarray(D, dtype=int),
-            y_cohort=np.asarray(y, dtype=float),
-            cohort_size=cohort_size,
-            gamma_impl=gamma_impl,
-            mu_impl=mu_impl,
+        offline = dict(
+            impl_customer_id=impl_customer_id, D_impl=D_impl, y_impl=y_impl,
+            D_cohort=np.asarray(D, dtype=int), y_cohort=np.asarray(y, dtype=float),
+            cohort_size=cohort_size, gamma_impl=gamma_impl, mu_impl=mu_impl,
         )
+    return inputs, offline
+
+
+def run_single_experiment(*args, **kwargs):
+    inputs, offline = _prepare_simulation(*args, **kwargs)
+    common_time = inputs.pop("common_time")
+    sim_result, impl_actions = _evaluate_algorithm_group(ALGO_LIST, **inputs)
+    sim_result["common_time"] = common_time
+    if offline is not None:
+        _attach_sim_implementation(sim_result, impl_actions, **offline)
 
     print("\nResult for this run:")
     for k, v in sim_result.items():
@@ -581,7 +574,8 @@ def _evaluate_algorithm_group(
     X_pilot, D_pilot, y_pilot, Gamma_pilot, X_impl, D_impl, y_impl,
     mu_pilot_models, mu_pilot_oof, value_type_dast, value_type_dams,
     action_method, min_leaf_size, n_folds_dams, treatment_cost,
-    save_offline_data, rng_state=None,
+    save_offline_data, rng_state=None, logistic_action_c=DEFAULT_LOGISTIC_ACTION_C,
+    policytree_config=None, mst_config=None,
 ):
     if rng_state is not None:
         np.random.set_state(rng_state)
@@ -1137,7 +1131,7 @@ def _evaluate_algorithm_group(
         t0 = time.perf_counter()
         (
             tree_final,
-            seg_labels_pilot_dast,
+            _,
             best_M_dast,
             best_action_dast_pilot,
         ) = run_dast_dams(
@@ -1152,9 +1146,11 @@ def _evaluate_algorithm_group(
             action_method=method,
             n_folds=n_folds_dams,
             treatment_cost=treatment_cost,
+            logistic_action_c=logistic_action_c,
         )
         
         sim_result[das_key]["best_M"] = best_M_dast
+        sim_result[das_key]["n_leaves"] = len(tree_final._get_leaf_nodes())
 
         seg_labels_impl_dast = tree_final.assign(X_impl)
         _record_ope_scores(
@@ -1179,74 +1175,64 @@ def _evaluate_algorithm_group(
                 best_action_dast_pilot,
             )
         print(
-            f"{das_key} - Segments: {len(np.unique(seg_labels_pilot_dast))}, "
+            f"{das_key} - Segments: {sim_result[das_key]['n_leaves']}, "
             f"Actions: {best_action_dast_pilot}",
         )
 
-    # MST
-    if "mst" in algorithms:
+    for mst_key in ("mst-dams", "mst"):
+        if mst_key not in algorithms:
+            continue
         t0 = time.perf_counter()
-        tree_mst, seg_labels_pilot_mst, best_M_mst = run_mst_dams(
-            X_pilot,
-            D_pilot,
-            y_pilot,
-            Gamma_pilot,
-            M_candidates,
-            min_leaf_size=min_leaf_size,
-            value_type_dams=value_type_dams,
-            action_method=action_method,
-            n_folds=n_folds_dams,
-            treatment_cost=treatment_cost,
-        )
+        if mst_key == "mst":
+            if mst_config is None:
+                raise ValueError("Missing MST parameters. Run finetune_mst.py first.")
+            config = mst_config
+            tree_mst, seg_labels_pilot_mst = fit_mst_fixed(X_pilot, D_pilot, y_pilot, **config)
+            sim_result[mst_key].update(config)
+        else:
+            tree_mst, seg_labels_pilot_mst, best_M_mst = run_mst_dams(
+                X_pilot, D_pilot, y_pilot, Gamma_pilot, M_candidates,
+                min_leaf_size=min_leaf_size, value_type_dams=value_type_dams,
+                action_method=action_method, n_folds=n_folds_dams, treatment_cost=treatment_cost,
+            )
+            sim_result[mst_key]["best_M"] = best_M_mst
         action_mst = estimate_segment_policy(
             X_pilot, y_pilot, D_pilot, seg_labels_pilot_mst,
-            method=action_method, Gamma=Gamma_pilot,
-            treatment_cost=treatment_cost,
+            method=action_method, Gamma=Gamma_pilot, treatment_cost=treatment_cost,
         )
-        sim_result["mst"]["best_M"] = best_M_mst
-
-        print(
-            f"MST - Segments: {len(np.unique(seg_labels_pilot_mst))}, "
-            f"Actions: {action_mst}",
-        )
+        n_leaves = len(tree_mst._get_leaf_nodes())
+        sim_result[mst_key]["n_leaves"] = n_leaves
+        label = "MST" if mst_key == "mst" else "MST-DAMS"
+        print(f"{label} - Segments: {n_leaves}, Actions: {action_mst}")
 
         seg_labels_impl_mst = tree_mst.assign(X_impl)
         _record_ope_scores(
-            sim_result,
-            "mst",
-            X_impl=X_impl,
-            D_impl=D_impl,
-            y_impl=y_impl,
-            seg_labels_impl=seg_labels_impl_mst,
-            action_per_segment=action_mst,
+            sim_result, mst_key, X_impl=X_impl, D_impl=D_impl, y_impl=y_impl,
+            seg_labels_impl=seg_labels_impl_mst, action_per_segment=action_mst,
             mu_models=mu_pilot_models,
-            
         )
-        
-        t1 = time.perf_counter()
-        sim_result["mst"]["time"] = float(t1 - t0)
+        sim_result[mst_key]["time"] = float(time.perf_counter() - t0)
         if save_offline_data:
-            _record_impl_action(
-                impl_actions, "mst", seg_labels_impl_mst, action_mst
-            )
-
-        # ---- Causal Forest benchmark (grf multi_arm_causal_forest) ----
-    
+            _record_impl_action(impl_actions, mst_key, seg_labels_impl_mst, action_mst)
 
     # Policytree (R based) — individual policy: fit on pilot, predict per customer
     if "policytree" in algorithms:
+        if policytree_config is None:
+            raise ValueError("Missing Policy Tree parameters. Run finetune_policytree.py first.")
+        config = policytree_config
+        diagnostics = {}
         t0 = time.perf_counter()
         action_impl_policytree = run_policytree_individual(
             X_pilot, y_pilot, D_pilot,
             X_impl,
-            depth=POLICYTREE_DEPTH,
             treatment_cost=treatment_cost,
-            search_depth=POLICYTREE_SEARCH_DEPTH,
             seed=int(seed),
+            diagnostics=diagnostics,
+            **config,
         )
 
-        sim_result["policytree"]["depth"] = POLICYTREE_DEPTH
-        sim_result["policytree"]["search_depth"] = POLICYTREE_SEARCH_DEPTH
+        sim_result["policytree"].update(config)
+        sim_result["policytree"].update(diagnostics)
 
         # Treat each impl customer as their own "segment" for OPE reuse
         seg_labels_individual = np.arange(len(X_impl))
@@ -1269,13 +1255,8 @@ def _evaluate_algorithm_group(
             _record_impl_action(impl_actions, "policytree", action_impl_policytree)
 
         n_treated = int((action_impl_policytree > 0).sum())
-        mode = (
-            f"hybrid(search.depth={POLICYTREE_SEARCH_DEPTH})"
-            if POLICYTREE_SEARCH_DEPTH is not None
-            else "exact"
-        )
         print(
-            f"PolicyTree (depth={POLICYTREE_DEPTH}, {mode}) - "
+            f"PolicyTree ({config}) - "
             f"Treated: {n_treated}/{len(action_impl_policytree)}, "
             f"Time: {t1 - t0:.2f} seconds"
         )
@@ -1301,6 +1282,8 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
     _legacy_fold_defaults = {
         "n_folds_dams": 5,
         "treatment_cost": 0.0,
+        "logistic_action_c": DEFAULT_LOGISTIC_ACTION_C,
+        "policytree_config": DEFAULT_POLICYTREE_CONFIG,
     }
 
     if not os.path.isfile(out_path):
@@ -1317,9 +1300,19 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
         raise ValueError(f"Checkpoint missing params/results in {out_path!r}.")
 
     saved = experiment_data["params"]
+    # A resumed grouped run can be throttled to one slot. Older one-group
+    # launches used the serial path even when --algo-jobs was greater than one.
+    groups = _algorithm_groups(ALGO_LIST)
+    if expected_params.get("algorithm_groups") is None and saved.get("algorithm_groups") == groups:
+        expected_params["algorithm_groups"] = groups
+    if len(groups) == 1 and saved.get("algorithm_groups") is None:
+        saved["algorithm_groups"] = expected_params.get("algorithm_groups")
     mismatches = []
     for key, expected in expected_params.items():
         if key in {"seeds", "attempts_used"}:
+            continue
+        if key in {"ope_mu_hparams", "dams_tie_break"} and key not in saved:
+            # The historical values cannot be recovered from a mutable JSON file.
             continue
         if key == "criteo_source" and key not in saved:
             saved_val = "sklift"
@@ -1362,6 +1355,231 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
     return experiment_data, False
 
 
+def _evaluate_cached_group(group, path):
+    inputs, _, rng_state = _pkl_load(path)
+    inputs.pop("common_time", None)
+    return _evaluate_algorithm_group(group, rng_state=rng_state, **inputs)
+
+
+def _next_group_task(plan, completed, active, limits, failed, crashed):
+    """Give each group a slot first, then prioritize the earliest outstanding seed."""
+    candidates = []
+    for group, done in completed.items():
+        if group in crashed or len(active[group]) >= limits[group]:
+            continue
+        for index, seed in enumerate(plan):
+            if seed not in done and seed not in active[group] and seed not in failed:
+                candidates.append((len(active[group]), index, group, seed))
+                break
+    if not candidates:
+        return None
+    _, _, group, seed = min(candidates, key=lambda task: task[:2])
+    return group, seed
+
+
+def _run_independent_groups(data, options, jobs, seed_rng, fixed_seeds, max_attempts,
+                            group_jobs=3, r_group_jobs=2):
+    """Only the parent writes checkpoints. Workers share one prepared input per seed."""
+    params = data["params"]
+    groups = [tuple(group) for group in params["algorithm_groups"]]
+    r_algorithms = {"policytree", *CAUSAL_FOREST_VARIANTS}
+    limits = {
+        group: min(group_jobs, r_group_jobs) if r_algorithms.intersection(group) else group_jobs
+        for group in groups
+    }
+    total = params["N_sim"]
+    output = Path(params["out_path"])
+    token = params.setdefault("group_cache_id", uuid.uuid4().hex)
+    cache = output.parent / f".{output.stem}.{token}.groups"
+    cache.mkdir(exist_ok=True)
+    for temporary in cache.glob("*.tmp"):
+        temporary.unlink()
+    plan = params.setdefault("seed_plan", list(params["seeds"]))
+    params.setdefault("seed_draws", params["attempts_used"])
+    failures = params.setdefault("seed_failures", {})
+    paired = set(params["seeds"])
+    active = {group: set() for group in groups}
+    crashed = set()
+    completed = {group: set(paired) for group in groups}
+
+    def report():
+        counts = {group: len(seeds) for group, seeds in completed.items()}
+        states = {}
+        for group in groups:
+            if group in crashed:
+                states[group] = "failed"
+            elif active[group]:
+                states[group] = "pending"
+            elif counts[group] == total:
+                states[group] = "complete"
+        workers = {group: len(seeds) for group, seeds in active.items()}
+        simulation_progress(data, group_states=states, group_counts=counts, group_workers=workers)
+
+    def save():
+        _save_experiment_checkpoints(
+            str(output), params.get("stz_path"), data,
+            save_offline_data=options["save_offline_data"],
+        )
+        report()
+
+    def part(seed, group):
+        return cache / f"{seed}.{groups.index(group)}.part"
+
+    def discard(seed):
+        for group in groups:
+            part(seed, group).unlink(missing_ok=True)
+        (cache / f"{seed}.inputs").unlink(missing_ok=True)
+
+    def publish(seed):
+        row = {"seed": seed}
+        actions = {}
+        for group in groups:
+            result, group_actions = _pkl_load(part(seed, group))
+            expected = set(_algorithms_for_dataset(params["dataset"], group))
+            if result["seed"] != seed or set(result) - {"seed"} != expected:
+                raise ValueError(f"Unexpected seed or algorithms in {part(seed, group)}")
+            if options["save_offline_data"] and set(group_actions) != expected:
+                raise ValueError(f"Missing or unexpected actions in {part(seed, group)}")
+            row.update(result)
+            actions.update(group_actions)
+        seed_inputs, offline, _ = _pkl_load(cache / f"{seed}.inputs")
+        if "common_time" in seed_inputs:
+            row["common_time"] = seed_inputs["common_time"]
+        if options["save_offline_data"]:
+            _attach_sim_implementation(row, actions, **offline)
+        data["results"].append(row)
+        data["results"].sort(key=lambda r: plan.index(r["seed"]))
+        params["seeds"] = [r["seed"] for r in data["results"]]
+        paired.add(seed)
+        failures.pop(str(seed), None)
+        save()
+        discard(seed)
+        print(f"[SIM {len(paired)}/{total}] paired seed={seed} → {output}")
+
+    # Inputs may have been prepared after the latest paired checkpoint.
+    cached = {seed for seed in plan if (cache / f"{seed}.inputs").exists()}
+    params["attempts_used"] = max(params["attempts_used"], len(paired | cached))
+
+    # Recover partial groups, including a crash between the last part and publication.
+    for seed in plan:
+        if seed in paired or seed not in cached:
+            discard(seed)
+            continue
+        for group in groups:
+            if part(seed, group).exists():
+                completed[group].add(seed)
+        if all(seed in completed[group] for group in groups):
+            publish(seed)
+
+    while len(paired) < total:
+        if fixed_seeds is not None:
+            plan[:] = fixed_seeds
+        else:
+            while len(plan) < total and params["seed_draws"] < max_attempts:
+                seed = seed_rng.randint(0, 1_000_000)
+                params["seed_draws"] += 1
+                if seed not in plan and str(seed) not in failures:
+                    plan.append(seed)
+            if len(plan) == len(paired):
+                raise RuntimeError(f"Exceeded {max_attempts} attempts, saved {len(paired)}/{total}")
+        save()  # Persist the full order before any group can advance.
+        failed = set()
+        # One process per slot isolates native crashes. A slot can serve any group.
+        running = {}
+        idle = []
+        restarted = set()
+
+        def fail(seed, exc):
+            traceback.print_exc()
+            failed.add(seed)
+            failures[str(seed)] = f"{type(exc).__name__}: {exc}"
+
+        def submit(group, seed):
+            path = cache / f"{seed}.inputs"
+            if not path.exists():
+                params["attempts_used"] += 1
+                try:
+                    inputs, offline = _prepare_simulation(seed=seed, **options)
+                except Exception as exc:
+                    fail(seed, exc)
+                    return
+                _pkl_dump(path, (inputs, offline, np.random.get_state()), compresslevel=1)
+            if idle:
+                pool = idle.pop()
+            else:
+                pool = ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn"))
+            try:
+                future = pool.submit(_evaluate_cached_group, group, path)
+            except BaseException:
+                pool.shutdown(wait=False)
+                raise
+            running[future] = (group, seed, pool)
+            active[group].add(seed)
+
+        try:
+            while True:
+                while len(running) < jobs:
+                    task = _next_group_task(plan, completed, active, limits, failed, crashed)
+                    if task is None:
+                        break
+                    submit(*task)
+                # No more eligible work for these slots. Release their model memory.
+                while idle:
+                    idle.pop().shutdown(wait=False)
+                report()
+                if not running:
+                    break
+                ready, _ = wait(running, return_when=FIRST_COMPLETED)
+                for future in ready:
+                    group, seed, pool = running.pop(future)
+                    active[group].remove(seed)
+                    try:
+                        result = future.result()
+                    except BrokenProcessPool:
+                        pool.shutdown(wait=False)
+                        if (group, seed) in restarted:
+                            crashed.add(group)
+                            traceback.print_exc()
+                        else:
+                            restarted.add((group, seed))
+                            print(f"[WARN] Restarting {group} for seed={seed}")
+                        continue
+                    except Exception as exc:
+                        fail(seed, exc)
+                        idle.append(pool)
+                        continue
+                    idle.append(pool)
+                    _pkl_dump(part(seed, group), result, compresslevel=1)
+                    completed[group].add(seed)
+                    if all(seed in completed[g] for g in groups):
+                        publish(seed)
+        finally:
+            for _, _, pool in running.values():
+                pool.shutdown(cancel_futures=True)
+            for pool in idle:
+                pool.shutdown(wait=False)
+
+        if crashed:
+            save()
+            raise RuntimeError(f"Workers crashed twice: {crashed}. Resume from saved groups.")
+        if fixed_seeds is not None:
+            if failed:
+                save()
+                print(f"[WARN] Unpaired reference seeds: {sorted(failed)}")
+            break
+        # Replace a failed random seed for every group, never independently.
+        for seed in failed:
+            plan.remove(seed)
+            for done in completed.values():
+                done.discard(seed)
+            discard(seed)
+        if failed:
+            save()
+    if len(paired) == total:
+        cache.rmdir()
+        print(f"ALL SIMULATIONS DONE. Results saved in {output}")
+
+
 def run_multiple_experiments(
     N_sim,
     sample_frac,
@@ -1381,13 +1599,18 @@ def run_multiple_experiments(
     ope_mu_hparams=None,
     *,
     min_leaf_size: int | None,
+    logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
+    policytree_config: dict | None = None,
+    mst_config: dict | None = None,
     mu_crossfit_folds: int | None = None,
     treatment_cost: float = 0.0,
     reuse_seeds: list[int] | None = None,
     reuse_seeds_from: str | None = None,
     criteo_source: str = "sklift",
     criteo_csv_path: str | None = None,
-    algo_pool: ProcessPoolExecutor | None = None,
+    algo_jobs: int = 1,
+    group_jobs: int = 3,
+    r_group_jobs: int = 2,
     full_cohort: bool = False,
 ):
     if mu_crossfit_folds is not None and mu_crossfit_folds < 2:
@@ -1417,6 +1640,8 @@ def run_multiple_experiments(
         reference_has_tuning = bool((params.get("data_split") or {}).get("includes_tuning_rows"))
         if full_cohort != reference_has_tuning:
             raise ValueError(f"Seed reference {reuse_seeds_from} uses a different experiment cohort")
+        if dataset == "lazada" and params.get("data_split") != data_split:
+            raise ValueError(f"Seed reference {reuse_seeds_from} uses a different Lazada partition")
         reuse_seeds = [row["seed"] for row in reference["results"]]
         if params.get("seeds", reuse_seeds) != reuse_seeds:
             raise ValueError(f"Successful seeds disagree with results in {reuse_seeds_from}")
@@ -1451,6 +1676,8 @@ def run_multiple_experiments(
         "action_method": action_method,
         "mu_crossfit_folds": mu_crossfit_folds,
         "mu_hparams_json": mu_hparams_json,
+        "ope_mu_hparams": json_safe(ope_mu_hparams or {}),
+        "dams_tie_break": DAMS_TIE_BREAK,
         "out_path": out_path,
         "ALGO_LIST": _algorithms_for_dataset(dataset),
         "eval_methods": list(eval_methods),
@@ -1461,14 +1688,26 @@ def run_multiple_experiments(
         "seeds": [],
         "attempts_used": 0,
     }
-    expected_params["algorithm_groups"] = _algorithm_groups(ALGO_LIST) if algo_pool is not None else None
+    if min(algo_jobs, group_jobs, r_group_jobs) < 1:
+        raise ValueError("Concurrency limits must be positive")
+    expected_params["algorithm_groups"] = _algorithm_groups(ALGO_LIST) if algo_jobs > 1 else None
     if any(key in DAS_ACTIONS for key in ALGO_LIST):
         expected_params["dast_action_methods"] = das_methods(ALGO_LIST, action_method)
-    if "mst" in ALGO_LIST:
+    if "logistic" in das_methods(ALGO_LIST, action_method).values():
+        expected_params["logistic_action_c"] = logistic_action_c
+    if "policytree" in ALGO_LIST:
+        if policytree_config is None:
+            raise ValueError("Missing Policy Tree parameters. Run finetune_policytree.py first.")
+        expected_params["policytree_config"] = policytree_config
+    if "mst-dams" in ALGO_LIST:
         expected_params["mst_grow_protocol"] = "deterministic_depth_reuse"
+    if "mst" in ALGO_LIST:
+        if mst_config is None:
+            raise ValueError("Missing MST parameters. Run finetune_mst.py first.")
+        expected_params["mst_fixed_config"] = mst_config
     if ("logistic" in das_methods(ALGO_LIST, action_method).values()
             or (action_method == "logistic" and set(ALGO_LIST) & {
-                "mst", "kmeans", "kmeans_dams", "gmm", "gmm_dams", "clr", "clr_dams"
+                "mst-dams", "mst", "kmeans", "kmeans_dams", "gmm", "gmm_dams", "clr", "clr_dams"
             })):
         expected_params["logistic_min_per_arm_class"] = LOGISTIC_MIN_PER_ARM_CLASS
     if _requires_leaf():
@@ -1522,10 +1761,37 @@ def run_multiple_experiments(
     attempts_used = int(experiment_data["params"].get("attempts_used", 0))
     seed_rng = random if seed_sequence is None else random.Random(seed_sequence)
     if fixed_seeds is None and seed_sequence is not None:
-        for _ in range(attempts_used):
+        for _ in range(experiment_data["params"].get("seed_draws", attempts_used)):
             seed_rng.randint(0, 1_000_000)
-    def report_groups(states):
-        simulation_progress(experiment_data, group_states=states)
+
+    options = dict(
+        sample_frac=sample_frac,
+        pilot_frac=pilot_frac,
+        train_frac=train_frac,
+        dataset=dataset,
+        target_col=target_col,
+        mu_model_type=mu_model_type,
+        value_type_dast=value_type_dast,
+        value_type_dams=value_type_dams,
+        save_offline_data=save_offline_data,
+        action_method=action_method,
+        n_folds_dams=n_folds_dams,
+        ope_mu_hparams=ope_mu_hparams,
+        min_leaf_size=min_leaf_size,
+        logistic_action_c=logistic_action_c,
+        policytree_config=expected_params.get("policytree_config"),
+        mst_config=expected_params.get("mst_fixed_config"),
+        mu_crossfit_folds=mu_crossfit_folds,
+        treatment_cost=treatment_cost,
+        criteo_source=criteo_source,
+        criteo_csv_path=criteo_csv_path,
+        full_cohort=full_cohort,
+    )
+    if experiment_data["params"].get("algorithm_groups"):
+        return _run_independent_groups(
+            experiment_data, options, algo_jobs, seed_rng, fixed_seeds, max_attempts,
+            group_jobs, r_group_jobs,
+        )
 
     while len(experiment_data["results"]) < N_sim:
         if fixed_seeds is None and attempts_used >= max_attempts:
@@ -1549,34 +1815,8 @@ def run_multiple_experiments(
         attempts_used += 1
         experiment_data["params"]["attempts_used"] = attempts_used
         try:
-            res = run_single_experiment(
-                sample_frac=sample_frac,
-                pilot_frac=pilot_frac,
-                train_frac=train_frac,
-                dataset=dataset,
-                target_col=target_col,
-                mu_model_type=mu_model_type,
-                value_type_dast=value_type_dast,
-                value_type_dams=value_type_dams,
-                seed=int(seed),
-                save_offline_data=save_offline_data,
-                action_method=action_method,
-                n_folds_dams=n_folds_dams,
-                ope_mu_hparams=ope_mu_hparams,
-                min_leaf_size=min_leaf_size,
-                mu_crossfit_folds=mu_crossfit_folds,
-                treatment_cost=treatment_cost,
-                criteo_source=criteo_source,
-                criteo_csv_path=criteo_csv_path,
-                algo_pool=algo_pool,
-                group_progress=report_groups,
-                full_cohort=full_cohort,
-            )
-        except BrokenProcessPool:
-            raise
+            res = run_single_experiment(seed=int(seed), **options)
         except Exception as exc:
-            import traceback
-
             traceback.print_exc()
             if fixed_seeds is not None:
                 failures[str(seed)] = f"{type(exc).__name__}: {exc}"
@@ -1592,6 +1832,7 @@ def run_multiple_experiments(
         _save_experiment_checkpoints(
             out_path, stz_path, experiment_data, save_offline_data=save_offline_data
         )
+        simulation_progress(experiment_data)
         print(f'[SIM {len(experiment_data["results"])}/{N_sim}] saved → {out_path}')
         print("-" * 60)
 
@@ -1618,7 +1859,7 @@ def main(*, save_offline_data: bool = True):
     parser.add_argument(
         "--dataset",
         type=str,
-        choices=["hillstrom", "criteo"],
+        choices=DATASET_LOADERS,
         help="Dataset to use (default: criteo)",
     )
     
@@ -1716,7 +1957,15 @@ def main(*, save_offline_data: bool = True):
 
     parser.add_argument(
         "--algo-jobs", type=int, default=1,
-        help="Parallel groups per seed. The forest variants share one group, and meta-learners share another with uniform.",
+        help="Maximum concurrent (algorithm group, seed) tasks per sample size.",
+    )
+    parser.add_argument(
+        "--group-jobs", type=int, default=3,
+        help="Maximum concurrent seeds per algorithm group.",
+    )
+    parser.add_argument(
+        "--r-group-jobs", type=int, default=2,
+        help="Additional per-group cap for PolicyTree and Causal Forest.",
     )
     parser.add_argument(
         "--algo_list",
@@ -1725,7 +1974,7 @@ def main(*, save_offline_data: bool = True):
         help=(
             "Algorithms to run (space-separated). "
             "Default: module ALGO_LIST. Example: "
-            "--algo_list dast-logistic-action dast-dim-action dast-dr-action mst uniform. 'uniform' adds the dataset's benchmark policies."
+            "--algo_list dast-logistic-action dast-dim-action dast-dr-action mst-dams mst uniform. 'uniform' adds the dataset's benchmark policies."
         ),
     )
 
@@ -1745,6 +1994,11 @@ def main(*, save_offline_data: bool = True):
 
     args = parser.parse_args()
 
+    if args.dataset == "lazada":
+        if args.target is None:
+            args.target = "response"
+        elif args.target != "response":
+            parser.error("--dataset lazada uses --target response")
     if args.full_cohort and (args.dataset != "hillstrom" or args.sample_frac != 1.0):
         parser.error("--full-cohort requires --dataset hillstrom --sample_frac 1")
     if args.treatment_cost < 0:
@@ -1752,11 +2006,13 @@ def main(*, save_offline_data: bool = True):
     if args.mu_crossfit_folds is not None and args.mu_crossfit_folds < 2:
         parser.error("--mu-crossfit-folds must be >= 2")
 
-    if args.algo_jobs < 1:
-        parser.error("--algo-jobs must be a positive integer")
+    if min(args.algo_jobs, args.group_jobs, args.r_group_jobs) < 1:
+        parser.error("--algo-jobs, --group-jobs and --r-group-jobs must be positive integers")
 
     if args.algo_list is not None:
         for name in args.algo_list:
+            if name == "mst_fixed":
+                parser.error("Use mst for fixed-depth MST, or mst-dams for MST with DAMS.")
             if name.startswith("causal_forest") and name not in CAUSAL_FOREST_VARIANTS:
                 parser.error("Choose causal_forest_100 or causal_forest_1000.")
             if name.startswith("dast-") and name not in DAS_ACTIONS:
@@ -1775,6 +2031,12 @@ def main(*, save_offline_data: bool = True):
             args.dataset, args.target, args.mu_model_type, args.treatment_cost, args.mu_hparams_json
         )
     print(f"  value_type: {args.value_type}")
+    mst_config = None
+    if "mst" in ALGO_LIST:
+        mst_path = args.mu_hparams_json or default_mu_hparams_path(args.dataset, args.target)
+        mst_key = mst_config_key(args.mu_model_type, args.action_method, args.treatment_cost)
+        mst_config = load_mst_config(mst_path, mst_key)
+        print(f"  MST: {mst_config}")
     mu_hparams_path, ope_mu_hparams, _, min_leaf_size = resolve_hparams(
         dataset=args.dataset,
         target=args.target,
@@ -1790,39 +2052,47 @@ def main(*, save_offline_data: bool = True):
     print(f"  shared outcome model ({args.mu_model_type}): {ope_mu_hparams}")
     if min_leaf_size is not None:
         print(f"  min_leaf_size: {min_leaf_size}")
-    worker_count = min(args.algo_jobs, len(_algorithm_groups(ALGO_LIST)))
-    # Spawn fresh processes for R and native ML libraries.
-    executor = (
-        ProcessPoolExecutor(max_workers=worker_count, mp_context=get_context("spawn"))
-        if worker_count > 1 else nullcontext()
+    logistic_action_c = DEFAULT_LOGISTIC_ACTION_C
+    if "logistic" in das_methods(ALGO_LIST, args.action_method).values():
+        key = logistic_action_key(args.mu_model_type, args.value_type, args.value_type,
+                                  args.treatment_cost, min_leaf_size, args.n_folds_dams, M_candidates)
+        logistic_action_c = load_logistic_action_c(mu_hparams_path, key)
+        print(f"  DAST Logistic action C: {logistic_action_c:g}")
+    policytree_config = None
+    if "policytree" in ALGO_LIST:
+        policytree_config = load_policytree_config(mu_hparams_path, args.treatment_cost)
+        print(f"  Policy Tree: {policytree_config}")
+    run_multiple_experiments(
+        N_sim=args.N_sim,
+        sample_frac=args.sample_frac,
+        pilot_frac=pilot_frac,
+        train_frac=train_frac,
+        out_path=args.outpath,
+        save_offline_data=save_offline_data,
+        dataset=args.dataset,
+        target_col=args.target,
+        mu_model_type=args.mu_model_type,
+        value_type_dast=args.value_type,
+        value_type_dams=args.value_type,
+        seed_sequence=args.seed_sequence if args.seed_sequence is not None else None,
+        reuse_seeds_from=args.reuse_seeds_from,
+        action_method=args.action_method,
+        n_folds_dams=args.n_folds_dams,
+        mu_hparams_json=mu_hparams_path,
+        ope_mu_hparams=ope_mu_hparams,
+        min_leaf_size=min_leaf_size,
+        logistic_action_c=logistic_action_c,
+        policytree_config=policytree_config,
+        mst_config=mst_config,
+        mu_crossfit_folds=args.mu_crossfit_folds,
+        treatment_cost=args.treatment_cost,
+        criteo_source=args.criteo_source,
+        criteo_csv_path=args.criteo_csv_path,
+        algo_jobs=args.algo_jobs,
+        group_jobs=args.group_jobs,
+        r_group_jobs=args.r_group_jobs,
+        full_cohort=args.full_cohort,
     )
-    with executor as pool:
-        run_multiple_experiments(
-            N_sim=args.N_sim,
-            sample_frac=args.sample_frac,
-            pilot_frac=pilot_frac,
-            train_frac=train_frac,
-            out_path=args.outpath,
-            save_offline_data=save_offline_data,
-            dataset=args.dataset,
-            target_col=args.target,
-            mu_model_type=args.mu_model_type,
-            value_type_dast=args.value_type,
-            value_type_dams=args.value_type,
-            seed_sequence=args.seed_sequence if args.seed_sequence is not None else None,
-            reuse_seeds_from=args.reuse_seeds_from,
-            action_method=args.action_method,
-            n_folds_dams=args.n_folds_dams,
-            mu_hparams_json=mu_hparams_path,
-            ope_mu_hparams=ope_mu_hparams,
-            min_leaf_size=min_leaf_size,
-            mu_crossfit_folds=args.mu_crossfit_folds,
-            treatment_cost=args.treatment_cost,
-            criteo_source=args.criteo_source,
-            criteo_csv_path=args.criteo_csv_path,
-            algo_pool=pool,
-            full_cohort=args.full_cohort,
-        )
 
 
 if __name__ == "__main__":

@@ -6,3 +6,7 @@ logs/*
 
 # STZ offline payloads (large; keep local only)
 *_stz.pkl
+.*.groups/
+*.pkl.*.tmp
+.refresh-figures.json
+/data/lazada/full_testset.csv

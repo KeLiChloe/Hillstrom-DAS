@@ -6,8 +6,13 @@ import numpy as np
 
 
 SPLIT_SEED = 42
+LAZADA_TEST_SHA256 = "1eec5f10b838ca3a43f6ccaf1b7af9260e300be36df452be58ee6678d7e1a326"
 # (source rows, tuning rows). Criteo's source is already the 10% release.
-PARTITIONS = {"hillstrom": (64_000, 12_800), "criteo": (1_397_960, 139_796)}
+PARTITIONS = {
+    "hillstrom": (64_000, 12_800),
+    "criteo": (1_397_960, 139_796),
+    "lazada": (181_669, 36_333),
+}
 
 
 def split_metadata(dataset, *, full_cohort=False):
@@ -17,6 +22,8 @@ def split_metadata(dataset, *, full_cohort=False):
         "experiment_rows": total - tuning, "seed": SPLIT_SEED,
         "method": "sklift_pcg64_permutation_v1",
     }
+    if dataset == "lazada":
+        metadata.update(source="lazada_randomized_test", source_sha256=LAZADA_TEST_SHA256)
     if full_cohort:
         if dataset != "hillstrom":
             raise ValueError("The full cohort is only supported for Hillstrom.")
@@ -39,7 +46,7 @@ def cohort_size(dataset, sample_frac, *, tuning=False, full_cohort=False):
     return size
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=len(PARTITIONS))
 def _partition_order(dataset):
     total, _ = PARTITIONS[dataset]
     order = np.random.Generator(np.random.PCG64(SPLIT_SEED)).permutation(total)
@@ -75,7 +82,12 @@ def comparable_sample_splits(first, second):
 
 
 def validate_tuning_partition(payload, dataset, target):
-    if payload.get("data_split") != split_metadata(dataset) or payload.get("target") != target:
+    current = split_metadata(dataset)
+    allowed = [current]
+    if dataset == "lazada" and target == "response":
+        # The shared parameter file also accepts the original fixed pool.
+        allowed.append(dict(current, tuning_rows=72_667, experiment_rows=109_002))
+    if payload.get("data_split") not in allowed or payload.get("target") != target:
         raise ValueError(
             f"Incompatible tuning data for {dataset}/{target}. "
             "Run finetune_mu.py on the fixed tuning partition first."

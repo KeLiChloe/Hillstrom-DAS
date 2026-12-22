@@ -36,8 +36,8 @@ if str(_ANALYSIS_DIR) not in sys.path:
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from analysis.plot_algo_ranking import plot_conversion_ranks
-from cohort_split import comparable_sample_splits, sample_sweep_fraction
+from analysis.plot_algo_ranking import RATE_LABELS, plot_outcome_rate_ranks
+from cohort_split import cohort_size, comparable_sample_splits, sample_sweep_fraction
 from das_variants import DAS_ACTIONS
 from evaluation import (
     dm_net_from_gross_dm,
@@ -58,6 +58,7 @@ from stz import (
     STZ_VR,
     STZ_VR_net,
     STZ_basic,
+    STZ_basic_many,
     STZ_basic_net,
     net_profit_advantage,
     treatment_rate,
@@ -136,6 +137,7 @@ REQUESTED_BASELINES = [
     "gmm_dams",
     "clr",
     "clr_dams",
+    "mst-dams",
     "mst",
     "causal_forest",
     "causal_forest_100",
@@ -161,6 +163,7 @@ SweepKind = Literal["pilot_frac", "sample_frac", "treatment_cost"]
 _DATASET_BASE_N = {
     "hillstrom": 64_000,
     "criteo": 1_397_960,
+    "lazada": cohort_size("lazada", 1.0),
 }
 
 
@@ -349,10 +352,11 @@ def apply_outlier_filter(
     *,
     method: str = _DEFAULT_OUTLIER_METHOD,
     group_cols: tuple[str, ...] = ("x_value", "Baseline"),
+    trim_per_tail: int = 1,
     n_std: float = _DEFAULT_OUTLIER_N_STD,
     iqr_k: float = _DEFAULT_OUTLIER_IQR_K,
 ) -> tuple[pd.DataFrame, int]:
-    """Drop outliers on value_col within each group (nσ or IQR)."""
+    """Drop outliers or trim observations from both tails within each group."""
     if df.empty:
         return df, 0
     n_before = len(df)
@@ -363,11 +367,22 @@ def apply_outlier_filter(
             mask = _keeper_mask_n_std(vals, n_std=n_std)
         elif method == "iqr":
             mask = _keeper_mask_iqr(vals, iqr_k=iqr_k)
+        elif method == "trim":
+            mask = np.ones(len(vals), dtype=bool)
+            if trim_per_tail > 0 and len(vals) > 2 * trim_per_tail:
+                order = np.argsort(vals, kind="stable")
+                mask[order[:trim_per_tail]] = False
+                mask[order[-trim_per_tail:]] = False
         else:
             raise ValueError(f"Unknown outlier method: {method!r}")
         kept.append(grp.iloc[mask])
     filtered = pd.concat(kept, ignore_index=True) if kept else df.iloc[0:0]
     return filtered, n_before - len(filtered)
+
+
+def describe_tail_trim(trim_per_tail: int) -> str:
+    unit = "run" if trim_per_tail == 1 else "runs"
+    return f"{trim_per_tail} {unit} trimmed from each tail where at least {2 * trim_per_tail + 1} are available"
 
 
 def filter_experiments_by_min_x(
@@ -408,14 +423,14 @@ def _resolve_stz_path(main_path: Path) -> Path:
     return main_path.with_name(main_path.stem + "_stz" + main_path.suffix)
 
 
-def merge_stz_sidecars(experiments: list[dict]) -> int:
+def merge_stz_sidecars(experiments: list[dict], *, load_pkl=_pkl_load) -> int:
     """Attach implementation blocks from *_stz.pkl sidecars (by seed)."""
     merged = 0
     for exp in experiments:
         stz_path = _resolve_stz_path(Path(exp["path"]))
         if not stz_path.is_file():
             continue
-        stz_data = _pkl_load(stz_path)
+        stz_data = load_pkl(stz_path)
         if stz_data.get("params", {}).get("data_split") != exp["params"].get("data_split"):
             raise ValueError(f"{stz_path}: data partition differs from the main checkpoint")
         impl_by_seed = {
@@ -425,7 +440,7 @@ def merge_stz_sidecars(experiments: list[dict]) -> int:
         }
         for run in exp["results"]:
             seed = run.get("seed")
-            if seed in impl_by_seed:
+            if seed in impl_by_seed and not run.get("_partial_group_result"):
                 run["implementation"] = impl_by_seed[seed]
                 merged += 1
     return merged
@@ -488,12 +503,12 @@ def discover_sweep_value(kind: SweepKind, path: Path, params: dict) -> float:
     raise ValueError(f"Cannot infer {kind} from {path}")
 
 
-def _cohort_size_from_stz(main_path: Path) -> int | None:
+def _cohort_size_from_stz(main_path: Path, *, load_pkl=_pkl_load) -> int | None:
     """Read cohort_size from the first STZ sidecar implementation block."""
     stz_path = _resolve_stz_path(Path(main_path))
     if not stz_path.is_file():
         return None
-    stz_data = _pkl_load(stz_path)
+    stz_data = load_pkl(stz_path)
     for run in stz_data.get("results", []):
         if not isinstance(run, dict):
             continue
@@ -519,8 +534,8 @@ def _cohort_size_from_params(params: dict) -> int:
     return int(_DATASET_BASE_N[dataset] * sample_frac)
 
 
-def resolve_cohort_size(path: Path, params: dict) -> int:
-    n = _cohort_size_from_stz(path)
+def resolve_cohort_size(path: Path, params: dict, *, load_pkl=_pkl_load) -> int:
+    n = _cohort_size_from_stz(path, load_pkl=load_pkl)
     if n is not None:
         if params.get("cohort_size") is not None and n != int(params["cohort_size"]):
             raise ValueError(f"{path}: inconsistent main and STZ cohort sizes")
@@ -540,7 +555,7 @@ def display_n_for_experiment(sweep_kind: SweepKind, exp: dict) -> int:
 
 
 def load_experiment_pkls(
-    exp_dir: Path, min_sims: int, sweep_kind: SweepKind
+    exp_dir: Path, min_sims: int, sweep_kind: SweepKind, *, load_pkl=_pkl_load
 ) -> tuple[list[dict], list[dict]]:
     if sweep_kind == "treatment_cost":
         pkls = sorted(
@@ -558,7 +573,7 @@ def load_experiment_pkls(
     loaded: list[dict] = []
     incomplete: list[dict] = []
     for path in pkls:
-        data = _pkl_load(path)
+        data = load_pkl(path)
         if not isinstance(data, dict) or "results" not in data:
             warnings.warn(f"Skipping {path.name}: unexpected format.")
             continue
@@ -580,7 +595,7 @@ def load_experiment_pkls(
             )
             continue
         x_value = discover_sweep_value(sweep_kind, path, params)
-        n_cohort = resolve_cohort_size(path, params)
+        n_cohort = resolve_cohort_size(path, params, load_pkl=load_pkl)
         exp = {
             "path": path,
             "x_value": x_value,
@@ -588,6 +603,7 @@ def load_experiment_pkls(
             "params": params,
             "results": data["results"],
             "n_sims": n_runs,
+            "partial_group_results": data.get("partial_group_results", 0),
         }
         exp["x_plot"] = display_n_for_experiment(sweep_kind, exp)
         loaded.append(exp)
@@ -659,11 +675,13 @@ def compute_stz_records(
     """Per-run STZ advantage for every (DAST, comparator) pair."""
     records = []
     for i, run in enumerate(results_list):
-        for b in baselines:
-            if treatment_cost is not None:
-                adv = stz_fn(run, das_algo, b, float(treatment_cost))
-            else:
-                adv = stz_fn(run, das_algo, b)
+        if treatment_cost is not None:
+            advantages = ((b, stz_fn(run, das_algo, b, float(treatment_cost))) for b in baselines)
+        elif stz_fn is STZ_basic:
+            advantages = STZ_basic_many(run, das_algo, baselines)
+        else:
+            advantages = ((b, stz_fn(run, das_algo, b)) for b in baselines)
+        for b, adv in advantages:
             if not np.isfinite(adv):
                 continue
             records.append(
@@ -677,6 +695,12 @@ def compute_stz_records(
     return pd.DataFrame(records)
 
 
+def _minimum_pair_count(frame, min_sims):
+    if min_sims > 1 and not frame.empty:
+        return frame[frame.groupby("Baseline")["Run"].transform("size") >= min_sims]
+    return frame
+
+
 def summarize_stz_by_sweep(
     experiments: list[dict],
     baselines: list[str],
@@ -684,8 +708,10 @@ def summarize_stz_by_sweep(
     *,
     stz_fn=STZ_VR,
     net_stz: bool = False,
+    min_sims: int = 1,
     filter_outliers: bool = False,
     outlier_method: str = _DEFAULT_OUTLIER_METHOD,
+    trim_per_tail: int = 1,
     n_std: float = _DEFAULT_OUTLIER_N_STD,
     iqr_k: float = _DEFAULT_OUTLIER_IQR_K,
 ) -> tuple[pd.DataFrame, int, int]:
@@ -700,6 +726,7 @@ def summarize_stz_by_sweep(
             stz_fn=stz_fn,
             treatment_cost=tc,
         )
+        df = _minimum_pair_count(df, min_sims)
         if df.empty:
             continue
         df = df.copy()
@@ -717,6 +744,7 @@ def summarize_stz_by_sweep(
             combined,
             "Advantage",
             method=outlier_method,
+            trim_per_tail=trim_per_tail,
             n_std=n_std,
             iqr_k=iqr_k,
         )
@@ -778,6 +806,84 @@ def compute_lift_records(
                 }
             )
     return pd.DataFrame(records)
+
+
+def plot_mean_evaluation_lift(experiment, comparisons, fig_dir, title, *,
+                              method_specs, remove_extreme: int = 0, min_sims: int = 1):
+    """Plot mean paired lift with equal weight on all selected evaluation methods."""
+    methods = dict(method_specs)
+    runs = experiment["results"]
+    panels = []
+    for ref, comparators, _ in comparisons:
+        groups = {}
+        for method in methods:
+            if method == "stz_vr":
+                frame = compute_stz_records(runs, comparators, das_algo=ref, stz_fn=STZ_VR)
+                frame = frame.rename(columns={"Advantage": "Lift"})
+            else:
+                frame = compute_lift_records(runs, comparators, method, das_algo=ref)
+            frame = _minimum_pair_count(frame, min_sims)
+            if not frame.empty and remove_extreme:
+                frame, _ = apply_outlier_filter(
+                    frame, "Lift", method="trim", group_cols=("Baseline",), trim_per_tail=remove_extreme,
+                )
+            groups[method] = {} if frame.empty else {
+                key: group.set_index("Run")["Lift"] for key, group in frame.groupby("Baseline")
+            }
+        rows = {}
+        for comparator in comparators:
+            if any(comparator not in group for group in groups.values()):
+                continue
+            lifts_by_method = [group[comparator] for group in groups.values()]
+            means = [lifts.mean() for lifts in lifts_by_method]
+            mean = np.mean(means)
+            half_width = np.nan
+            min_runs = min(map(len, lifts_by_method))
+            if min_runs > 1:
+                # The same run can contribute to multiple evaluation methods.
+                centered = [
+                    (lifts - method_mean) / (len(methods) * np.sqrt(len(lifts) * (len(lifts) - 1)))
+                    for lifts, method_mean in zip(lifts_by_method, means)
+                ]
+                contributions = pd.concat(centered, axis=1).sum(axis=1)
+                half_width = stats.t.ppf(0.975, min_runs - 1) * np.linalg.norm(contributions)
+            rows[comparator] = (mean, half_width)
+        if rows:
+            panels.append((ref, rows))
+    if not panels:
+        return
+
+    comparators = list(dict.fromkeys(comparator for _, rows in panels for comparator in rows))
+    fig, axes = plt.subplots(
+        1, len(panels), sharex=True, sharey=True, squeeze=False, layout="constrained",
+        figsize=(3.8 * len(panels) + 1.8, max(3.2, 0.44 * len(comparators) + 1.7)),
+    )
+    for ax, (ref, rows) in zip(axes[0], panels):
+        ax.axvline(0, color="0.5", linewidth=1)
+        ax.set_title(baseline_label(ref))
+        for row, comparator in enumerate(comparators):
+            if comparator not in rows:
+                continue
+            mean, half_width = rows[comparator]
+            ax.errorbar(mean, row, xerr=half_width if np.isfinite(half_width) else None,
+                        fmt="o", color=baseline_color(comparator), capsize=3)
+            ax.annotate(f"{mean:+.2f}", (mean, row), xytext=(0, 6), textcoords="offset points",
+                        ha="center", va="bottom", fontsize=8)
+        ax.grid(False, axis="y")
+        ax.margins(x=0.16)
+    axes[0, 0].set_yticks(range(len(comparators)), [baseline_label(c) for c in comparators])
+    axes[0, 0].set_ylim(len(comparators) - 0.5, -0.75)
+    sample_note = f"Largest sample size: {experiment['n_cohort']:,}"
+    method_note = ", ".join(methods.values())
+    fig.suptitle(f"Mean improvement ratio across evaluation methods\n{title}\n"
+                 f"{sample_note} · Equal weights: {method_note}", fontsize=11)
+    fig.supxlabel("DAS improvement ratio (%)")
+    if any(np.isfinite(ci) for _, rows in panels for _, ci in rows.values()):
+        fig.text(0.99, 0.01, "Bars show approximate 95% CIs clustered by seed.",
+                 ha="right", fontsize=7)
+    output = fig_dir / "mean_improvement_ratio_across_methods.pdf"
+    fig.savefig(output, facecolor="white", bbox_inches="tight")
+    plt.close(fig)
 
 
 def compute_net_ope_value(
@@ -858,6 +964,7 @@ def summarize_net_ope_by_sweep(
     *,
     filter_outliers: bool = False,
     outlier_method: str = _DEFAULT_OUTLIER_METHOD,
+    trim_per_tail: int = 1,
     n_std: float = _DEFAULT_OUTLIER_N_STD,
     iqr_k: float = _DEFAULT_OUTLIER_IQR_K,
 ) -> tuple[pd.DataFrame, int, int]:
@@ -889,6 +996,7 @@ def summarize_net_ope_by_sweep(
             combined,
             "Lift",
             method=outlier_method,
+            trim_per_tail=trim_per_tail,
             n_std=n_std,
             iqr_k=iqr_k,
         )
@@ -932,8 +1040,10 @@ def summarize_by_sweep(
     eval_method: str,
     das_algo: str = DAST_ALGO,
     *,
+    min_sims: int = 1,
     filter_outliers: bool = False,
     outlier_method: str = _DEFAULT_OUTLIER_METHOD,
+    trim_per_tail: int = 1,
     n_std: float = _DEFAULT_OUTLIER_N_STD,
     iqr_k: float = _DEFAULT_OUTLIER_IQR_K,
 ) -> tuple[pd.DataFrame, int, int]:
@@ -945,6 +1055,7 @@ def summarize_by_sweep(
             eval_method,
             das_algo=das_algo,
         )
+        df = _minimum_pair_count(df, min_sims)
         if df.empty:
             continue
         df = df.copy()
@@ -963,6 +1074,7 @@ def summarize_by_sweep(
             combined,
             "Lift",
             method=outlier_method,
+            trim_per_tail=trim_per_tail,
             n_std=n_std,
             iqr_k=iqr_k,
         )
@@ -1031,6 +1143,7 @@ def summarize_net_profit_by_sweep(
     *,
     filter_outliers: bool = False,
     outlier_method: str = _DEFAULT_OUTLIER_METHOD,
+    trim_per_tail: int = 1,
     n_std: float = _DEFAULT_OUTLIER_N_STD,
     iqr_k: float = _DEFAULT_OUTLIER_IQR_K,
 ) -> tuple[pd.DataFrame, int, int]:
@@ -1058,6 +1171,7 @@ def summarize_net_profit_by_sweep(
             combined,
             "NetProfitLift",
             method=outlier_method,
+            trim_per_tail=trim_per_tail,
             n_std=n_std,
             iqr_k=iqr_k,
         )
@@ -1119,6 +1233,7 @@ def summarize_treatment_rate_by_sweep(
     *,
     filter_outliers: bool = False,
     outlier_method: str = _DEFAULT_OUTLIER_METHOD,
+    trim_per_tail: int = 1,
     n_std: float = _DEFAULT_OUTLIER_N_STD,
     iqr_k: float = _DEFAULT_OUTLIER_IQR_K,
 ) -> tuple[pd.DataFrame, int, int]:
@@ -1143,6 +1258,7 @@ def summarize_treatment_rate_by_sweep(
             combined,
             "TreatmentRate",
             method=outlier_method,
+            trim_per_tail=trim_per_tail,
             group_cols=("x_value", "Algo"),
             n_std=n_std,
             iqr_k=iqr_k,
@@ -1293,7 +1409,6 @@ def _save_plot_csv(stats_df, fig_dir, out_stem, sweep, title, n_sims, metric):
     # Python's shortest float representation preserves precision without padded tails.
     summary.to_csv(temporary, index=False, float_format=lambda value: str(value))
     temporary.replace(path)
-    print(f"[OK] Updated: {path} ({out_stem})")
 
 
 def _save_fig(fig, fig_dir: Path, out_stem: str, *, layout_rect=None) -> None:
@@ -1302,7 +1417,6 @@ def _save_fig(fig, fig_dir: Path, out_stem: str, *, layout_rect=None) -> None:
     fig.tight_layout(rect=layout_rect)
     out_path = fig_dir / f"{out_stem}.pdf"
     fig.savefig(out_path, dpi=300, bbox_inches="tight", facecolor="white")
-    print(f"[OK] Saved: {out_path}")
     plt.close(fig)
 
 
@@ -1860,6 +1974,10 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--remove-extreme", nargs="?", const=1, default=0, type=int, metavar="N",
+        help="Drop N paired lifts from each tail per comparator, point and evaluation method (default with flag: 1).",
+    )
+    parser.add_argument(
         "--outlier-n-std",
         type=float,
         default=_DEFAULT_OUTLIER_N_STD,
@@ -1876,7 +1994,10 @@ def parse_args() -> argparse.Namespace:
             "For --outlier-method iqr: Tukey fence multiplier (default: 1.5)."
         ),
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.remove_extreme < 0:
+        parser.error("--remove-extreme requires a nonnegative integer")
+    return args
 
 
 def plot_evaluation_panels(
@@ -1888,7 +2009,7 @@ def plot_evaluation_panels(
     out_stem: str,
     net: bool = False,
     panels: tuple[tuple[str, str], ...] = EVAL_PANELS,
-    vertical: bool = False,
+    two_by_two: bool = False,
 ) -> None:
     """Draw the evaluation methods for a sweep on one page."""
     if not summaries:
@@ -1897,15 +2018,19 @@ def plot_evaluation_panels(
     sweep_values = sorted({value for frame in summaries.values() for value in frame["x_value"]})
     ticks = [sweep.to_display_x(value) for value in sweep_values]
     legend_handles = {}
-    n_cols = 1 if vertical else 3
-    n_rows = (len(panels) + n_cols - 1) // n_cols
-    figsize = (8, 3.2 * n_rows + 1) if vertical else (14, 4 * n_rows + (1 if n_rows == 1 else 0))
-    fig, axes = plt.subplots(n_rows, n_cols, figsize=figsize, sharex=True, squeeze=False)
-    for ax in list(axes.flat)[len(panels):]:
-        ax.set_visible(False)
+    if two_by_two:
+        fig, grid = plt.subplots(2, 2, figsize=(12.8, 12), sharex=True, squeeze=False)
+        axes = list(grid.flat)
+    else:
+        n_rows = (len(panels) + 2) // 3
+        fig, grid = plt.subplots(n_rows, 3, figsize=(14, 4 * n_rows + (n_rows == 1)),
+                                 sharex=True, squeeze=False)
+        axes = list(grid.flat)[:len(panels)]
+        for ax in list(grid.flat)[len(panels):]:
+            ax.set_visible(False)
 
-    for ax, letter, (method, title) in zip(axes.flat, "abcdef", panels):
-        ax.set_title(f"({letter}) {title}", loc="left")
+    for ax, letter, (method, title) in zip(axes, "abcdef", panels):
+        ax.set_title(f"({letter}) {title}", loc="left", fontsize=20)
         key = f"{method}_net" if net and method in DEFAULT_EVAL_METHODS else method
         frame = summaries.get(key)
         if frame is None:
@@ -1926,6 +2051,7 @@ def plot_evaluation_panels(
         ax.axhline(0, color="#C1121F", linestyle="--", linewidth=1.0, alpha=0.85, zorder=1)
         ax.set_xticks(ticks)
         ax.xaxis.set_major_formatter(ticker.FuncFormatter(_x_tick_formatter(sweep)))
+        ax.tick_params(axis="both", labelsize=15)
         if len(ticks) > 8:
             ax.tick_params(axis="x", labelrotation=45)
         ax.yaxis.set_major_locator(ticker.MaxNLocator(nbins=5))
@@ -1934,13 +2060,10 @@ def plot_evaluation_panels(
         sns.despine(ax=ax)
 
     labels = ordered_labels(list(legend_handles))
-    fig.suptitle(plot_title, fontweight="bold")
-    fig.supylabel("DAS improvement ratio (%)", fontweight="bold", x=0.012)
-    # Reserve room for each additional row of comparators.
-    legend_cols = 3 if vertical else 5
-    xlabel_y = 0.100 + 0.032 * (max(0, len(labels) - 1) // legend_cols)
-    fig.supxlabel(sweep.x_label, fontweight="bold", y=xlabel_y)
-    fig.legend(
+    fig.suptitle(plot_title, fontsize=24, fontweight="bold")
+    fig.supylabel("DAS improvement ratio (%)", fontsize=19, fontweight="bold", x=0.012)
+    legend_cols = 5
+    legend = fig.legend(
         [legend_handles[label] for label in labels],
         labels,
         loc="lower center",
@@ -1949,6 +2072,13 @@ def plot_evaluation_panels(
         frameon=False,
         title="Comparator",
     )
+    if two_by_two:
+        # Keep a fixed gap above the legend even when its row count changes.
+        legend_top = legend.get_window_extent().transformed(fig.transFigure.inverted()).y1
+        xlabel_y = legend_top + 10 / (72 * fig.get_figheight())
+    else:
+        xlabel_y = 0.100 + 0.032 * (max(0, len(labels) - 1) // legend_cols)
+    fig.supxlabel(sweep.x_label, fontsize=19, fontweight="bold", y=xlabel_y)
     _save_fig(fig, fig_dir, out_stem, layout_rect=(0.025, xlabel_y + 0.01, 1, 1))
 
 
@@ -1973,12 +2103,14 @@ def _run_improvement_plots(
     das_algo: str = DAST_ALGO,
     filter_outliers: bool,
     outlier_method: str,
+    trim_per_tail: int = 1,
     n_std: float,
     iqr_k: float,
     eval_methods: list[str] | None = None,
     file_eval_names: dict[str, str] | None = None,
     offline_net: bool = False,
     separate_figures: bool = True,
+    min_sims: int = 1,
 ) -> dict[str, pd.DataFrame]:
     summaries = {}
     methods = eval_methods or DEFAULT_EVAL_METHODS
@@ -1991,6 +2123,7 @@ def _run_improvement_plots(
                 das_algo=das_algo,
                 filter_outliers=filter_outliers,
                 outlier_method=outlier_method,
+                trim_per_tail=trim_per_tail,
                 n_std=n_std,
                 iqr_k=iqr_k,
             )
@@ -2000,8 +2133,10 @@ def _run_improvement_plots(
                 baselines,
                 ev,
                 das_algo=das_algo,
+                min_sims=min_sims,
                 filter_outliers=filter_outliers,
                 outlier_method=outlier_method,
+                trim_per_tail=trim_per_tail,
                 n_std=n_std,
                 iqr_k=iqr_k,
             )
@@ -2043,11 +2178,13 @@ def _run_advantage_plots(
     das_algo: str = DAST_ALGO,
     filter_outliers: bool,
     outlier_method: str,
+    trim_per_tail: int = 1,
     n_std: float,
     iqr_k: float,
     stz_variants=STZ_VARIANTS,
     net_stz: bool = False,
     separate_figures: bool = True,
+    min_sims: int = 1,
 ) -> dict[str, pd.DataFrame]:
     summaries = {}
     for stz_key, stz_fn in stz_variants:
@@ -2055,10 +2192,12 @@ def _run_advantage_plots(
             experiments,
             baselines,
             stz_fn=stz_fn,
+            min_sims=min_sims,
             net_stz=net_stz,
             das_algo=das_algo,
             filter_outliers=filter_outliers,
             outlier_method=outlier_method,
+            trim_per_tail=trim_per_tail,
             n_std=n_std,
             iqr_k=iqr_k,
         )
@@ -2099,12 +2238,15 @@ def _run_treatment_cost_plots(
     das_algo: str = DAST_ALGO,
     filter_outliers: bool,
     outlier_method: str,
+    trim_per_tail: int = 1,
     n_std: float,
     iqr_k: float,
+    panels=EVAL_PANELS,
 ) -> None:
     """Plot all cost points into gross/ and net/ (evaluation-type subdirs only)."""
     gross_dir = fig_dir / "gross"
     net_dir = fig_dir / "net"
+    methods = {method for method, _ in panels}
 
     # Remove legacy root-level trend figures from older plot_trend versions.
     for pattern in ("trend_treatment_cost_*.png", "trend_treatment_cost_*.pdf"):
@@ -2124,8 +2266,10 @@ def _run_treatment_cost_plots(
         das_algo=das_algo,
         filter_outliers=filter_outliers,
         outlier_method=outlier_method,
+        trim_per_tail=trim_per_tail,
         n_std=n_std,
         iqr_k=iqr_k,
+        eval_methods=[method for method in DEFAULT_EVAL_METHODS if method in methods],
         separate_figures=False,
     )
     gross_stz = _run_advantage_plots(
@@ -2139,9 +2283,11 @@ def _run_treatment_cost_plots(
         das_algo=das_algo,
         filter_outliers=filter_outliers,
         outlier_method=outlier_method,
+        trim_per_tail=trim_per_tail,
         n_std=n_std,
         iqr_k=iqr_k,
         separate_figures=False,
+        stz_variants=tuple((key, fn) for key, fn in STZ_VARIANTS if key in methods),
     )
     panel_stem = f"treatment_cost_{slug}_gross_panels"
     plot_evaluation_panels(
@@ -2150,6 +2296,7 @@ def _run_treatment_cost_plots(
         plot_title=f"{plot_title} (gross)",
         fig_dir=gross_dir,
         out_stem=panel_stem,
+        panels=panels,
     )
     if gross_ope or gross_stz:
         remove_single_evaluation_figures(gross_dir / f"{panel_stem}.pdf")
@@ -2166,9 +2313,10 @@ def _run_treatment_cost_plots(
         das_algo=das_algo,
         filter_outliers=filter_outliers,
         outlier_method=outlier_method,
+        trim_per_tail=trim_per_tail,
         n_std=n_std,
         iqr_k=iqr_k,
-        eval_methods=OPE_NET_EVAL_METHODS,
+        eval_methods=[method for method in OPE_NET_EVAL_METHODS if OPE_NET_FILE_NAMES[method] in methods],
         file_eval_names=OPE_NET_FILE_NAMES,
         offline_net=True,
         separate_figures=False,
@@ -2184,9 +2332,10 @@ def _run_treatment_cost_plots(
         das_algo=das_algo,
         filter_outliers=filter_outliers,
         outlier_method=outlier_method,
+        trim_per_tail=trim_per_tail,
         n_std=n_std,
         iqr_k=iqr_k,
-        stz_variants=STZ_NET_VARIANTS,
+        stz_variants=tuple((key, fn) for key, fn in STZ_NET_VARIANTS if key in methods),
         net_stz=True,
         separate_figures=False,
     )
@@ -2198,6 +2347,7 @@ def _run_treatment_cost_plots(
         fig_dir=net_dir,
         out_stem=panel_stem,
         net=True,
+        panels=panels,
     )
     if net_ope or net_stz:
         remove_single_evaluation_figures(net_dir / f"{panel_stem}.pdf")
@@ -2215,6 +2365,7 @@ def _run_net_profit_plots(
     das_algo: str = DAST_ALGO,
     filter_outliers: bool,
     outlier_method: str,
+    trim_per_tail: int = 1,
     n_std: float,
     iqr_k: float,
 ) -> None:
@@ -2224,6 +2375,7 @@ def _run_net_profit_plots(
         das_algo=das_algo,
         filter_outliers=filter_outliers,
         outlier_method=outlier_method,
+        trim_per_tail=trim_per_tail,
         n_std=n_std,
         iqr_k=iqr_k,
     )
@@ -2258,6 +2410,7 @@ def _run_treatment_rate_plots(
     das_algo: str = DAST_ALGO,
     filter_outliers: bool,
     outlier_method: str,
+    trim_per_tail: int = 1,
     n_std: float,
     iqr_k: float,
 ) -> None:
@@ -2267,6 +2420,7 @@ def _run_treatment_rate_plots(
         algos,
         filter_outliers=filter_outliers,
         outlier_method=outlier_method,
+        trim_per_tail=trim_per_tail,
         n_std=n_std,
         iqr_k=iqr_k,
     )
@@ -2289,8 +2443,8 @@ def _run_treatment_rate_plots(
     )
 
 
-def _ensure_implementation_data(experiments: list[dict]) -> int:
-    n_merged = merge_stz_sidecars(experiments)
+def _ensure_implementation_data(experiments: list[dict], *, load_pkl=_pkl_load) -> int:
+    n_merged = merge_stz_sidecars(experiments, load_pkl=load_pkl)
     if n_merged:
         print(f"Merged implementation data from STZ sidecars: {n_merged} runs")
     return sum(
@@ -2332,12 +2486,12 @@ def main() -> None:
 
     params0, sweep = assert_consistent_experiment_meta(experiments, sweep_kind)
 
-    if metric != "improvement" or params0.get("target_col") == "conversion":
+    if metric != "improvement" or params0.get("target_col") in RATE_LABELS:
         n_impl = _ensure_implementation_data(experiments)
     else:
         n_impl = 0
     if metric in ("improvement", "advantage", "both", "treatment_cost"):
-        plot_conversion_ranks(experiments, fig_dir / "estimated_conversion_rank.pdf", sweep_kind)
+        plot_outcome_rate_ranks(experiments, fig_dir, sweep_kind, trim_per_tail=args.remove_extreme)
     print_incomplete_pkl_warning(incomplete_pkls, experiments, args.min_sims)
     for ref, baselines, title in das_comparisons(experiments):
         _plot_comparison(args, experiments, sweep, metric, exp_dir, fig_dir, title, ref, baselines, n_impl)
@@ -2365,12 +2519,15 @@ def _plot_comparison(args, experiments, sweep, metric, exp_dir, fig_dir, plot_ti
     print(f"Metric: {metric}")
 
     slug = comparison_slug(params0, das_algo)
-    filter_outliers = args.outlier_filter
-    outlier_method = str(args.outlier_method)
+    trim_per_tail = args.remove_extreme
+    filter_outliers = args.outlier_filter or trim_per_tail > 0
+    outlier_method = "trim" if args.remove_extreme else args.outlier_method
     n_std = float(args.outlier_n_std)
     iqr_k = float(args.outlier_iqr_k)
     if filter_outliers:
-        if outlier_method == "iqr":
+        if outlier_method == "trim":
+            print(f"Outlier filter: {describe_tail_trim(trim_per_tail)}")
+        elif outlier_method == "iqr":
             print(
                 "Outlier filter: "
                 f"IQR {iqr_k:g}× per (sweep point, comparator); "
@@ -2399,6 +2556,7 @@ def _plot_comparison(args, experiments, sweep, metric, exp_dir, fig_dir, plot_ti
             das_algo=das_algo,
             filter_outliers=filter_outliers,
             outlier_method=outlier_method,
+            trim_per_tail=trim_per_tail,
             n_std=n_std,
             iqr_k=iqr_k,
         )
@@ -2422,6 +2580,7 @@ def _plot_comparison(args, experiments, sweep, metric, exp_dir, fig_dir, plot_ti
             das_algo=das_algo,
             filter_outliers=filter_outliers,
             outlier_method=outlier_method,
+            trim_per_tail=trim_per_tail,
             n_std=n_std,
             iqr_k=iqr_k,
         )
@@ -2455,6 +2614,7 @@ def _plot_comparison(args, experiments, sweep, metric, exp_dir, fig_dir, plot_ti
                     das_algo=das_algo,
                     filter_outliers=filter_outliers,
                     outlier_method=outlier_method,
+                    trim_per_tail=trim_per_tail,
                     n_std=n_std,
                     iqr_k=iqr_k,
                 )
@@ -2471,6 +2631,7 @@ def _plot_comparison(args, experiments, sweep, metric, exp_dir, fig_dir, plot_ti
                     das_algo=das_algo,
                     filter_outliers=filter_outliers,
                     outlier_method=outlier_method,
+                    trim_per_tail=trim_per_tail,
                     n_std=n_std,
                     iqr_k=iqr_k,
                 )
@@ -2497,6 +2658,7 @@ def _plot_comparison(args, experiments, sweep, metric, exp_dir, fig_dir, plot_ti
                 das_algo=das_algo,
                 filter_outliers=filter_outliers,
                 outlier_method=outlier_method,
+                trim_per_tail=trim_per_tail,
                 n_std=n_std,
                 iqr_k=iqr_k,
             )

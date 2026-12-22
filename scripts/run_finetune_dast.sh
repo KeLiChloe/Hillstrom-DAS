@@ -4,14 +4,19 @@
 #
 # Usage:
 #   ./scripts/run_finetune_dast.sh
-#       → all targets under all datasets × μ types present in each hparams JSON
+#       → all Hillstrom and Criteo targets × μ types present in each hparams JSON
+#   DATASET=lazada ./scripts/run_finetune_dast.sh
+#       → randomized test pool, target=response
 #   DATASET=hillstrom ./scripts/run_finetune_dast.sh
 #   DATASET=hillstrom TARGET=conversion ./scripts/run_finetune_dast.sh
 #   MU_MODEL_TYPE=lightgbm_reg ./scripts/run_finetune_dast.sh
 #   MU_MODEL_TYPES="lightgbm_reg mlp_reg" ./scripts/run_finetune_dast.sh
+#   DATASET=hillstrom TARGET=conversion MU_MODEL_TYPE=lightgbm_reg \
+#       TUNE=logistic_action ./scripts/run_finetune_dast.sh
 #
 # Optional: VALUE_TYPE LEAF_GRID ACTION_METHOD SEED N_FOLDS_DAMS
-# Tuning only: Hillstrom 20% (12,800), Criteo 10% of sklift percent10 (139,796).
+# LOGISTIC_C_GRID defaults to 0.01,0.1,1 in logistic_action mode.
+# Tuning pools: Hillstrom 12,800; Criteo 139,796; Lazada randomized test 36,333.
 set -euo pipefail
 
 # Always run from repo root (this file lives in scripts/).
@@ -26,6 +31,15 @@ ACTION_METHOD="${ACTION_METHOD:-diff_in_means}"
 TREATMENT_COST="${TREATMENT_COST:-0}"
 SEED="${SEED:-42}"
 N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
+TUNE="${TUNE:-dast}"
+case "$TUNE" in
+    dast) tuning_args=(--leaf_grid "$LEAF_GRID") ;;
+    logistic_action)
+        ACTION_METHOD=logistic
+        tuning_args=(--logistic-action-only --logistic-c-grid "${LOGISTIC_C_GRID:-0.01,0.1,1}")
+        ;;
+    *) echo "[finetune_dast] unknown TUNE=$TUNE (expected dast or logistic_action)" >&2; exit 2 ;;
+esac
 
 ALL_DATASETS=(hillstrom criteo)
 
@@ -44,6 +58,7 @@ targets_for_dataset() {
     case "$1" in
         hillstrom) echo conversion visit spend ;;
         criteo) echo conversion visit ;;
+        lazada) echo response ;;
         *)
             echo "[finetune_dast] unknown DATASET=$1" >&2
             return 1
@@ -104,12 +119,16 @@ else
 fi
 
 echo "[finetune_dast] pairs=${PAIRS_LIST[*]}"
-echo "[finetune_dast] requested_mu=${MU_REQUESTED[*]} action=${ACTION_METHOD}"
+echo "[finetune_dast] requested_mu=${MU_REQUESTED[*]} tune=${TUNE} action=${ACTION_METHOD}"
 
 fail_count=0
 for pair in "${PAIRS_LIST[@]}"; do
     DATASET="${pair%%:*}"
     TARGET="${pair#*:}"
+    if [[ "$TUNE" == logistic_action && "$TARGET" == spend ]]; then
+        echo "[finetune_dast] SKIP ${DATASET}/${TARGET}: Logistic action tuning requires a binary outcome"
+        continue
+    fi
     hparams_path="hparams_separate/${DATASET}/${TARGET}.json"
 
     if [[ ! -f "${hparams_path}" ]]; then
@@ -178,7 +197,7 @@ for pair in "${PAIRS_LIST[@]}"; do
             --action_method "${ACTION_METHOD}" \
             --treatment_cost "${TREATMENT_COST}" \
             --seed "${SEED}" \
-            --n_folds_dams "${N_FOLDS_DAMS}" --leaf_grid "$LEAF_GRID"
+            --n_folds_dams "${N_FOLDS_DAMS}" "${tuning_args[@]}"
         then
             echo "[finetune_dast] DONE  ${DATASET}/${TARGET} μ=${MU_MODEL_TYPE}"
         else

@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import fcntl
+from contextlib import contextmanager
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from cohort_split import validate_tuning_partition
@@ -195,6 +198,74 @@ def selection_key(mu_model_type, treatment_cost):
     return f"{mu_model_type}|cost={normalize_treatment_cost(treatment_cost):g}"
 
 
+def policytree_cost_key(treatment_cost):
+    return f"cost={normalize_treatment_cost(treatment_cost):g}"
+
+
+def mst_config_key(mu_model_type, action_method, treatment_cost):
+    return f"fixed|{mu_model_type}|{action_method}|{policytree_cost_key(treatment_cost)}"
+
+
+def load_mst_config(path, key):
+    payload = load_hparams_payload(path) or {}
+    entry = payload.get("mst", {}).get(key)
+    if entry is None:
+        raise KeyError(
+            f"{path}: missing MST parameters for {key!r}. "
+            "Run finetune_mst.py with matching settings first."
+        )
+    config = {name: entry.get(name) for name in ("max_depth", "min_leaf_size")}
+    for name, value in config.items():
+        if type(value) is not int or value < 1:
+            raise ValueError(f"{path}: invalid MST {name}")
+    return config
+
+
+def load_policytree_config(path, treatment_cost):
+    from policytree import DEFAULT_POLICYTREE_CONFIG
+
+    payload = load_hparams_payload(path) or {}
+    key = policytree_cost_key(treatment_cost)
+    entry = payload.get("policytree", {}).get(key)
+    if entry is None:
+        raise KeyError(
+            f"{path}: missing Policy Tree parameters for {key!r}. "
+            "Run finetune_policytree.py with matching dataset, target and treatment cost first."
+        )
+    config = {name: entry[name] for name in DEFAULT_POLICYTREE_CONFIG}
+    for name in ("depth", "split_step", "min_node_size"):
+        if type(config[name]) is not int or config[name] < 1:
+            raise ValueError(f"{path}: invalid Policy Tree {name}")
+    search_depth = config["search_depth"]
+    if search_depth is not None and (type(search_depth) is not int or not 1 <= search_depth < config["depth"]):
+        raise ValueError(f"{path}: invalid Policy Tree search_depth")
+    return config
+
+
+def logistic_action_key(mu_model_type, value_type_dast, value_type_dams, treatment_cost,
+                        min_leaf_size, n_folds, M_candidates):
+    base = dast_config_key(mu_model_type=mu_model_type, value_type_dast=value_type_dast,
+                           value_type_dams=value_type_dams, treatment_cost=treatment_cost)
+    segments = ",".join(map(str, M_candidates))
+    return f"{base}|leaf={min_leaf_size}|folds={n_folds}|M={segments}"
+
+
+def load_logistic_action_c(path, key):
+    from math import isfinite
+
+    payload = load_hparams_payload(path) or {}
+    entry = payload.get("logistic_action", {}).get(key)
+    if entry is None:
+        raise KeyError(
+            f"{path}: missing Logistic action C for {key!r}. "
+            "Run finetune_dast.py --logistic-action-only with matching settings first."
+        )
+    c = float(entry["C"])
+    if not isfinite(c) or c <= 0:
+        raise ValueError(f"{path}: invalid Logistic action C for {key}")
+    return c
+
+
 def selected_value_type(dataset, target, mu_model_type, treatment_cost, explicit_path=None):
     """Resolve the winning value type before looking up its matching leaf size."""
     path = explicit_path or default_mu_hparams_path(dataset, target)
@@ -217,12 +288,27 @@ load_mu_hparams_payload = load_hparams_payload
 
 
 def save_hparams_payload(path: str | Path, payload: dict) -> Path:
-    path = Path(path)
+    path = Path(path).resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2, sort_keys=True)
-        f.write("\n")
-    return path.resolve()
+    with TemporaryDirectory(dir=path.parent, prefix=".hparams-") as directory:
+        temporary = Path(directory) / path.name
+        with temporary.open("w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2, sort_keys=True)
+            f.write("\n")
+        temporary.replace(path)
+    return path
+
+
+@contextmanager
+def edit_hparams_payload(path: str | Path):
+    """Serialize a read/modify/write update without locking during model fitting."""
+    path = Path(path).resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.with_name(f".{path.name}.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        payload = load_hparams_payload(path) or {}
+        yield payload
+        save_hparams_payload(path, payload)
 
 
 def merge_hparams_payload(existing: dict | None, updates: dict) -> dict:
