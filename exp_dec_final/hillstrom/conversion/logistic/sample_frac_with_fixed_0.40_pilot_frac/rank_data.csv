@@ -1,0 +1,113 @@
+figure_stem,algorithm,algorithm_label,row_order,evaluation_method,sample_frac,sample_size,mean_rank
+mean_rank_sample_frac,uniform_mens_email,All Men's Email,1,dr,,,1.1666666666666667
+mean_rank_sample_frac,s_learner,S-Learner,2,dr,,,1.8333333333333333
+mean_rank_sample_frac,t_learner,T-Learner,3,dr,,,3.0
+mean_rank_sample_frac,dast-logistic-action,DAS (Logistic),4,dr,,,5.166666666666667
+mean_rank_sample_frac,dast-dr-action,DAS (DR),5,dr,,,5.0
+mean_rank_sample_frac,dast-dim-action,DAS (DiM),6,dr,,,5.833333333333333
+mean_rank_sample_frac,mst,MST,7,dr,,,6.333333333333333
+mean_rank_sample_frac,x_learner,X-Learner,8,dr,,,7.666666666666667
+mean_rank_sample_frac,clr,CLR,9,dr,,,9.666666666666666
+mean_rank_sample_frac,policytree,Policy Tree,10,dr,,,10.0
+mean_rank_sample_frac,gmm,GMM,11,dr,,,11.0
+mean_rank_sample_frac,kmeans,K-Means,12,dr,,,11.333333333333334
+mean_rank_sample_frac,dr_learner,DR-Learner,13,dr,,,13.0
+mean_rank_sample_frac,causal_forest_1000,Causal Forest,14,dr,,,14.0
+mean_rank_sample_frac,uniform_womens_email,All Women's Email,15,dr,,,15.0
+mean_rank_sample_frac,uniform_no_email,No Email,16,dr,,,16.0
+mean_rank_sample_frac,uniform_mens_email,All Men's Email,1,ipw,,,1.1666666666666667
+mean_rank_sample_frac,s_learner,S-Learner,2,ipw,,,1.8333333333333333
+mean_rank_sample_frac,t_learner,T-Learner,3,ipw,,,3.0
+mean_rank_sample_frac,dast-logistic-action,DAS (Logistic),4,ipw,,,5.166666666666667
+mean_rank_sample_frac,dast-dr-action,DAS (DR),5,ipw,,,5.0
+mean_rank_sample_frac,dast-dim-action,DAS (DiM),6,ipw,,,5.833333333333333
+mean_rank_sample_frac,mst,MST,7,ipw,,,6.333333333333333
+mean_rank_sample_frac,x_learner,X-Learner,8,ipw,,,7.666666666666667
+mean_rank_sample_frac,clr,CLR,9,ipw,,,9.666666666666666
+mean_rank_sample_frac,policytree,Policy Tree,10,ipw,,,10.0
+mean_rank_sample_frac,gmm,GMM,11,ipw,,,11.0
+mean_rank_sample_frac,kmeans,K-Means,12,ipw,,,11.333333333333334
+mean_rank_sample_frac,dr_learner,DR-Learner,13,ipw,,,13.0
+mean_rank_sample_frac,causal_forest_1000,Causal Forest,14,ipw,,,14.0
+mean_rank_sample_frac,uniform_womens_email,All Women's Email,15,ipw,,,15.0
+mean_rank_sample_frac,uniform_no_email,No Email,16,ipw,,,16.0
+mean_rank_sample_frac,uniform_mens_email,All Men's Email,1,stz_vr,,,1.1666666666666667
+mean_rank_sample_frac,s_learner,S-Learner,2,stz_vr,,,1.8333333333333333
+mean_rank_sample_frac,t_learner,T-Learner,3,stz_vr,,,3.0
+mean_rank_sample_frac,dast-logistic-action,DAS (Logistic),4,stz_vr,,,5.166666666666667
+mean_rank_sample_frac,dast-dr-action,DAS (DR),5,stz_vr,,,5.0
+mean_rank_sample_frac,dast-dim-action,DAS (DiM),6,stz_vr,,,5.833333333333333
+mean_rank_sample_frac,mst,MST,7,stz_vr,,,6.333333333333333
+mean_rank_sample_frac,x_learner,X-Learner,8,stz_vr,,,7.666666666666667
+mean_rank_sample_frac,clr,CLR,9,stz_vr,,,9.666666666666666
+mean_rank_sample_frac,policytree,Policy Tree,10,stz_vr,,,10.0
+mean_rank_sample_frac,gmm,GMM,11,stz_vr,,,11.0
+mean_rank_sample_frac,kmeans,K-Means,12,stz_vr,,,11.333333333333334
+mean_rank_sample_frac,dr_learner,DR-Learner,13,stz_vr,,,13.0
+mean_rank_sample_frac,causal_forest_1000,Causal Forest,14,stz_vr,,,14.0
+mean_rank_sample_frac,uniform_womens_email,All Women's Email,15,stz_vr,,,15.0
+mean_rank_sample_frac,uniform_no_email,No Email,16,stz_vr,,,16.0
+mean_rank_sample_frac,uniform_mens_email,All Men's Email,1,dm,,,2.8333333333333335
+mean_rank_sample_frac,s_learner,S-Learner,2,dm,,,2.1666666666666665
+mean_rank_sample_frac,t_learner,T-Learner,3,dm,,,1.0
+mean_rank_sample_frac,dast-logistic-action,DAS (Logistic),4,dm,,,5.5
+mean_rank_sample_frac,dast-dr-action,DAS (DR),5,dm,,,6.333333333333333
+mean_rank_sample_frac,dast-dim-action,DAS (DiM),6,dm,,,6.166666666666667
+mean_rank_sample_frac,mst,MST,7,dm,,,8.0
+mean_rank_sample_frac,x_learner,X-Learner,8,dm,,,4.0
+mean_rank_sample_frac,clr,CLR,9,dm,,,11.666666666666666
+mean_rank_sample_frac,policytree,Policy Tree,10,dm,,,12.333333333333334
+mean_rank_sample_frac,gmm,GMM,11,dm,,,11.333333333333334
+mean_rank_sample_frac,kmeans,K-Means,12,dm,,,10.666666666666666
+mean_rank_sample_frac,dr_learner,DR-Learner,13,dm,,,9.0
+mean_rank_sample_frac,causal_forest_1000,Causal Forest,14,dm,,,14.0
+mean_rank_sample_frac,uniform_womens_email,All Women's Email,15,dm,,,15.0
+mean_rank_sample_frac,uniform_no_email,No Email,16,dm,,,16.0
+mean_rank_sample_frac_by_sample_size,uniform_mens_email,All Men's Email,1,average_over_methods,0.5,25600,1.5
+mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,2,average_over_methods,0.5,25600,2.0
+mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,3,average_over_methods,0.5,25600,2.5
+mean_rank_sample_frac_by_sample_size,dast-logistic-action,DAS (Logistic),4,average_over_methods,0.5,25600,6.25
+mean_rank_sample_frac_by_sample_size,dast-dr-action,DAS (DR),5,average_over_methods,0.5,25600,5.5
+mean_rank_sample_frac_by_sample_size,dast-dim-action,DAS (DiM),6,average_over_methods,0.5,25600,6.25
+mean_rank_sample_frac_by_sample_size,mst,MST,7,average_over_methods,0.5,25600,5.0
+mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,8,average_over_methods,0.5,25600,7.0
+mean_rank_sample_frac_by_sample_size,clr,CLR,9,average_over_methods,0.5,25600,10.5
+mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,10,average_over_methods,0.5,25600,10.0
+mean_rank_sample_frac_by_sample_size,gmm,GMM,11,average_over_methods,0.5,25600,11.0
+mean_rank_sample_frac_by_sample_size,kmeans,K-Means,12,average_over_methods,0.5,25600,11.5
+mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,13,average_over_methods,0.5,25600,12.0
+mean_rank_sample_frac_by_sample_size,causal_forest_1000,Causal Forest,14,average_over_methods,0.5,25600,14.0
+mean_rank_sample_frac_by_sample_size,uniform_womens_email,All Women's Email,15,average_over_methods,0.5,25600,15.0
+mean_rank_sample_frac_by_sample_size,uniform_no_email,No Email,16,average_over_methods,0.5,25600,16.0
+mean_rank_sample_frac_by_sample_size,uniform_mens_email,All Men's Email,1,average_over_methods,0.75,38400,1.5
+mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,2,average_over_methods,0.75,38400,2.0
+mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,3,average_over_methods,0.75,38400,2.5
+mean_rank_sample_frac_by_sample_size,dast-logistic-action,DAS (Logistic),4,average_over_methods,0.75,38400,4.25
+mean_rank_sample_frac_by_sample_size,dast-dr-action,DAS (DR),5,average_over_methods,0.75,38400,5.25
+mean_rank_sample_frac_by_sample_size,dast-dim-action,DAS (DiM),6,average_over_methods,0.75,38400,6.25
+mean_rank_sample_frac_by_sample_size,mst,MST,7,average_over_methods,0.75,38400,7.25
+mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,8,average_over_methods,0.75,38400,7.0
+mean_rank_sample_frac_by_sample_size,clr,CLR,9,average_over_methods,0.75,38400,10.75
+mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,10,average_over_methods,0.75,38400,9.5
+mean_rank_sample_frac_by_sample_size,gmm,GMM,11,average_over_methods,0.75,38400,12.0
+mean_rank_sample_frac_by_sample_size,kmeans,K-Means,12,average_over_methods,0.75,38400,10.75
+mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,13,average_over_methods,0.75,38400,12.0
+mean_rank_sample_frac_by_sample_size,causal_forest_1000,Causal Forest,14,average_over_methods,0.75,38400,14.0
+mean_rank_sample_frac_by_sample_size,uniform_womens_email,All Women's Email,15,average_over_methods,0.75,38400,15.0
+mean_rank_sample_frac_by_sample_size,uniform_no_email,No Email,16,average_over_methods,0.75,38400,16.0
+mean_rank_sample_frac_by_sample_size,uniform_mens_email,All Men's Email,1,average_over_methods,1.0,51200,1.75
+mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,2,average_over_methods,1.0,51200,1.75
+mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,3,average_over_methods,1.0,51200,2.5
+mean_rank_sample_frac_by_sample_size,dast-logistic-action,DAS (Logistic),4,average_over_methods,1.0,51200,5.25
+mean_rank_sample_frac_by_sample_size,dast-dr-action,DAS (DR),5,average_over_methods,1.0,51200,5.25
+mean_rank_sample_frac_by_sample_size,dast-dim-action,DAS (DiM),6,average_over_methods,1.0,51200,5.25
+mean_rank_sample_frac_by_sample_size,mst,MST,7,average_over_methods,1.0,51200,8.0
+mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,8,average_over_methods,1.0,51200,6.25
+mean_rank_sample_frac_by_sample_size,clr,CLR,9,average_over_methods,1.0,51200,9.25
+mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,10,average_over_methods,1.0,51200,12.25
+mean_rank_sample_frac_by_sample_size,gmm,GMM,11,average_over_methods,1.0,51200,10.25
+mean_rank_sample_frac_by_sample_size,kmeans,K-Means,12,average_over_methods,1.0,51200,11.25
+mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,13,average_over_methods,1.0,51200,12.0
+mean_rank_sample_frac_by_sample_size,causal_forest_1000,Causal Forest,14,average_over_methods,1.0,51200,14.0
+mean_rank_sample_frac_by_sample_size,uniform_womens_email,All Women's Email,15,average_over_methods,1.0,51200,15.0
+mean_rank_sample_frac_by_sample_size,uniform_no_email,No Email,16,average_over_methods,1.0,51200,16.0

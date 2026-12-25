@@ -3,14 +3,14 @@ Trend plot across experiment pickles. Outputs PDFs + one combined plot_data.csv 
 Summary CSVs can be replotted without pickles using analysis/plot_from_csv.py.
 
 Metrics (--metric):
-  improvement   DAS_improvement_ratio from OPE scalars (dual_dr, ipw, dm).
+  improvement   DAS_improvement_ratio from OPE scalars (dr, ipw, dm).
   advantage     DAS_advantage_ratio via STZ / STZ-VR (needs *_stz.pkl).
   both          improvement + advantage (default for sample/pilot sweeps).
   net_profit    DAS net-profit improvement vs comparators (needs *_stz.pkl).
   treatment_rate  Absolute treatment rate per algorithm (needs *_stz.pkl).
 
 Treatment-cost sweeps (default when --metric omitted):
-  gross/  dm + dr (AIPW) + dual_dr + ipw + stz + stz_vr  (all cost points).
+  gross/  dm + dr (AIPW) + ipw + stz + stz_vr  (all cost points).
   net/    net OPE + net STZ  (all cost points; x-axis includes c=0).
 
 Sweep axis is inferred from --exp-dir:
@@ -42,7 +42,6 @@ from das_variants import DAS_ACTIONS
 from evaluation import (
     dm_net_from_gross_dm,
     evaluate_dr_net_from_impl,
-    evaluate_dual_dr_net_from_impl,
     evaluate_ipw_net_from_impl,
 )
 
@@ -63,6 +62,7 @@ from stz import (
     net_profit_advantage,
     treatment_rate,
 )
+from improvement_ratio import das_improvement_ratio
 from plot_style import (
         PREFERRED_ORDER,
         baseline_color,
@@ -88,18 +88,16 @@ def _pkl_load(path):
 DAST_ALGO = "dast"  # algorithm compared against baselines (CI_plot.py)
 DAST_LABEL = "DAST"
 DAST_COLOR = "#EF660A99"
-DEFAULT_EVAL_METHODS = ["dual_dr", "dr", "ipw", "dm"]
+DEFAULT_EVAL_METHODS = ["dr", "ipw", "dm"]
 EVAL_PANELS = (
-    ("dual_dr", "Dual DR"),
     ("dr", "AIPW"),
     ("ipw", "IPW"),
     ("dm", "Direct Method"),
     ("stz", "STZ (Matched-Action)"),
     ("stz_vr", "STZ-VR (Matched-Action-VR)"),
 )
-OPE_NET_EVAL_METHODS = ["dual_dr_net", "dr_net", "ipw_net", "dm_net"]
+OPE_NET_EVAL_METHODS = ["dr_net", "ipw_net", "dm_net"]
 OPE_NET_FILE_NAMES = {
-    "dual_dr_net": "dual_dr",
     "dr_net": "dr",
     "ipw_net": "ipw",
     "dm_net": "dm",
@@ -107,11 +105,9 @@ OPE_NET_FILE_NAMES = {
 
 # Display names for figure titles (evaluation method).
 EVAL_METHOD_TITLE = {
-    "dual_dr": "",
     "dr": "AIPW",
     "ipw": "IPW",
     "dm": "Direct Method",
-    "dual_dr_net": "net",
     "dr_net": "AIPW (net)",
     "ipw_net": "IPW (net)",
     "dm_net": "Direct Method (net)",
@@ -274,17 +270,6 @@ def safe_get_value(run: dict, algo: str, ev: str) -> float:
         return float(v)
     except (TypeError, ValueError):
         return float("nan")
-
-
-def das_improvement_ratio(vt: float, vb: float) -> float:
-    """
-    Improvement ratio in percent.
-
-    (DAST - comparator) / comparator * 100; 0 means no improvement.
-    """
-    if not np.isfinite(vt) or not np.isfinite(vb) or abs(vb) < 1e-12:
-        return np.nan
-    return (vt - vb) / vb * 100.0
 
 
 _DEFAULT_OUTLIER_N_STD = 3.0
@@ -637,13 +622,14 @@ def print_incomplete_pkl_warning(
 
 
 def das_comparisons(experiments):
-    """Yield each DAS variant with its available comparators and display title."""
+    """Use DAS variants as references only, never as comparison baselines."""
     keys = {key for exp in experiments for run in exp["results"] for key in run}
-    for ref in (DAST_ALGO, *DAS_ACTIONS):
+    references = (DAST_ALGO, *DAS_ACTIONS)
+    comparators = [b for b in REQUESTED_BASELINES if b in keys and b not in references]
+    if not comparators:
+        return
+    for ref in references:
         if ref not in keys:
-            continue
-        comparators = [b for b in REQUESTED_BASELINES if b in keys and b != ref]
-        if not comparators:
             continue
         title = sweep_display_title(experiments)
         if ref != DAST_ALGO:
@@ -808,14 +794,33 @@ def compute_lift_records(
     return pd.DataFrame(records)
 
 
+def mean_lift_across_methods(lifts_by_method):
+    """Average method means and cluster the confidence interval by seed."""
+    means = [lifts.mean() for lifts in lifts_by_method]
+    mean = float(np.mean(means))
+    min_runs = min(map(len, lifts_by_method))
+    half_width = np.nan
+    if min_runs > 1:
+        centered = [
+            (lifts - cell_mean) / (len(means) * np.sqrt(len(lifts) * (len(lifts) - 1)))
+            for lifts, cell_mean in zip(lifts_by_method, means)
+        ]
+        contributions = pd.concat(centered, axis=1).sum(axis=1)
+        half_width = stats.t.ppf(0.975, min_runs - 1) * np.linalg.norm(contributions)
+    return mean, half_width, min_runs
+
+
 def plot_mean_evaluation_lift(experiment, comparisons, fig_dir, title, *,
                               method_specs, remove_extreme: int = 0, min_sims: int = 1):
-    """Plot mean paired lift with equal weight on all selected evaluation methods."""
+    """Plot mean paired lift with equal weight per evaluation method at one sample size."""
     methods = dict(method_specs)
-    runs = experiment["results"]
     panels = []
+    runs = experiment["results"]
+    seeds = [run["seed"] for run in runs]
+    if len(set(seeds)) != len(seeds):
+        raise ValueError("Duplicate seeds within a sample size")
     for ref, comparators, _ in comparisons:
-        groups = {}
+        groups = []
         for method in methods:
             if method == "stz_vr":
                 frame = compute_stz_records(runs, comparators, das_algo=ref, stz_fn=STZ_VR)
@@ -827,26 +832,16 @@ def plot_mean_evaluation_lift(experiment, comparisons, fig_dir, title, *,
                 frame, _ = apply_outlier_filter(
                     frame, "Lift", method="trim", group_cols=("Baseline",), trim_per_tail=remove_extreme,
                 )
-            groups[method] = {} if frame.empty else {
-                key: group.set_index("Run")["Lift"] for key, group in frame.groupby("Baseline")
-            }
+            groups.append({} if frame.empty else {
+                key: group.set_index(group["Run"].map(seeds.__getitem__))["Lift"]
+                for key, group in frame.groupby("Baseline")
+            })
         rows = {}
         for comparator in comparators:
-            if any(comparator not in group for group in groups.values()):
+            if any(comparator not in group for group in groups):
                 continue
-            lifts_by_method = [group[comparator] for group in groups.values()]
-            means = [lifts.mean() for lifts in lifts_by_method]
-            mean = np.mean(means)
-            half_width = np.nan
-            min_runs = min(map(len, lifts_by_method))
-            if min_runs > 1:
-                # The same run can contribute to multiple evaluation methods.
-                centered = [
-                    (lifts - method_mean) / (len(methods) * np.sqrt(len(lifts) * (len(lifts) - 1)))
-                    for lifts, method_mean in zip(lifts_by_method, means)
-                ]
-                contributions = pd.concat(centered, axis=1).sum(axis=1)
-                half_width = stats.t.ppf(0.975, min_runs - 1) * np.linalg.norm(contributions)
+            lifts_by_cell = [group[comparator] for group in groups]
+            mean, half_width, _ = mean_lift_across_methods(lifts_by_cell)
             rows[comparator] = (mean, half_width)
         if rows:
             panels.append((ref, rows))
@@ -854,10 +849,12 @@ def plot_mean_evaluation_lift(experiment, comparisons, fig_dir, title, *,
         return
 
     comparators = list(dict.fromkeys(comparator for _, rows in panels for comparator in rows))
+    height = max(4.6, 0.60 * len(comparators) + 2.25)
     fig, axes = plt.subplots(
         1, len(panels), sharex=True, sharey=True, squeeze=False, layout="constrained",
-        figsize=(3.8 * len(panels) + 1.8, max(3.2, 0.44 * len(comparators) + 1.7)),
+        figsize=(max(8.5, 3.8 * len(panels) + 1.8), height),
     )
+    fig.get_layout_engine().set(rect=(0, 0.025, 1, 0.975 - 1.04 / height))
     for ax, (ref, rows) in zip(axes[0], panels):
         ax.axvline(0, color="0.5", linewidth=1)
         ax.set_title(baseline_label(ref))
@@ -867,20 +864,35 @@ def plot_mean_evaluation_lift(experiment, comparisons, fig_dir, title, *,
             mean, half_width = rows[comparator]
             ax.errorbar(mean, row, xerr=half_width if np.isfinite(half_width) else None,
                         fmt="o", color=baseline_color(comparator), capsize=3)
-            ax.annotate(f"{mean:+.2f}", (mean, row), xytext=(0, 6), textcoords="offset points",
-                        ha="center", va="bottom", fontsize=8)
+            ax.annotate(f"{mean:+.2f}", (mean, row), xytext=(0, 8), textcoords="offset points",
+                        ha="center", va="bottom", fontsize=15)
         ax.grid(False, axis="y")
         ax.margins(x=0.16)
-    axes[0, 0].set_yticks(range(len(comparators)), [baseline_label(c) for c in comparators])
-    axes[0, 0].set_ylim(len(comparators) - 0.5, -0.75)
-    sample_note = f"Largest sample size: {experiment['n_cohort']:,}"
+    axes[0, 0].set_yticks(range(len(comparators)), [baseline_label(c) for c in comparators], fontsize=17)
+    axes[0, 0].set_ylim(len(comparators) - 0.5, -0.9)
+    size = experiment["n_cohort"]
     method_note = ", ".join(methods.values())
-    fig.suptitle(f"Mean improvement ratio across evaluation methods\n{title}\n"
-                 f"{sample_note} · Equal weights: {method_note}", fontsize=11)
-    fig.supxlabel("DAS improvement ratio (%)")
+    params = experiment["params"]
+    dataset, outcome = format_plot_title(params).split(" – ", 1)
+    fig.text(0.5, 1 - 0.12 / height, f"Mean DAS improvement ratio on {dataset} {outcome.lower()}",
+             ha="center", va="top", fontsize=22, fontweight="bold")
+    if model := params.get("mu_model_type"):
+        folds = params.get("mu_crossfit_folds")
+        model_note = f" ({folds}-fold cross-fit)" if folds else ""
+        fig.text(0.5, 1 - 0.49 / height, f"μ = {model}{model_note}",
+                 ha="center", va="top", fontsize=15)
+    fig.text(0.5, 1 - 0.78 / height, f"Largest sample size (N = {size:,}) · Averaged across {method_note}",
+             ha="center", va="top", fontsize=12)
+    fig.supxlabel("DAS improvement ratio (%)", fontsize=17, fontweight="bold")
+    notes = []
+    if "Partial results" in title:
+        notes.append("Partial results.")
+    if (params.get("data_split") or {}).get("includes_tuning_rows"):
+        notes.append("Full-cohort tier includes tuning rows.")
     if any(np.isfinite(ci) for _, rows in panels for _, ci in rows.values()):
-        fig.text(0.99, 0.01, "Bars show approximate 95% CIs clustered by seed.",
-                 ha="right", fontsize=7)
+        notes.append("Bars show approximate 95% CIs clustered by seed.")
+    if notes:
+        fig.text(0.99, 0.01, " ".join(notes), ha="right", fontsize=8)
     output = fig_dir / "mean_improvement_ratio_across_methods.pdf"
     fig.savefig(output, facecolor="white", bbox_inches="tight")
     plt.close(fig)
@@ -904,12 +916,6 @@ def compute_net_ope_value(
     if impl is None:
         return float("nan")
     try:
-        if method == "dual_dr_net":
-            if impl.get("Gamma") is None:
-                return float("nan")
-            return float(
-                evaluate_dual_dr_net_from_impl(impl, algo, c)["value_mean"]
-            )
         if method == "dr_net":
             if impl.get("mu_impl") is None:
                 return float("nan")
@@ -1707,7 +1713,7 @@ def plot_trend(
     n_sims: int,
     out_stem: str,
     fig_dir: Path,
-    eval_method: str = "dual_dr",
+    eval_method: str = "dr",
 ) -> None:
     labels = ordered_labels(stats_df["Baseline_Label"].unique().tolist())
     x_vals = sorted(stats_df["x_value"].unique())
@@ -1936,7 +1942,7 @@ def parse_args() -> argparse.Namespace:
             "treatment_rate",
         ],
         help=(
-            "improvement: OPE lift (dual_dr, ipw, dm). "
+            "improvement: OPE lift (dr, ipw, dm). "
             "advantage: STZ / STZ-VR (needs *_stz.pkl). "
             "both: improvement + advantage (default for sample/pilot sweeps). "
             "net_profit / treatment_rate: cost-aware metrics (needs *_stz.pkl). "
@@ -2010,6 +2016,7 @@ def plot_evaluation_panels(
     net: bool = False,
     panels: tuple[tuple[str, str], ...] = EVAL_PANELS,
     two_by_two: bool = False,
+    large_legend: bool = False,
 ) -> None:
     """Draw the evaluation methods for a sweep on one page."""
     if not summaries:
@@ -2061,8 +2068,9 @@ def plot_evaluation_panels(
 
     labels = ordered_labels(list(legend_handles))
     fig.suptitle(plot_title, fontsize=24, fontweight="bold")
-    fig.supylabel("DAS improvement ratio (%)", fontsize=19, fontweight="bold", x=0.012)
-    legend_cols = 5
+    fig.supylabel("DAS improvement ratio (%)", fontsize=19, fontweight="bold",
+                  x=0.035 if large_legend else 0.012)
+    legend_cols = max(1, (len(labels) + 2) // 3) if large_legend else 5
     legend = fig.legend(
         [legend_handles[label] for label in labels],
         labels,
@@ -2071,6 +2079,8 @@ def plot_evaluation_panels(
         ncol=legend_cols,
         frameon=False,
         title="Comparator",
+        fontsize=15 if large_legend else None,
+        title_fontsize=16 if large_legend else None,
     )
     if two_by_two:
         # Keep a fixed gap above the legend even when its row count changes.
@@ -2079,7 +2089,8 @@ def plot_evaluation_panels(
     else:
         xlabel_y = 0.100 + 0.032 * (max(0, len(labels) - 1) // legend_cols)
     fig.supxlabel(sweep.x_label, fontsize=19, fontweight="bold", y=xlabel_y)
-    _save_fig(fig, fig_dir, out_stem, layout_rect=(0.025, xlabel_y + 0.01, 1, 1))
+    top = 0.94 if large_legend else 1
+    _save_fig(fig, fig_dir, out_stem, layout_rect=(0.025, xlabel_y + 0.01, 1, top))
 
 
 def remove_single_evaluation_figures(panel_pdf: Path) -> None:
@@ -2089,6 +2100,7 @@ def remove_single_evaluation_figures(panel_pdf: Path) -> None:
         prefix = prefix.removesuffix(f"_{panel_pdf.parent.name}")
     for method, _ in EVAL_PANELS:
         panel_pdf.with_name(f"{prefix}_{method}.pdf").unlink(missing_ok=True)
+    panel_pdf.with_name(f"{prefix}_dual_dr.pdf").unlink(missing_ok=True)
 
 
 def _run_improvement_plots(

@@ -63,7 +63,7 @@ class CLRpRegressor(BaseEstimator):
         else:
             self.clf = clf
 
-    def fit(self, X_D, y):
+    def fit(self, X_D, y, *, fit_classifier=True, rng=None):
         """
         X_D: (N, d+1) matrix, 最后一列是 D
         y:   (N,) vector
@@ -83,6 +83,7 @@ class CLRpRegressor(BaseEstimator):
             max_iter=self.max_iter,
             num_tries=self.num_tries,
             lr=self.clr_lr,
+            rng=rng,
         )
 
         # 确保至少有 2 个 cluster，否则 RandomForestClassifier 报错
@@ -94,10 +95,13 @@ class CLRpRegressor(BaseEstimator):
                 self.cluster_labels_[0] = 0
 
         # 拟合一个 classifier: X -> cluster_label
-        X_no_D = X_D[:, :-1]  # 去掉 D
-        self.clf.fit(X_no_D, self.cluster_labels_)
+        if fit_classifier:
+            self.fit_classifier(X_D[:, :-1])
 
         return self
+
+    def fit_classifier(self, X_only):
+        self.clf.fit(X_only, self.cluster_labels_)
 
     def predict(self, X_only):
         """
@@ -129,7 +133,7 @@ def best_clr(X_D, y, k, num_tries=5, **kwargs):
     return best_cluster_labels, best_models, best_weights, best_obj
 
 
-def clr(X_D, y, k, kmeans_coef, lr=None, max_iter=10, cluster_labels=None):
+def clr(X_D, y, k, kmeans_coef, lr=None, max_iter=10, cluster_labels=None, rng=None):
     """
     Core CLR: alternate plane fitting and cluster reassignment.
     Binary y: logistic planes + deviance.
@@ -138,7 +142,8 @@ def clr(X_D, y, k, kmeans_coef, lr=None, max_iter=10, cluster_labels=None):
     y = np.asarray(y, dtype=float)
 
     if cluster_labels is None:
-        cluster_labels = np.random.choice(k, size=N)
+        choice = np.random.choice if rng is None else rng.choice
+        cluster_labels = choice(k, size=N)
 
     models = [make_clr_plane_model(clr_lr=lr) for _ in range(k)]
     scores = np.empty((N, k))
@@ -230,7 +235,7 @@ class CLRSeg:
         self.cluster_labels = None
         self.models = None
 
-    def fit(self, X, D, y):
+    def fit(self, X, D, y, *, fit_classifier=True, seeded=False):
         """
         X: (N, d) covariates
         D: (N,) treatment indicator
@@ -251,12 +256,16 @@ class CLRSeg:
             clf=self.clf,
             random_state=self.random_state,
         )
-        core.fit(X_D, y)
+        rng = np.random.default_rng(self.random_state) if seeded else None
+        core.fit(X_D, y, fit_classifier=fit_classifier, rng=rng)
 
         self._core = core
         self.cluster_labels = core.cluster_labels_
         self.models = core.models_
         return self
+
+    def fit_classifier(self, X):
+        self._core.fit_classifier(np.asarray(X))
 
     def assign(self, X):
         """

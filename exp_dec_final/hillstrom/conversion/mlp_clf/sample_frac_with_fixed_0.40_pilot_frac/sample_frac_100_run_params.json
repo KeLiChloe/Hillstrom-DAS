@@ -1,0 +1,249 @@
+{
+  "ALGO_LIST": [
+    "dast-logistic-action",
+    "dast-dim-action",
+    "dast-dr-action",
+    "mst-dams",
+    "mst",
+    "kmeans",
+    "kmeans_dams",
+    "gmm",
+    "gmm_dams",
+    "clr",
+    "clr_dams",
+    "policytree",
+    "causal_forest_1000",
+    "t_learner",
+    "s_learner",
+    "x_learner",
+    "dr_learner",
+    "uniform_no_email",
+    "uniform_mens_email",
+    "uniform_womens_email"
+  ],
+  "M_candidates": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "N_sim": 50,
+  "action_method": "diff_in_means",
+  "algorithm_groups": [
+    [
+      "t_learner",
+      "s_learner",
+      "x_learner",
+      "dr_learner",
+      "uniform"
+    ],
+    [
+      "causal_forest_1000"
+    ],
+    [
+      "dast-logistic-action"
+    ],
+    [
+      "dast-dim-action"
+    ],
+    [
+      "dast-dr-action"
+    ],
+    [
+      "mst-dams",
+      "mst"
+    ],
+    [
+      "kmeans",
+      "kmeans_dams"
+    ],
+    [
+      "gmm",
+      "gmm_dams"
+    ],
+    [
+      "clr",
+      "clr_dams"
+    ],
+    [
+      "policytree"
+    ]
+  ],
+  "attempts_used": 50,
+  "cohort_size": 51200,
+  "dams_tie_break": "smaller",
+  "dast_action_methods": {
+    "dast-dim-action": "diff_in_means",
+    "dast-dr-action": "gamma",
+    "dast-logistic-action": "logistic"
+  },
+  "data_split": {
+    "dataset": "hillstrom",
+    "experiment_rows": 51200,
+    "method": "sklift_pcg64_permutation_v1",
+    "seed": 42,
+    "source_rows": 64000,
+    "tuning_rows": 12800
+  },
+  "dataset": "hillstrom",
+  "eval_methods": [
+    "dr",
+    "dual_dr",
+    "ipw",
+    "dm"
+  ],
+  "group_cache_id": "13744717eeb64015afc40252045bc729",
+  "logistic_action_c": 0.01,
+  "logistic_min_per_arm_class": 5,
+  "meta_learner_mu_model_type": "mlp_clf",
+  "min_leaf_size": 5,
+  "mst_action_method": "logistic",
+  "mst_fixed_config": {
+    "max_depth": 1,
+    "min_leaf_size": 50
+  },
+  "mst_grow_protocol": "deterministic_depth_reuse",
+  "mu_crossfit_folds": null,
+  "mu_hparams_json": "/home/5880.li/Hillstrom-DAS/hparams_separate/hillstrom/conversion.json",
+  "mu_model_type": "mlp_clf",
+  "n_folds_dams": 5,
+  "ope_mu_hparams": {
+    "alpha": 0.001,
+    "hidden_layer_sizes": [
+      64,
+      32
+    ]
+  },
+  "out_path": "exp_dec_final/hillstrom/conversion/mlp_clf/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_100.pkl",
+  "pilot_frac": 0.4,
+  "policytree_config": {
+    "depth": 2,
+    "min_node_size": 1,
+    "search_depth": 1,
+    "split_step": 5
+  },
+  "reuse_seeds": null,
+  "reuse_seeds_from": null,
+  "sample_frac": 1.0,
+  "seed_draws": 50,
+  "seed_failures": {},
+  "seed_plan": [
+    559536,
+    688741,
+    527452,
+    509666,
+    352792,
+    436708,
+    850409,
+    146965,
+    330606,
+    264968,
+    698890,
+    843530,
+    368317,
+    365314,
+    573425,
+    273015,
+    978228,
+    92718,
+    381427,
+    199280,
+    670762,
+    150662,
+    822280,
+    66345,
+    22927,
+    262749,
+    384661,
+    509774,
+    208165,
+    384699,
+    400779,
+    192770,
+    458768,
+    496517,
+    516897,
+    543240,
+    933700,
+    538771,
+    96879,
+    765180,
+    157045,
+    944293,
+    869762,
+    880284,
+    297243,
+    297368,
+    805178,
+    114294,
+    399101,
+    35511
+  ],
+  "seed_sequence": 1088,
+  "seeds": [
+    559536,
+    688741,
+    527452,
+    509666,
+    352792,
+    436708,
+    850409,
+    146965,
+    330606,
+    264968,
+    698890,
+    843530,
+    368317,
+    365314,
+    573425,
+    273015,
+    978228,
+    92718,
+    381427,
+    199280,
+    670762,
+    150662,
+    822280,
+    66345,
+    22927,
+    262749,
+    384661,
+    509774,
+    208165,
+    384699,
+    400779,
+    192770,
+    458768,
+    496517,
+    516897,
+    543240,
+    933700,
+    538771,
+    96879,
+    765180,
+    157045,
+    944293,
+    869762,
+    880284,
+    297243,
+    297368,
+    805178,
+    114294,
+    399101,
+    35511
+  ],
+  "stz_path": "exp_dec_final/hillstrom/conversion/mlp_clf/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_100_stz.pkl",
+  "target_col": "conversion",
+  "train_frac": 0.7,
+  "treatment_action_order": [
+    "No E-Mail",
+    "Mens E-Mail",
+    "Womens E-Mail"
+  ],
+  "treatment_cost": 0.0,
+  "value_type": "hybrid"
+}

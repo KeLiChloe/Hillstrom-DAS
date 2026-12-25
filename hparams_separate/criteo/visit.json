@@ -1,5 +1,201 @@
 {
   "dast": {
+    "lightgbm_clf|dr|dr": {
+      "cv_score": 0.04760453470902533,
+      "fold_M": [
+        1,
+        8,
+        1,
+        7,
+        8
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.04692154131522091,
+          "fold_M": [
+            1,
+            6,
+            5,
+            6,
+            8
+          ],
+          "min_leaf_size": 5,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.047249342796178685,
+          "fold_M": [
+            1,
+            8,
+            1,
+            8,
+            8
+          ],
+          "min_leaf_size": 10,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.047241405934453445,
+          "fold_M": [
+            1,
+            8,
+            1,
+            1,
+            8
+          ],
+          "min_leaf_size": 20,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.04760453470902533,
+          "fold_M": [
+            1,
+            8,
+            1,
+            7,
+            8
+          ],
+          "min_leaf_size": 50,
+          "value_type": "dr"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 50,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dams_tie_break": "smaller",
+        "dataset": "criteo",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "lightgbm_clf",
+        "n_folds_dams": 5,
+        "n_samples": 139796,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "visit",
+        "treatment_cost": 0.0,
+        "value_type_dams": "dr",
+        "value_type_dast": "dr",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "lightgbm_clf|hybrid|hybrid": {
+      "cv_score": 0.048121761897437776,
+      "fold_M": [
+        8,
+        8,
+        8,
+        8,
+        7
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.0475070192957616,
+          "fold_M": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 5,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.048044922848856655,
+          "fold_M": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 10,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.048121761897437776,
+          "fold_M": [
+            8,
+            8,
+            8,
+            8,
+            7
+          ],
+          "min_leaf_size": 20,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.04711571638668474,
+          "fold_M": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 50,
+          "value_type": "hybrid"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 20,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dams_tie_break": "smaller",
+        "dataset": "criteo",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "lightgbm_clf",
+        "n_folds_dams": 5,
+        "n_samples": 139796,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "visit",
+        "treatment_cost": 0.0,
+        "value_type_dams": "hybrid",
+        "value_type_dast": "hybrid",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "hybrid"
+    },
     "lightgbm_reg|dr|dr": {
       "cv_score": 0.04823458804320784,
       "fold_M": [
@@ -227,6 +423,30 @@
           ],
           "min_leaf_size": 10,
           "value_type": "dr"
+        },
+        {
+          "cv_score": 0.048363344489689555,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 20,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.048363344489689555,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 50,
+          "value_type": "dr"
         }
       ],
       "metric": "aipw_net_policy_value",
@@ -264,7 +484,7 @@
           "dr"
         ]
       },
-      "status": "in_progress",
+      "status": "complete",
       "value_type": "dr"
     },
     "linear|hybrid|hybrid": {
@@ -361,7 +581,399 @@
           "dr"
         ]
       },
-      "status": "in_progress",
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "logistic|dr|dr": {
+      "cv_score": 0.04827007580906542,
+      "fold_M": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.04827007580906542,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 5,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.04827007580906542,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 10,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.04827007580906542,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 20,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.04827007580906542,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 50,
+          "value_type": "dr"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dams_tie_break": "smaller",
+        "dataset": "criteo",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "logistic",
+        "n_folds_dams": 5,
+        "n_samples": 139796,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "visit",
+        "treatment_cost": 0.0,
+        "value_type_dams": "dr",
+        "value_type_dast": "dr",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "logistic|hybrid|hybrid": {
+      "cv_score": 0.048074232870866866,
+      "fold_M": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.047913301626270124,
+          "fold_M": [
+            8,
+            7,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 5,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.048074232870866866,
+          "fold_M": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 10,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.04776339916013165,
+          "fold_M": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 20,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.04775280970645743,
+          "fold_M": [
+            8,
+            8,
+            6,
+            8,
+            8
+          ],
+          "min_leaf_size": 50,
+          "value_type": "hybrid"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 10,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dams_tie_break": "smaller",
+        "dataset": "criteo",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "logistic",
+        "n_folds_dams": 5,
+        "n_samples": 139796,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "visit",
+        "treatment_cost": 0.0,
+        "value_type_dams": "hybrid",
+        "value_type_dast": "hybrid",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "mlp_clf|dr|dr": {
+      "cv_score": 0.048332883850732505,
+      "fold_M": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.048332883850732505,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 5,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.048332883850732505,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 10,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.048332883850732505,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 20,
+          "value_type": "dr"
+        },
+        {
+          "cv_score": 0.048332883850732505,
+          "fold_M": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "min_leaf_size": 50,
+          "value_type": "dr"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dams_tie_break": "smaller",
+        "dataset": "criteo",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "mlp_clf",
+        "n_folds_dams": 5,
+        "n_samples": 139796,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "visit",
+        "treatment_cost": 0.0,
+        "value_type_dams": "dr",
+        "value_type_dast": "dr",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "mlp_clf|hybrid|hybrid": {
+      "cv_score": 0.04856241774794437,
+      "fold_M": [
+        8,
+        8,
+        7,
+        8,
+        7
+      ],
+      "grid_results": [
+        {
+          "cv_score": 0.048432786000421245,
+          "fold_M": [
+            8,
+            6,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 5,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.04826949358592117,
+          "fold_M": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 10,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.048412342068263045,
+          "fold_M": [
+            7,
+            8,
+            8,
+            8,
+            8
+          ],
+          "min_leaf_size": 20,
+          "value_type": "hybrid"
+        },
+        {
+          "cv_score": 0.04856241774794437,
+          "fold_M": [
+            8,
+            8,
+            7,
+            8,
+            7
+          ],
+          "min_leaf_size": 50,
+          "value_type": "hybrid"
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 50,
+      "protocol": {
+        "M_candidates": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "action_method": "diff_in_means",
+        "dams_tie_break": "smaller",
+        "dataset": "criteo",
+        "leaf_grid": [
+          5,
+          10,
+          20,
+          50
+        ],
+        "mu_model_type": "mlp_clf",
+        "n_folds_dams": 5,
+        "n_samples": 139796,
+        "outer_folds": 5,
+        "seed": 42,
+        "target": "visit",
+        "treatment_cost": 0.0,
+        "value_type_dams": "hybrid",
+        "value_type_dast": "hybrid",
+        "value_types": [
+          "hybrid",
+          "dr"
+        ]
+      },
+      "status": "complete",
       "value_type": "hybrid"
     },
     "mlp_reg|dr|dr": {
@@ -948,6 +1560,20 @@
     }
   },
   "dast_selection": {
+    "lightgbm_clf|cost=0": {
+      "cv_score": 0.048121761897437776,
+      "fold_M": [
+        8,
+        8,
+        8,
+        8,
+        7
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 20,
+      "status": "complete",
+      "value_type": "hybrid"
+    },
     "lightgbm_reg|cost=0": {
       "cv_score": 0.048397880983177266,
       "fold_M": [
@@ -973,7 +1599,35 @@
       ],
       "metric": "aipw_net_policy_value",
       "min_leaf_size": 50,
-      "status": "in_progress",
+      "status": "complete",
+      "value_type": "hybrid"
+    },
+    "logistic|cost=0": {
+      "cv_score": 0.04827007580906542,
+      "fold_M": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 5,
+      "status": "complete",
+      "value_type": "dr"
+    },
+    "mlp_clf|cost=0": {
+      "cv_score": 0.04856241774794437,
+      "fold_M": [
+        8,
+        8,
+        7,
+        8,
+        7
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_leaf_size": 50,
+      "status": "complete",
       "value_type": "hybrid"
     },
     "mlp_reg|cost=0": {

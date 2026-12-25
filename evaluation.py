@@ -1,7 +1,5 @@
 import numpy as np
 
-from estimation import gamma_with_action_cost
-
 
 # =========================================================
 # 工具函数：处理动作空间 & propensity
@@ -119,44 +117,6 @@ def compute_dr_gamma_matrix(
     return Gamma
 
 
-def _dual_dr_value_from_gamma(
-    D_impl,
-    y_impl,
-    Gamma,
-    a_i,
-    *,
-    treatment_cost: float = 0.0,
-    reference_action: int = 0,
-):
-    """dual DR per-user values; optional cost deduction on non-reference actions."""
-    D_impl = np.asarray(D_impl).astype(int)
-    y_impl = np.asarray(y_impl, dtype=float)
-    Gamma = np.asarray(Gamma, dtype=float)
-    a_i = np.asarray(a_i, dtype=int)
-
-    n = len(y_impl)
-    ref = int(reference_action)
-    c = float(treatment_cost)
-    match = D_impl == a_i
-    v = np.empty(n, dtype=float)
-
-    if c <= 0:
-        v[match] = y_impl[match]
-        v[~match] = Gamma[np.arange(n)[~match], a_i[~match]]
-    else:
-        v[match] = y_impl[match] - np.where(a_i[match] != ref, c, 0.0)
-        idx = np.where(~match)[0]
-        if len(idx) > 0:
-            v[idx] = gamma_with_action_cost(
-                Gamma[idx, a_i[idx]],
-                a_i[idx],
-                c,
-                reference_action=ref,
-            )
-
-    return v
-
-
 # =========================================================
 # 1. 非 DR 版本：直接用 y 和 μ 做 counterfactual
 # =========================================================
@@ -202,165 +162,6 @@ def evaluate_policy(
     # counterfactual: D_i != a_i → 用 μ_{a_i}(x_i)
     v = np.where(D_impl == a_i, y_impl, mu_a)
 
-    return {
-        "value_mean": float(v.mean()),
-        "value_sum": float(v.sum()),
-    }
-
-
-# =========================================================
-# 2. Dual DR: factual 用 y，counterfactual 用 DR 的 Γ_{i,a_i}
-# =========================================================
-
-def evaluate_policy_dual_dr(
-        X_impl, D_impl, y_impl,
-        seg_labels_impl,
-        mu_models,
-        action,
-        propensities,
-    ):
-    """
-    K-action dual DR policy evaluation.
-
-    思路：
-        - 对每个动作 a 构造 DR pseudo-outcome:
-              Gamma_{i,a} = μ_a(x_i) + 1{D_i = a} / e_a * (y_i - μ_a(x_i))
-        - 然后：
-              v_i = y_i                      if D_i == a_i
-                  = Gamma_{i,a_i}           if D_i != a_i
-
-        这样就是一个 “y + DR” 的评估器：
-        - factual 用真实 y
-        - counterfactual 用 DR 修正过的 Γ
-    参数
-    ----
-    X_impl : (n, d)
-    D_impl : (n,)  实际动作
-    y_impl : (n,)  实际 outcome
-    seg_labels_impl : (n,) segment id
-    mu_models : dict[int, model]，fit_mu_models 的输出
-    action : (M,) segment-level 决策，action[m] ∈ {0,1,...,K-1}
-    propensities : None / dict / array
-        行为策略的 per-action 概率 e_a。
-        - None 时使用 D_impl 的经验分布 P(D=a)
-    """
-    X_impl = np.asarray(X_impl)
-    D_impl = np.asarray(D_impl).astype(int)
-    y_impl = np.asarray(y_impl, dtype=float)
-    seg_labels_impl = np.asarray(seg_labels_impl, dtype=int)
-    action = np.asarray(action, dtype=int)
-
-    if seg_labels_impl.max() >= len(action):
-        raise ValueError(
-            f"Segment label {seg_labels_impl.max()} exceeds action array length {len(action)}. "
-            f"Expected seg_labels in [0, {len(action)-1}]."
-        )
-
-    Gamma = compute_dr_gamma_matrix(
-        X_impl, D_impl, y_impl, mu_models, propensities
-    )
-
-    # segment-level policy → individual a_i
-    a_i = action[seg_labels_impl].astype(int)  # (n,)
-
-    v = _dual_dr_value_from_gamma(D_impl, y_impl, Gamma, a_i)
-
-    return {
-        "value_mean": float(v.mean()),
-        "value_sum": float(v.sum()),
-    }
-
-
-def evaluate_policy_dual_dr_net(
-        X_impl, D_impl, y_impl,
-        seg_labels_impl,
-        mu_models,
-        action,
-        propensities,
-        treatment_cost: float = 0.0,
-        reference_action: int = 0,
-    ):
-    """
-    Cost-adjusted dual DR policy evaluation.
-
-    v_i = y_i - c·𝟙[a_i≠ref]           if D_i == a_i
-        = Gamma_{i,a_i} - c·𝟙[a_i≠ref]  if D_i != a_i
-
-    treatment_cost must be in the same units as y.
-    """
-    X_impl = np.asarray(X_impl)
-    D_impl = np.asarray(D_impl).astype(int)
-    y_impl = np.asarray(y_impl, dtype=float)
-    seg_labels_impl = np.asarray(seg_labels_impl, dtype=int)
-    action = np.asarray(action, dtype=int)
-
-    if seg_labels_impl.max() >= len(action):
-        raise ValueError(
-            f"Segment label {seg_labels_impl.max()} exceeds action array length {len(action)}. "
-            f"Expected seg_labels in [0, {len(action)-1}]."
-        )
-
-    Gamma = compute_dr_gamma_matrix(
-        X_impl, D_impl, y_impl, mu_models, propensities
-    )
-    a_i = action[seg_labels_impl].astype(int)
-    v = _dual_dr_value_from_gamma(
-        D_impl,
-        y_impl,
-        Gamma,
-        a_i,
-        treatment_cost=treatment_cost,
-        reference_action=reference_action,
-    )
-
-    return {
-        "value_mean": float(v.mean()),
-        "value_sum": float(v.sum()),
-    }
-
-
-def evaluate_dual_dr_net_from_impl(
-    impl: dict,
-    algo: str,
-    treatment_cost: float,
-    *,
-    reference_action: int = 0,
-):
-    """
-    Offline dual-DR net-profit evaluation from a saved implementation block.
-
-    Requires impl['Gamma'] (n, K), impl['D'], impl['y'], impl['actions'][algo].
-    """
-    D = np.asarray(impl["D"], dtype=int)
-    y = np.asarray(impl["y"], dtype=float)
-    actions = impl.get("actions", {})
-    if algo not in actions:
-        raise KeyError(f"implementation.actions missing {algo!r}")
-    Gamma = impl.get("Gamma")
-    if Gamma is None:
-        raise KeyError(
-            "implementation block missing 'Gamma'; re-run run_sims with "
-            "save_offline_data=True using an updated run_sims.py."
-        )
-    a_i = np.asarray(actions[algo], dtype=int)
-    Gamma = np.asarray(Gamma, dtype=float)
-    if Gamma.shape[0] != len(D):
-        raise ValueError(
-            f"Gamma rows {Gamma.shape[0]} != n_impl {len(D)}"
-        )
-    if a_i.max() >= Gamma.shape[1]:
-        raise ValueError(
-            f"action {a_i.max()} out of range for Gamma with K={Gamma.shape[1]}"
-        )
-
-    v = _dual_dr_value_from_gamma(
-        D,
-        y,
-        Gamma,
-        a_i,
-        treatment_cost=treatment_cost,
-        reference_action=reference_action,
-    )
     return {
         "value_mean": float(v.mean()),
         "value_sum": float(v.sum()),
@@ -566,7 +367,7 @@ def _dr_net_per_user_values(
     AIPW / DR net-profit per-user values.
 
     v_i = (μ_{a_i} - c·𝟙[a_i≠ref])
-        + 𝟙{D_i=a_i}/e_{a_i} · ((y_i - c·𝟙[a_i≠ref]) - μ_{D_i})
+        + 𝟙{D_i=a_i}/e_{a_i} · (y_i - μ_{D_i})
     """
     D_impl = np.asarray(D_impl, dtype=int)
     y_impl = np.asarray(y_impl, dtype=float)
@@ -584,15 +385,8 @@ def _dr_net_per_user_values(
     p_a = e[a_i]
     indicator = (D_impl == a_i).astype(float)
 
-    if c > 0:
-        cost_a = np.where(a_i != ref, c, 0.0)
-        mu_pi_net = mu_pi - cost_a
-        net_y_fact = y_impl - cost_a
-    else:
-        mu_pi_net = mu_pi
-        net_y_fact = y_impl
-
-    return mu_pi_net + indicator / p_a * (net_y_fact - mu_d)
+    cost_a = np.where(a_i != ref, c, 0.0) if c > 0 else 0.0
+    return mu_pi + indicator / p_a * (y_impl - mu_d) - cost_a
 
 
 def evaluate_policy_dr_net(
@@ -780,59 +574,8 @@ def evaluate_policy_ipw(
     }
 
 
-# =========================================================
-# 5. 随机 baseline 的 dual DR 版本（individual-level a_random）
-# =========================================================
-
-def evaluate_policy_for_random_baseline(
-        X_impl, D_impl, y_impl,
-        a_random,
-        mu_models,
-        propensities,
-    ):
-    """
-    Evaluate an individual-level random policy using multi-action dual DR estimator.
-
-    Parameters
-    ----------
-    X_impl, D_impl, y_impl : implementation data
-    a_random : np.ndarray, shape (N_impl,)
-        Individual-level action recommended by the random policy (0..K-1).
-    mu_models : dict[int, model]
-        Outcome models fitted on pilot, one per action.
-    propensities : None / dict / array
-        行为策略的 per-action 概率 e_a（日志里 D 的生成机制）。
-    """
-    X_impl = np.asarray(X_impl)
-    D_impl = np.asarray(D_impl).astype(int)
-    y_impl = np.asarray(y_impl, dtype=float)
-    a_random = np.asarray(a_random).astype(int)
-
-    n = X_impl.shape[0]
-
-    # 动作空间 & propensity
-    actions, K = _infer_actions(D_impl, mu_models)
-    e = _get_propensity_per_action(D_impl, actions, propensities)
-
-    # μ 矩阵
-    mu_mat = _build_mu_matrix(mu_models, X_impl, K)
-
-    # 构造 DR Γ_{i,a}
-    Gamma = np.zeros((n, K), dtype=float)
-    for a in actions:
-        a_int = int(a)
-        mask_a = (D_impl == a_int).astype(float)
-        mu_a = mu_mat[:, a_int]
-        e_a = e[a_int]
-        Gamma[:, a_int] = mu_a + (mask_a / e_a) * (y_impl - mu_a)
-
-    # dual DR: factual 用 y, counterfactual 用 Γ_{i,a_random}
-    match = (D_impl == a_random)
-    v = np.empty_like(y_impl, dtype=float)
-    v[match] = y_impl[match]
-    v[~match] = Gamma[np.arange(n)[~match], a_random[~match]]
-
-    return {
-        "value_mean": float(v.mean()),
-        "value_sum": float(v.sum()),
-    }
+def evaluate_policy_for_random_baseline(X_impl, D_impl, y_impl, a_random, mu_models, propensities):
+    """Evaluate the realized random policy using multi-action AIPW."""
+    return evaluate_policy_dr(
+        X_impl, D_impl, y_impl, np.arange(len(y_impl)), mu_models, a_random, propensities,
+    )

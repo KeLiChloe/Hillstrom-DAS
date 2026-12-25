@@ -258,7 +258,7 @@ def run_kmeans_dams_segmentation(
 # =========================================================
 # 3. GMM segmentation + BIC 选 K
 # =========================================================
-def run_gmm_segmentation(X_pilot, M_candidates, random_state):
+def run_gmm_segmentation(X_pilot, M_candidates, random_state, *, covariance_type="full", full_fits=None):
     print("\n" + "=" * 60)
     print("GMM - selecting optimal M via BIC")
     print("=" * 60)
@@ -268,8 +268,10 @@ def run_gmm_segmentation(X_pilot, M_candidates, random_state):
     best_seg = None
 
     for M in M_candidates:
-        seg = GMMSeg(M, random_state=random_state)
+        seg = GMMSeg(M, covariance_type=covariance_type, random_state=random_state)
         seg.fit(X_pilot)
+        if full_fits is not None:
+            full_fits[M] = seg
 
         bic = seg.model.bic(X_pilot)
 
@@ -294,6 +296,7 @@ def run_gmm_dams_segmentation(
     n_folds: int,
     cv_random_state: int = 0,
     treatment_cost: float = 0.0,
+    *, covariance_type="full", full_fits=None,
 ):
     print("\n" + "=" * 60)
     print("GMM_DAMS - selecting optimal K via K-fold DAMS")
@@ -322,7 +325,7 @@ def run_gmm_dams_segmentation(
                 y_pilot[tr_idx],
                 Gamma_pilot[tr_idx],
             )
-            seg = GMMSeg(M, random_state=random_state)
+            seg = GMMSeg(M, covariance_type=covariance_type, random_state=random_state)
             seg.fit(X_tr)
             action = estimate_segment_policy(
                 X_tr,
@@ -360,8 +363,10 @@ def run_gmm_dams_segmentation(
         f"{n_folds}-fold mean DAMS-score = {best_score:.6f}\n"
     )
 
-    final_seg = GMMSeg(best_M, random_state=random_state)
-    final_seg.fit(X_pilot)
+    final_seg = full_fits.get(best_M) if full_fits is not None else None
+    if final_seg is None:
+        final_seg = GMMSeg(best_M, covariance_type=covariance_type, random_state=random_state)
+        final_seg.fit(X_pilot)
     seg_labels_pilot = final_seg.assign(X_pilot)
 
     return final_seg, seg_labels_pilot, best_M
@@ -660,6 +665,7 @@ def run_clr_segmentation(
     y_pilot,
     M_candidates,
     random_state,
+    *, full_fits=None,
 ):
     best_M = None
     best_score = np.inf
@@ -671,7 +677,9 @@ def run_clr_segmentation(
             n_segments=M,
             random_state=random_state,
         )
-        seg.fit(X_pilot, D_pilot, y_pilot)
+        seg.fit(X_pilot, D_pilot, y_pilot, fit_classifier=full_fits is None, seeded=full_fits is not None)
+        if full_fits is not None:
+            full_fits[M] = seg
         bic = clr_bic_score(seg, X_pilot, D_pilot, y_pilot)
         print(f"CLR M={M} BIC={bic:.3f}")
 
@@ -679,7 +687,12 @@ def run_clr_segmentation(
             best_score = bic
             best_M = M
             best_seg = seg
-            best_labels = seg.assign(X_pilot)
+            if full_fits is None:
+                best_labels = seg.assign(X_pilot)
+
+    if full_fits is not None and best_seg is not None:
+        best_seg.fit_classifier(X_pilot)
+        best_labels = best_seg.assign(X_pilot)
 
     return best_seg, best_labels, best_M
 
@@ -695,6 +708,7 @@ def run_clr_dams_segmentation(
     n_folds: int,
     cv_random_state: int = 0,
     treatment_cost: float = 0.0,
+    *, full_fits=None,
 ):
     print("\n" + "=" * 60)
     print("CLR_DAMS - selecting optimal K via K-fold DAMS")
@@ -727,7 +741,7 @@ def run_clr_dams_segmentation(
                 n_segments=M,
                 random_state=random_state,
             )
-            seg.fit(X_tr, D_tr, y_tr)
+            seg.fit(X_tr, D_tr, y_tr, seeded=full_fits is not None)
             action = estimate_segment_policy(
                 X_tr,
                 y_tr,
@@ -764,11 +778,12 @@ def run_clr_dams_segmentation(
         f"{n_folds}-fold mean DAMS-score = {best_score:.6f}\n"
     )
 
-    final_seg = CLRSeg(
-        n_segments=best_M,
-        random_state=random_state,
-    )
-    final_seg.fit(X_pilot, D_pilot, y_pilot)
+    final_seg = full_fits.get(best_M) if full_fits is not None else None
+    if final_seg is None:
+        final_seg = CLRSeg(n_segments=best_M, random_state=random_state)
+        final_seg.fit(X_pilot, D_pilot, y_pilot, seeded=full_fits is not None)
+    elif not hasattr(final_seg._core.clf, "classes_"):
+        final_seg.fit_classifier(X_pilot)
     seg_labels_pilot = final_seg.assign(X_pilot)
 
     return final_seg, seg_labels_pilot, best_M

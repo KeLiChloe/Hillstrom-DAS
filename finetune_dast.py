@@ -8,9 +8,11 @@ from pathlib import Path
 
 import numpy as np
 from sklearn.model_selection import StratifiedKFold
+from threadpoolctl import threadpool_limits
 from tqdm import tqdm
 
 from experiment_progress import report
+from tuning_parallel import add_jobs_argument, run_folds
 from cohort_split import validate_tuning_partition
 from data_utils import DATASET_LOADERS
 from evaluation import compute_dr_gamma_matrix
@@ -88,6 +90,24 @@ def policy_values(gamma, action, cost):
     return values
 
 
+def _dast_fold(fold, data, X, D, y, args, M_candidates, value_type, L, c, *, progress):
+    train, val, gamma_train, gamma_val = data
+    if progress is not None:
+        progress(fold - 1, f"第 {fold}/{args.n_folds_dams} 折")
+    # Inner DAMS selects M without seeing the outer validation fold.
+    tree, _, M, actions = run_dast_dams(
+        X[train], D[train], y[train], gamma_train,
+        M_candidates=M_candidates, min_leaf_size=L,
+        value_type_dast=value_type, value_type_dams=value_type,
+        action_method=args.action_method, n_folds=args.n_folds_dams,
+        cv_random_state=args.seed + fold, treatment_cost=args.treatment_cost,
+        logistic_action_c=c,
+    )
+    action = np.asarray(actions)[tree.assign(X[val])]
+    return float(policy_values(gamma_val, action, args.treatment_cost).sum()), int(M)
+
+
+@threadpool_limits.wrap(limits=1)
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__
@@ -126,7 +146,10 @@ def main():
                         help="Tune C using the existing DAST value type and leaf size")
     parser.add_argument("--logistic-c-grid", default="0.01,0.1,1",
                         help="Comma-separated C grid for --logistic-action-only")
+    add_jobs_argument(parser)
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
 
     if args.n_folds_dams < 2:
         parser.error("--n_folds_dams must be at least 2")
@@ -211,7 +234,7 @@ def main():
     folds = []
     for fold, train, val, models, gamma_val in policy_folds(X, D, y, args, ope_params):
         gamma_train = compute_dr_gamma_matrix(X[train], D[train], y[train], models)
-        folds.append((fold, train, val, gamma_train, gamma_val))
+        folds.append((fold, (train, val, gamma_train, gamma_val)))
 
     results = []
     protocol = {
@@ -262,23 +285,19 @@ def main():
         if args.logistic_action_only:
             detail += f", Logistic action C={c:g}"
         tqdm.write(detail)
+        def fold_progress(done, message):
+            update(len(results) * args.n_folds_dams + done,
+                   f"候选 {len(results)+1}/{len(grid)} · {detail} · {message}")
+
+        scores = run_folds(
+            _dast_fold, folds, X, D, y, args, M_candidates, value_type, L, c,
+            jobs=args.jobs, progress=fold_progress,
+        )
         total = 0.0
         fold_segments = []
-        for fold, train, val, gamma_train, gamma_val in folds:
-            update(len(results) * args.n_folds_dams + fold - 1,
-                   f"候选 {len(results)+1}/{len(grid)} · {detail} · 第 {fold}/{args.n_folds_dams} 折")
-            # Inner DAMS selects M without seeing the outer validation fold.
-            tree, _, M, actions = run_dast_dams(
-                X[train], D[train], y[train], gamma_train,
-                M_candidates=M_candidates, min_leaf_size=L,
-                value_type_dast=value_type, value_type_dams=value_type,
-                action_method=args.action_method, n_folds=args.n_folds_dams,
-                cv_random_state=args.seed + fold, treatment_cost=args.treatment_cost,
-                logistic_action_c=c,
-            )
-            action = np.asarray(actions)[tree.assign(X[val])]
-            total += float(policy_values(gamma_val, action, args.treatment_cost).sum())
-            fold_segments.append(int(M))
+        for value, segments in scores:
+            total += value
+            fold_segments.append(segments)
         score = total / len(y)
         results.append({"value_type": value_type, "min_leaf_size": L,
                         "fold_M": fold_segments, "cv_score": score})

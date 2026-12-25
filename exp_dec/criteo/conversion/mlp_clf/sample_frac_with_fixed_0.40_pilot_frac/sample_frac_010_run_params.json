@@ -163,7 +163,9 @@
     150662,
     822280,
     66345,
-    22927
+    22927,
+    262749,
+    384661
   ],
   "stz_path": "exp_dec/criteo/conversion/mlp_clf/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_010_stz.pkl",
   "target_col": "conversion",

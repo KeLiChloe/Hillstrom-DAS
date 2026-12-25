@@ -4,7 +4,7 @@ import copy
 
 import numpy as np
 
-from segmentation_fit import node_impurity
+from segmentation_fit import fit_node_logistic, node_impurity, per_sample_loss
 
 
 def _build_design_matrix(X: np.ndarray,
@@ -158,10 +158,11 @@ class MSTree:
     # ======================================================
     # Public API
     # ======================================================
-    def build(self):
+    def build(self, *, split_loss_cache=None):
+        """Build a tree. A split cache may be shared across leaf sizes on identical data and thresholds."""
         N = self.x.shape[0]
         all_indices = np.arange(N)
-        self.root = self._grow_node(all_indices, depth=0)
+        self.root = self._grow_node(all_indices, depth=0, split_loss_cache=split_loss_cache)
     
     def copy(self):
         return copy.deepcopy(self)
@@ -264,10 +265,31 @@ class MSTree:
             labels[i] = node.segment_id
         return labels
 
+    def validation_log_loss_sum(self, X, D, y) -> float:
+        """Score held-out observations using logistic models fitted in training leaves."""
+        labels = self.assign(X)
+        probabilities = np.full(len(y), 0.5)
+        for leaf in self.leaf_nodes:
+            mask = labels == leaf.segment_id
+            train = leaf.indices
+            y_train = self.y[train]
+            if not np.any(mask) or np.unique(y_train).size < 2:
+                # The split criterion also uses the loss at p=0.5 for pure leaves.
+                continue
+            train_design = _build_design_matrix(self.x[train], self.D[train], self.actions)
+            val_design = _build_design_matrix(X[mask], D[mask], self.actions)
+            try:
+                model = fit_node_logistic(train_design, y_train)
+                probabilities[mask] = model.predict_proba(val_design)[:, 1]
+            except (ValueError, np.linalg.LinAlgError):
+                continue
+        # per_sample_loss returns twice the negative log likelihood.
+        return float(0.5 * per_sample_loss(y, probabilities).sum())
+
     # ======================================================
     # Growing
     # ======================================================
-    def _grow_node(self, indices: np.ndarray, depth: int, value=None) -> MSTNode:
+    def _grow_node(self, indices: np.ndarray, depth: int, value=None, *, split_loss_cache=None) -> MSTNode:
         node = MSTNode(indices=indices, depth=depth)
 
         node.value = value if value is not None else -compute_residual_value(
@@ -280,6 +302,8 @@ class MSTree:
 
         best_gain = -np.inf
         best_split = None
+        # A node is identified by its ordered training rows within this fold.
+        split_losses = None if split_loss_cache is None else split_loss_cache.setdefault(indices.tobytes(), {})
 
         d = self.x.shape[1]
 
@@ -294,20 +318,16 @@ class MSTree:
                         self._check_leaf_constraints(right_idx)):
                     continue
 
-                left_imp = compute_residual_value(
-                    self.x,
-                    self.y,
-                    self.D,
-                    left_idx,
-                    actions=self.actions,
-                )
-                right_imp = compute_residual_value(
-                    self.x,
-                    self.y,
-                    self.D,
-                    right_idx,
-                    actions=self.actions,
-                )
+                key = (j, t)
+                losses = split_losses.get(key) if split_losses is not None else None
+                if losses is None:
+                    losses = (
+                        compute_residual_value(self.x, self.y, self.D, left_idx, actions=self.actions),
+                        compute_residual_value(self.x, self.y, self.D, right_idx, actions=self.actions),
+                    )
+                    if split_losses is not None:
+                        split_losses[key] = losses
+                left_imp, right_imp = losses
 
                 left_val = -left_imp
                 right_val = -right_imp
@@ -328,8 +348,8 @@ class MSTree:
         feature, threshold, left_idx, right_idx, left_val, right_val = best_split
         node.split_feature = feature
         node.split_threshold = threshold
-        node.left = self._grow_node(left_idx, depth + 1, left_val)
-        node.right = self._grow_node(right_idx, depth + 1, right_val)
+        node.left = self._grow_node(left_idx, depth + 1, left_val, split_loss_cache=split_loss_cache)
+        node.right = self._grow_node(right_idx, depth + 1, right_val, split_loss_cache=split_loss_cache)
 
         return node
 

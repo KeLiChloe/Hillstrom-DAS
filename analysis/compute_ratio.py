@@ -17,7 +17,7 @@ Examples::
 
   python analysis/compute_ratio.py \\
     --exp-dir exp_aug_larger_M/hillstrom/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac \\
-    --eval-method dual_dr
+    --eval-method dr
 
   python analysis/compute_ratio.py PATH.pkl --metric stz
 """
@@ -41,6 +41,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from das_variants import DAS_ACTIONS
+from improvement_ratio import das_improvement_ratio
 from plot_style import PREFERRED_ORDER, baseline_label  # noqa: E402
 from stz import STZ_VR, STZ_basic  # noqa: E402
 
@@ -68,7 +69,7 @@ REQUESTED_COMPARATORS = [
     "policytree",
 ]
 
-OPE_EVAL_METHODS = ("dual_dr", "dr", "ipw", "dm")
+OPE_EVAL_METHODS = ("dr", "ipw", "dm")
 _METRICS = ("improvement", "stz", "stz_vr")
 
 # Same spirit as the synthetic script: drop a few extremes per comparator.
@@ -173,13 +174,6 @@ def safe_get_value(run: dict, algo: str, ev: str) -> float:
         return float(v)
     except (TypeError, ValueError):
         return float("nan")
-
-
-def das_improvement_ratio(vt: float, vb: float) -> float:
-    """(V_dast - V_comp) / V_comp * 100  — same as plot_trend.py."""
-    if not np.isfinite(vt) or not np.isfinite(vb) or abs(vb) < 1e-12:
-        return float("nan")
-    return float((vt - vb) / vb * 100.0)
 
 
 def discover_comparators(results: list[dict]) -> list[str]:

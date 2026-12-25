@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 from sklearn.metrics import log_loss, mean_squared_error
 from sklearn.model_selection import KFold
+from threadpoolctl import threadpool_limits
 from tqdm import tqdm
 
 from experiment_progress import report
@@ -224,6 +225,7 @@ def _y_is_binary(y: np.ndarray) -> bool:
     return u.issubset({0.0, 1.0, 0, 1})
 
 
+@threadpool_limits.wrap(limits=1)
 def main():
     parser = argparse.ArgumentParser(
         description=(

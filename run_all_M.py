@@ -2,11 +2,11 @@
 Sweep DAST segment count M and compare OPE curves to meta-learner baselines.
 
 Pickle layout (same sidecar convention as run_sims.py):
-  results[i]["dast"]["dual_dr"]["5"]  -> policy value at M=5
+  results[i]["dast"]["dr"]["5"]  -> policy value at M=5
   results[i]["dast"]["stz"]["5"]["t_learner"]     -> STZ_basic advantage vs baseline at M=5
   results[i]["dast"]["stz_vr"]["5"]["t_learner"]  -> STZ_VR advantage vs baseline at M=5
   results[i]["dast"]["best_M"]        -> DAMS-selected M (same rule as run_sims)
-  results[i]["t_learner"]["dual_dr"]  -> scalar baseline (no M axis)
+  results[i]["t_learner"]["dr"]  -> scalar baseline (no M axis)
 
   STZ implementation actions live in {stem}_stz.pkl sidecar next to the main pkl.
   Uses hparams_separate/{dataset}/{target}.json (finetune_mu + finetune_dast), like run_sims.
@@ -51,7 +51,6 @@ from evaluation import (
     _get_propensity_per_action,
     compute_dr_gamma_matrix,
     evaluate_policy_dr,
-    evaluate_policy_dual_dr,
     evaluate_policy_dm,
     evaluate_policy_ipw,
 )
@@ -72,10 +71,9 @@ from x_learner import fit_x_learner, predict_best_action_x_learner
 # Meta-learner baselines only (DAST is evaluated per M separately).
 ALGO_LIST = [*CAUSAL_FOREST_VARIANTS, "t_learner", "s_learner", "x_learner", "dr_learner"]
 
-eval_methods = ["dr", "dual_dr", "ipw", "dm"]
+eval_methods = ["dr", "ipw", "dm"]
 eval_classes = {
     "dr": evaluate_policy_dr,
-    "dual_dr": evaluate_policy_dual_dr,
     "ipw": evaluate_policy_ipw,
     "dm": evaluate_policy_dm,
 }
@@ -638,7 +636,7 @@ def _plot_all_M_at_end(
 
     fig_dir = Path(fig_dir)
     fig_dir.mkdir(parents=True, exist_ok=True)
-    eval_methods = ("dual_dr",)
+    eval_methods = ("dr",)
     print(f"\n[PLOT] Writing figures under {fig_dir} "
           f"({len(results)} run(s) × {len(eval_methods)} methods)")
     for run_index in range(len(results)):

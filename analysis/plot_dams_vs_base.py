@@ -26,6 +26,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import seaborn as sns
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
@@ -35,6 +36,7 @@ _ANALYSIS_DIR = Path(__file__).resolve().parent
 if str(_ANALYSIS_DIR) not in sys.path:
     sys.path.insert(0, str(_ANALYSIS_DIR))
 
+from improvement_ratio import das_improvement_ratio
 from plot_style import baseline_color, baseline_label, to_rgba  # noqa: E402
 from stz import STZ_VR, STZ_basic  # noqa: E402
 
@@ -44,15 +46,15 @@ PAIRS = (
     ("kmeans", "kmeans_dams"),
     ("gmm", "gmm_dams"),
     ("clr", "clr_dams"),
+    ("mst", "mst-dams"),
 )
 
-EVAL_METHODS = ("dual_dr", "dr", "ipw", "dm")
+EVAL_METHODS = ("dr",)
 STZ_EVAL_METHODS = {
     "stz": STZ_basic,
     "stz_vr": STZ_VR,
 }
 EVAL_TITLES = {
-    "dual_dr": "",
     "dr": "AIPW",
     "ipw": "IPW",
     "dm": "Direct Method",
@@ -122,13 +124,6 @@ def resolve_main_pkl(path: Path) -> Path:
     return path
 
 
-def das_improvement_ratio(vt: float, vb: float) -> float:
-    """Same definition as analysis/plot_trend.py."""
-    if not np.isfinite(vt) or not np.isfinite(vb) or abs(vb) < 1e-12:
-        return float("nan")
-    return float((vt - vb) / vb * 100.0)
-
-
 def mean_ci(vals: np.ndarray) -> tuple[float, float, float, int]:
     vals = np.asarray(vals, dtype=float)
     vals = vals[np.isfinite(vals)]
@@ -141,6 +136,99 @@ def mean_ci(vals: np.ndarray) -> tuple[float, float, float, int]:
     se = float(stats.sem(vals, ddof=1))
     half = float(stats.t.ppf(0.975, n - 1) * se)
     return mean, mean - half, mean + half, n
+
+
+def mean_gap_summary(runs, pairs, ref, *, methods, min_sims, trim_per_tail):
+    """Average total improvement and remaining gap equally across evaluation methods."""
+    from analysis.plot_trend import mean_lift_across_methods, safe_get_value
+
+    seeds = [run["seed"] for run in runs]
+    summaries = {}
+    for base, dams in pairs:
+        method_ratios = []
+        for method in methods:
+            ratios = []
+            for run in runs:
+                if method == "stz_vr":
+                    total = STZ_VR(run, ref, base)
+                    gain = STZ_VR(run, dams, base)
+                else:
+                    standard = safe_get_value(run, base, method)
+                    total = das_improvement_ratio(safe_get_value(run, ref, method), standard)
+                    gain = das_improvement_ratio(safe_get_value(run, dams, method), standard)
+                # Keep the decomposition additive for the pair-specific STZ-VR estimator.
+                ratios.append((total, total - gain))
+            values = np.asarray(ratios, dtype=float).reshape(-1, 2)
+            frame = pd.DataFrame(values, index=seeds, columns=["total", "remaining"])
+            frame = frame.loc[np.isfinite(values).all(axis=1)]
+            if len(frame) < min_sims:
+                break
+            if trim_per_tail and len(frame) > 2 * trim_per_tail:
+                frame = frame.sort_values("total", kind="stable").iloc[trim_per_tail:-trim_per_tail]
+            method_ratios.append(frame)
+        else:
+            summaries[base] = []
+            for column in ("total", "remaining"):
+                mean, half_width, n = mean_lift_across_methods([frame[column] for frame in method_ratios])
+                summaries[base].append((mean, mean - half_width, mean + half_width, n))
+    return summaries
+
+
+def plot_gap_decomposition(panels, ref_label, output, *, params, method_labels):
+    """Show the total DAS improvement and the remaining gap."""
+    from analysis.plot_trend import format_plot_title
+
+    factors = list(dict.fromkeys(algo for _, panel in panels for algo in panel))
+    height = 1.65 + len(panels) * (1.05 + 0.39 * len(factors))
+    fig, axes = plt.subplots(
+        len(panels), 2, sharex=True, sharey=True, squeeze=False, layout="constrained",
+        figsize=(8.6, height),
+    )
+    columns = (
+        (0, "Total DAS improvement\nDAS vs. comparator with standard criteria", "#3B4656"),
+        (1, "Remaining DAS gap\nDAS vs. comparator with DAMS", "#B3262D"),
+    )
+    ticks = np.arange(len(factors))
+    for row_index, (size, panel) in enumerate(panels):
+        if len(panels) > 1:
+            axes[row_index, 0].set_ylabel(f"N = {size:,}", fontweight="bold", fontsize=13, labelpad=14)
+        for ax, (stat_index, title, color) in zip(axes[row_index], columns):
+            ax.axvline(0, color="0.5", linestyle="--", linewidth=1)
+            for y, algo in zip(ticks, factors):
+                if algo not in panel:
+                    continue
+                mean, low, high, n = panel[algo][stat_index]
+                ax.errorbar(mean, y, xerr=[[mean - low], [high - mean]] if n > 1 else None,
+                            fmt="o", markersize=5, capsize=3, color=color, zorder=3)
+                ax.annotate(f"{mean:+.2f}%", (mean, y), xytext=(0, 7), textcoords="offset points",
+                            ha="center", va="bottom", fontsize=11, color=color)
+            ax.set_yticks(ticks, [pair_family(algo) for algo in factors], fontsize=12)
+            ax.tick_params(axis="x", labelbottom=row_index == len(panels) - 1)
+            ax.tick_params(axis="y", length=0)
+            ax.set_ylim(len(factors) - 0.45, -0.65)
+            ax.grid(axis="x", linestyle=":", color="0.86")
+            ax.grid(False, axis="y")
+            ax.margins(x=0.16)
+            sns.despine(ax=ax, left=True, bottom=row_index != len(panels) - 1)
+            if row_index == 0:
+                ax.set_title(title, fontsize=13, color=color, pad=9)
+    dataset, outcome = format_plot_title(params).split(" – ", 1)
+    title = f"{ref_label} ablation on {dataset} {outcome.lower()}"
+    fig.text(0.5, 1 - 0.12 / height, title, ha="center", va="top", fontsize=20, fontweight="bold")
+    if model := params.get("mu_model_type"):
+        fig.text(0.5, 1 - 0.49 / height, f"μ = {model}", ha="center", va="top", fontsize=15)
+    if len(panels) == 1:
+        fig.text(0.5, 1 - 0.78 / height, f"N = {panels[0][0]:,} · Averaged across {', '.join(method_labels)}",
+                 ha="center", va="top", fontsize=12)
+    fig.supxlabel("Mean improvement ratio (%)", fontsize=14, fontweight="bold")
+    counts = [stats[0][3] for _, panel in panels for stats in panel.values()]
+    minimum = min(counts)
+    note = f"At least {minimum} paired {'run' if minimum == 1 else 'runs'} per method and comparator"
+    fig.text(0.5, -0.015, note, ha="center", va="top", fontsize=10)
+    fig.get_layout_engine().set(rect=(0, 0.035, 1, 0.965 - 1.04 / height))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
 
 
 def load_runs(pkl_path: Path, min_sims: int) -> tuple[list[dict], dict]:
@@ -167,7 +255,12 @@ def available_pairs(runs: list[dict]) -> list[tuple[str, str]]:
     keys: set[str] = set()
     for run in runs:
         keys |= set(run.keys())
-    return [(b, d) for b, d in PAIRS if b in keys and d in keys]
+    pairs = []
+    for base, dams in PAIRS:
+        matched = dams if dams in keys else dams.replace("_", "-")
+        if base in keys and matched in keys:
+            pairs.append((base, matched))
+    return pairs
 
 
 def pair_family(base: str) -> str:
@@ -347,13 +440,7 @@ def _family_gap_stats(
         dams_means.append(dm)
     gap_base = np.asarray(base_means, dtype=float)
     gap_dams = np.asarray(dams_means, dtype=float)
-    # Stack always sums to gap_vs_standard: bottom=closed by DAMS, top=remaining.
-    remaining = np.clip(gap_dams, 0.0, None)
-    closed = gap_base - remaining
-    worse = closed < 0  # DAMS widens the gap (rare): show full bar as remaining
-    closed = np.where(worse, 0.0, closed)
-    remaining = np.where(worse, gap_base, remaining)
-    return families, gap_base, remaining, closed
+    return families, gap_base, gap_dams, gap_base - gap_dams
 
 
 def plot_das_improvement_stacked(
@@ -369,6 +456,7 @@ def plot_das_improvement_stacked(
     annotate_all: bool = False,
     ax=None,
     panel_title: str | None = None,
+    sample_size: int | None = None,
 ) -> None:
     """Stacked bars: total = gap vs standard; bottom = closed by DAMS; top = remaining."""
     families, gap_base, remaining, closed = _family_gap_stats(
@@ -389,7 +477,10 @@ def plot_das_improvement_stacked(
 
     if ax is None:
         configure_plot_style()
-        figsize = (7.3, 5.5) if annotate_all else (8.0, 4.0) if annotate_kmeans else (4.4, 4.0)
+        if annotate_all:
+            figsize = (max(7.3, 2.3 * len(pairs)), 5.5)
+        else:
+            figsize = (8.0, 4.0) if annotate_kmeans else (4.4, 4.0)
         _, ax = plt.subplots(figsize=figsize)
     fig = ax.figure
     closed_colors = [
@@ -399,21 +490,21 @@ def plot_das_improvement_stacked(
 
     ax.bar(
         x,
-        closed,
-        width,
-        color=closed_colors,
-        edgecolor="white",
-        linewidth=0.6,
-        hatch="///",
-    )
-    ax.bar(
-        x,
         remaining,
         width,
         bottom=closed,
         color=remain_colors,
         edgecolor="white",
         linewidth=0.6,
+    )
+    ax.bar(
+        x,
+        closed,
+        width,
+        color=closed_colors,
+        edgecolor="white",
+        linewidth=0.6,
+        hatch="///",
     )
     ax.axhline(0.0, color="#C1121F", linestyle="--", linewidth=1.2, alpha=0.85)
     ax.set_xticks(x)
@@ -430,28 +521,34 @@ def plot_das_improvement_stacked(
         if annotate_all else "How Much of the DAS Advantage\nCan DAMS Alone Recover?",
         eval_method,
     )
-    ax.set_title(panel_title or title, loc="center", fontweight="bold",
-                 fontsize=20 if annotate_all else 12, pad=9)
+    if panel_title or sample_size is None:
+        ax.set_title(panel_title or title, loc="center", fontweight="bold",
+                     fontsize=20 if annotate_all else 12, pad=9)
 
     # Percent-of-gap closed labels on the bottom segment when it is tall enough.
-    ymax = float(np.nanmax(gap_base)) if len(gap_base) else 1.0
-    ax.set_ylim(0.0, max(20.0, ymax * (1.29 if annotate_all else 1.05) if np.isfinite(ymax) else 20.0))
+    endpoints = np.concatenate(([0.0], gap_base, closed))
+    finite = endpoints[np.isfinite(endpoints)]
+    ymin, ymax = float(finite.min()), float(finite.max())
+    span = max(ymax - ymin, 0.5)
+    ax.set_ylim(ymin - 0.05 * span if ymin < 0 else 0.0,
+                ymax + (0.50 if annotate_all else 0.15) * span)
     for xi, c, g, (pct, pct_lo, pct_hi, _) in zip(x, closed, gap_base, intervals):
-        if not np.isfinite(c) or not np.isfinite(g) or g <= 1e-9 or c <= 0:
+        if not np.isfinite(c) or not np.isfinite(pct) or g <= 1e-9:
             continue
-        if c < 0.08 * max(ymax, 1.0):
+        above_bar = c < 0.11 * span
+        if above_bar and not annotate_all:
             continue
-        interval = f"[{format_pct(pct_lo)}, {format_pct(pct_hi)}]%"
+        interval = f" [{format_pct(pct_lo)}, {format_pct(pct_hi)}]%" if np.isfinite(pct_lo) and np.isfinite(pct_hi) else ""
         label = (
-            f"{format_pct(pct)}% {interval}\nrecovered"
-            if annotate_all else f"{format_pct(pct)}% recovered\n{interval}"
+            f"{format_pct(pct)}%{interval}\nrecovered"
+            if annotate_all else f"{format_pct(pct)}% recovered{interval}"
         )
         ax.text(
             xi,
-            c / 2.0,
+            max(g, c) + 0.025 * span if above_bar else c / 2.0,
             label,
             ha="center",
-            va="center",
+            va="bottom" if above_bar else "center",
             fontsize=11.5 if annotate_all else 9,
             color="#1a1a1a",
             fontweight="bold",
@@ -508,7 +605,7 @@ def plot_das_improvement_stacked(
         ]
         for center, top, split in zip(x, gap_base, closed):
             for side, bottom, (color, linestyle, _) in zip((-1, 1), (0.0, split), comparison_labels):
-                if not np.isfinite(top) or top <= bottom:
+                if not (np.isfinite(top) and np.isfinite(bottom)) or abs(top - bottom) < 1e-12:
                     continue
                 edge = center + side * width / 2
                 xpos = edge + side * 0.06
@@ -523,23 +620,26 @@ def plot_das_improvement_stacked(
                     f"{top - bottom:.2f}%", (xpos, (top + bottom) / 2),
                     xytext=(4 * side, 0), textcoords="offset points",
                     ha="right" if side < 0 else "left", va="center",
-                    rotation=60,
+                    rotation=35 if abs(top - bottom) < 0.16 * span else 60,
                     fontsize=13, color=color, fontweight="bold",
                 )
-        legends = []
-        for handles, heading in (
+        for column, (handles, heading) in enumerate((
             (arrow_handles, "DAS improvement"),
             (legend_handles, "DAS advantage decomposition"),
-        ):
+        )):
+            entries = handles
+            if handles is arrow_handles and sample_size is not None:
+                entries = [*handles, Line2D([], [], linestyle="none", label=f"N = {sample_size:,}")]
             legend = ax.legend(
-                handles=handles, title=heading, loc="upper left",
-                bbox_to_anchor=(0.5, 0.99), frameon=False, borderaxespad=0,
-                alignment="left", fontsize=14, title_fontsize=15,
+                handles=entries, title=heading, loc="upper left",
+                bbox_to_anchor=(0.035 + 0.54 * column, 0.98), frameon=False, borderaxespad=0,
+                alignment="left", fontsize=11, title_fontsize=12,
                 handlelength=2.3, labelspacing=0.35,
             )
             legend.get_title().set_fontweight("bold")
-            legends.append(legend)
             if handles is arrow_handles:
+                if sample_size is not None:
+                    legend.get_texts()[-1].set_fontweight("bold")
                 ax.add_artist(legend)
     else:
         ax.legend(
@@ -561,12 +661,6 @@ def plot_das_improvement_stacked(
     sns.despine(ax=ax, top=True, right=True)
     if out_stem is not None:
         fig.tight_layout()
-    if annotate_all:
-        top = 0.96
-        for legend in legends:
-            height = legend.get_window_extent().height / ax.bbox.height
-            legend.set_bbox_to_anchor((0.035, top), transform=ax.transAxes)
-            top -= height + 0.035
     if out_stem is not None:
         out = Path(f"{out_stem}.pdf")
         fig.savefig(out, dpi=300, bbox_inches="tight", facecolor="white")
@@ -764,6 +858,7 @@ def main() -> None:
     parser.add_argument(
         "--eval-methods",
         nargs="+",
+        choices=("dr", "ipw", "dm", *STZ_EVAL_METHODS),
         default=list(EVAL_METHODS),
     )
     parser.add_argument(

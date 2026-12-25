@@ -66,7 +66,7 @@
       "policytree"
     ]
   ],
-  "attempts_used": 1,
+  "attempts_used": 30,
   "cohort_size": 314541,
   "criteo_source": "sklift",
   "dast_action_methods": {
@@ -139,7 +139,9 @@
   ],
   "seed_sequence": 1088,
   "seeds": [
-    559536
+    559536,
+    688741,
+    527452
   ],
   "stz_path": "exp_dec/criteo/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_025_stz.pkl",
   "target_col": "conversion",

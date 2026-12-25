@@ -2,36 +2,45 @@
 set -euo pipefail
 
 # Percentages use the experiment pool (Hillstrom 51,200, Criteo 1,258,164, Lazada 145,336).
-EXP_ROOT="${EXP_ROOT:-exp_dec}"
-DEFAULT_DATASET=hillstrom
-DEFAULT_TARGET=conversion  # conversion or visit. Lazada defaults to response.
+EXP_ROOT="${EXP_ROOT:-exp_dec_final}"
+DEFAULT_DATASET=lazada  # hillstrom, criteo or lazada
+DEFAULT_TARGET=response  # conversion or visit. Lazada defaults to response.
 CRITEO_SAMPLE_PCTS=(5 10 15 20)
 HILLSTROM_SAMPLE_PCTS=(50 75 100 all)  # all includes the 12,800 tuning rows
 LAZADA_SAMPLE_PCTS=(25 50 75 100)
-MU_MODEL_TYPE="${MU_MODEL_TYPE:-xgboost_reg}"
-N_SIM="${N_SIM:-30}"
+MU_MODEL_TYPE="${MU_MODEL_TYPE:-xgboost_reg}" 
+N_SIM="${N_SIM:-50}"
 MAX_JOBS="${MAX_JOBS:-4}"      # Sample sizes in parallel.
 ALGO_JOBS="${ALGO_JOBS:-10}"    # Total concurrent tasks per sample size.
 GROUP_JOBS="${GROUP_JOBS:-5}"    # Concurrent seeds per algorithm group.
-R_GROUP_JOBS="${R_GROUP_JOBS:-2}" # Additional cap per PolicyTree / Causal Forest group.
+R_GROUP_JOBS="${R_GROUP_JOBS:-4}" # Additional cap per PolicyTree / Causal Forest group.
 RESUME="${RESUME:-0}"           # Set to 1 to continue matching checkpoints.
 PILOT_FRAC="${PILOT_FRAC:-0.40}"
 SEED_SEQUENCE="${SEED_SEQUENCE:-1088}"
 N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
 MU_CROSSFIT_FOLDS="${MU_CROSSFIT_FOLDS:-}"
 ALGORITHMS=(
-    # Each DAS variant and MST gets its own group.
+    # DAS variants run separately. Each baseline shares a group with its DAMS variant.
     dast-logistic-action
     dast-dim-action
     dast-dr-action
+    
     mst-dams
     mst
+
     kmeans
+    kmeans-dams
+
     gmm
+    gmm-dams
+
     clr
+    clr-dams
+
     policytree
+
     causal_forest_1000
-     # One shared group for the meta-learners and uniform benchmarks.
+    # One shared group for the meta-learners and uniform benchmarks.
     t_learner
     s_learner
     x_learner
@@ -39,16 +48,33 @@ ALGORITHMS=(
     uniform
 )
 seed_dir=""
+gmm_covariance_arg=()
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if (( $# > 0 )); then
-    if (( $# != 2 )) || [[ "$1" != "--reuse-seeds-dir" || -z "${2:-}" ]]; then
-        echo "Usage: bash scripts/run_sample_frac.sh [--reuse-seeds-dir DIR]" >&2
-        exit 2
-    fi
-    seed_dir="$2"
-    if [[ "$seed_dir" != /* && "$PWD" != "$repo_root" ]]; then
-        seed_dir="$PWD/$seed_dir"
-    fi
+while (( $# > 0 )); do
+    case "$1" in
+        --reuse-seeds-dir)
+            if [[ -z "${2:-}" || "$2" == --* || -n "$seed_dir" ]]; then
+                echo '[ERROR] --reuse-seeds-dir requires one directory.' >&2
+                exit 2
+            fi
+            seed_dir="$2"
+            ;;
+        --gmm-covariance-type)
+            if [[ "${2:-}" != full && "${2:-}" != diag ]]; then
+                echo '[ERROR] --gmm-covariance-type requires full or diag.' >&2
+                exit 2
+            fi
+            gmm_covariance_arg=(--gmm-covariance-type "$2")
+            ;;
+        *)
+            echo "Usage: bash scripts/run_sample_frac.sh [--reuse-seeds-dir DIR] [--gmm-covariance-type full|diag]" >&2
+            exit 2
+            ;;
+    esac
+    shift 2
+done
+if [[ -n "$seed_dir" && "$seed_dir" != /* && "$PWD" != "$repo_root" ]]; then
+    seed_dir="$PWD/$seed_dir"
 fi
 
 cd "$repo_root"
@@ -148,6 +174,7 @@ common_args=(
     --algo-jobs "$ALGO_JOBS"
     --group-jobs "$GROUP_JOBS"
     --r-group-jobs "$R_GROUP_JOBS"
+    "${gmm_covariance_arg[@]}"
     --algo_list "${ALGORITHMS[@]}"
 )
 if [[ -n "$MU_CROSSFIT_FOLDS" ]]; then

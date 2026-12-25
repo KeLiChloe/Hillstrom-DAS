@@ -1759,6 +1759,163 @@
       }
     }
   },
+  "mst": {
+    "log_loss": {
+      "cv_score": 0.13258850082128273,
+      "grid_results": [
+        {
+          "cv_score": 0.13258850082128273,
+          "max_depth": 1,
+          "min_leaf_size": 5
+        },
+        {
+          "cv_score": 0.13258850082128273,
+          "max_depth": 1,
+          "min_leaf_size": 10
+        },
+        {
+          "cv_score": 0.13258850082128273,
+          "max_depth": 1,
+          "min_leaf_size": 20
+        },
+        {
+          "cv_score": 0.13258850082128273,
+          "max_depth": 1,
+          "min_leaf_size": 50
+        },
+        {
+          "cv_score": 0.13523158802091928,
+          "max_depth": 2,
+          "min_leaf_size": 5
+        },
+        {
+          "cv_score": 0.13523158802091928,
+          "max_depth": 2,
+          "min_leaf_size": 10
+        },
+        {
+          "cv_score": 0.13523158802091928,
+          "max_depth": 2,
+          "min_leaf_size": 20
+        },
+        {
+          "cv_score": 0.13523158802091928,
+          "max_depth": 2,
+          "min_leaf_size": 50
+        },
+        {
+          "cv_score": 0.14276452132241868,
+          "max_depth": 3,
+          "min_leaf_size": 5
+        },
+        {
+          "cv_score": 0.14276452132241868,
+          "max_depth": 3,
+          "min_leaf_size": 10
+        },
+        {
+          "cv_score": 0.14276452132241868,
+          "max_depth": 3,
+          "min_leaf_size": 20
+        },
+        {
+          "cv_score": 0.14276452132241868,
+          "max_depth": 3,
+          "min_leaf_size": 50
+        }
+      ],
+      "max_depth": 1,
+      "metric": "log_loss",
+      "min_leaf_size": 50,
+      "protocol": {
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42
+      }
+    }
+  },
+  "policytree": {
+    "shared": {
+      "cv_score": 0.03736499907015586,
+      "depth": 3,
+      "grid_results": [
+        {
+          "cv_score": 0.0369090460082012,
+          "depth": 1,
+          "min_node_size": 1,
+          "search_depth": null,
+          "split_step": 1
+        },
+        {
+          "cv_score": 0.036900420843663906,
+          "depth": 1,
+          "min_node_size": 1,
+          "search_depth": null,
+          "split_step": 5
+        },
+        {
+          "cv_score": 0.03695133809992384,
+          "depth": 1,
+          "min_node_size": 1,
+          "search_depth": null,
+          "split_step": 10
+        },
+        {
+          "cv_score": 0.0358149893265974,
+          "depth": 2,
+          "min_node_size": 1,
+          "search_depth": 1,
+          "split_step": 1
+        },
+        {
+          "cv_score": 0.03567638258236313,
+          "depth": 2,
+          "min_node_size": 1,
+          "search_depth": 1,
+          "split_step": 5
+        },
+        {
+          "cv_score": 0.03572991780905327,
+          "depth": 2,
+          "min_node_size": 1,
+          "search_depth": 1,
+          "split_step": 10
+        },
+        {
+          "cv_score": 0.03736499907015586,
+          "depth": 3,
+          "min_node_size": 1,
+          "search_depth": 2,
+          "split_step": 1
+        },
+        {
+          "cv_score": 0.03682030128929343,
+          "depth": 3,
+          "min_node_size": 1,
+          "search_depth": 2,
+          "split_step": 5
+        },
+        {
+          "cv_score": 0.036762758399923434,
+          "depth": 3,
+          "min_node_size": 1,
+          "search_depth": 2,
+          "split_step": 10
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_node_size": 1,
+      "protocol": {
+        "evaluation_mu": "linear",
+        "folds": 5,
+        "n_samples": 36333,
+        "seed": 42,
+        "treatment_cost": 0.0
+      },
+      "search_depth": 2,
+      "split_step": 1
+    }
+  },
   "protocol": {
     "dataset": "lazada",
     "n_folds": 5,

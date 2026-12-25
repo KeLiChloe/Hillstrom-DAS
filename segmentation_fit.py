@@ -23,6 +23,11 @@ def _max_binary_deviance(n: int) -> float:
     return float(n * np.log(2.0))
 
 
+def fit_node_logistic(X_design: np.ndarray, y: np.ndarray) -> LogisticRegression:
+    model = LogisticRegression(fit_intercept=False, max_iter=500, solver="lbfgs")
+    return model.fit(X_design, y)
+
+
 def node_impurity(X_design: np.ndarray, y: np.ndarray, *, jitter: bool = True) -> float:
     """Node/plane impurity for tree splitting (lower is better): logistic deviance."""
     y = np.asarray(y, dtype=float)
@@ -33,9 +38,8 @@ def node_impurity(X_design: np.ndarray, y: np.ndarray, *, jitter: bool = True) -
     if np.unique(y).size <= 1:
         return _max_binary_deviance(n)
 
-    model = LogisticRegression(fit_intercept=False, max_iter=500, solver="lbfgs")
     try:
-        model.fit(X_design, y)
+        model = fit_node_logistic(X_design, y)
         proba = model.predict_proba(X_design)[:, 1]
         loss = _deviance_sum(y, proba)
     except (ValueError, np.linalg.LinAlgError):

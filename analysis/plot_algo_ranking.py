@@ -42,7 +42,6 @@ DAST_COLOR = "#000000"
 SKIP_KEYS = {"seed", "implementation", "random"}
 
 METHOD_SPECS = (
-    ("dual_dr", "Mixed"),
     ("dm", "Direct Method"),
     ("ipw", "IPW"),
     ("stz", "Matched-Action"),
@@ -53,7 +52,6 @@ EXP_DEC_METHOD_SPECS = (
     ("dr", "AIPW"),
     ("stz", "Matched Action"),
     ("dm", "DM"),
-    ("dual_dr", "Mixed"),
 )
 
 _DATASET_BASE_N = {
@@ -169,7 +167,7 @@ def plot_outcome_rate_ranks(
         methods = dict(method_specs)
     elif across_sizes:
         method_labels = dict(EXP_DEC_METHOD_SPECS)
-        methods = {method: method_labels[method] for method in ("dr", "ipw", "stz", "dm", "dual_dr")}
+        methods = {method: method_labels[method] for method in ("dr", "ipw", "stz", "dm")}
     else:
         methods = RATE_METHODS
     panels = {method: {} for method in methods}
@@ -234,9 +232,8 @@ def plot_outcome_rate_ranks(
         labels = [f"{point:.0%}" for point in points]
         xlabel = "Pilot fraction"
 
-    dataset = experiments[0]["params"]["dataset"]
-    heading = experiment_title or dataset.title()
-    title = f"{heading} · Estimated {RATE_LABELS[target]} (%) and rank"
+    title = _rank_title(f"Estimated {RATE_LABELS[target]} (%) and rank", experiments, experiment_title,
+                        show_target=False)
     if across_sizes:
         title += "\nEqual weight per sample size"
         if include_method_average and target == "conversion":
@@ -246,7 +243,8 @@ def plot_outcome_rate_ranks(
                 for algo in shared_algorithms
             }
             if averages:
-                average_title = f"{heading} · Mean estimated conversion across evaluation methods"
+                average_title = _rank_title("Mean estimated conversion", experiments, experiment_title,
+                                            show_target=False)
                 if method_specs is not None:
                     average_title += "\nEqual weights: " + ", ".join(methods.values())
                 _plot_outcome_rank_grid(
@@ -284,7 +282,7 @@ def _plot_outcome_rank_grid(panels, points, labels, xlabel, title, output, *,
         *layout, figsize=(width, height), squeeze=False,
         layout="constrained",
     )
-    fig.suptitle(title, fontweight="bold")
+    _draw_rank_heading(fig, title)
     cmap = plt.get_cmap("RdYlGn_r")
     panel_titles = {"": ""} if single_panel else panel_titles
     for ax, (method, title) in zip(axes.flat, panel_titles.items()):
@@ -520,6 +518,36 @@ def _order_algos_by_mean_method_rank(
     return _order_algos_by_mean_rank(algos, ranks_by_algo, require_all=True)
 
 
+def _rank_title(heading, experiments, experiment_title, *, show_target=True):
+    params = experiments[0]["params"]
+    dataset = str(params.get("dataset", "")).replace("_", " ").title()
+    target = str(params.get("target_col", "")).replace("_", " ")
+    context = " ".join(part for part in (dataset, target if show_target else "") if part)
+    lines = [f"{heading} on {context}" if context else heading]
+    if model := params.get("mu_model_type"):
+        folds = params.get("mu_crossfit_folds")
+        lines.append(f"μ = {model}" + (f" ({folds}-fold cross-fit)" if folds else ""))
+    notes = []
+    if any((exp["params"].get("data_split") or {}).get("includes_tuning_rows") for exp in experiments):
+        notes.append("Full-cohort tier includes tuning rows")
+    if "Partial results" in (experiment_title or ""):
+        notes.append("Partial results")
+    if notes:
+        lines.append(" · ".join(notes))
+    return "\n".join(lines)
+
+
+def _draw_rank_heading(fig, title):
+    height = fig.get_figheight()
+    offset = 0.12
+    for i, line in enumerate(title.splitlines()):
+        fig.text(0.5, 1 - offset / height, line, ha="center", va="top",
+                 fontsize=17 if i == 0 else 14 if line.startswith("μ =") else 12,
+                 fontweight="bold" if i == 0 else "normal")
+        offset += 0.32 if i == 0 else 0.26
+    fig.get_layout_engine().set(rect=(0, 0, 1, 1 - offset / height))
+
+
 def _draw_rank_heatmap(
     mat: np.ndarray,
     *,
@@ -534,7 +562,7 @@ def _draw_rank_heatmap(
     configure_style()
     n_cols = mat.shape[1]
     fig_w = max(7.2, 0.55 * n_cols + 3.5)
-    fig, ax = plt.subplots(figsize=(fig_w, max(5.2, 0.30 * len(order) + 1.4)))
+    fig, ax = plt.subplots(figsize=(fig_w, max(5.6, 0.30 * len(order) + 1.9)), layout="constrained")
     cmap = plt.cm.RdYlGn_r
     im = ax.imshow(mat, aspect="auto", cmap=cmap, vmin=1, vmax=len(order))
 
@@ -548,7 +576,7 @@ def _draw_rank_heatmap(
     ax.set_yticklabels(row_labels, ha="right")
     ax.set_xlabel(xlabel)
     ax.set_ylabel("Algorithm")
-    ax.set_title(title, pad=12)
+    _draw_rank_heading(fig, title)
 
     mid = 0.5 * (1 + len(order))
     for i in range(mat.shape[0]):
@@ -579,7 +607,6 @@ def _draw_rank_heatmap(
     cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
     cbar.set_label("Mean Rank (1 = best)", fontweight="bold")
 
-    fig.tight_layout()
     out_stem.parent.mkdir(parents=True, exist_ok=True)
     saved: list[Path] = []
     for ext in ("pdf",):
@@ -760,7 +787,6 @@ def plot_experiment_rankings(
         print(f"  N={_format_n_tick(n_k)}k: top {summary}")
 
     out_b = out_a.with_name(out_a.name + "_by_sample_size")
-    title_prefix = f"{experiment_title}\n" if experiment_title else ""
 
     save_rank_data(algos, mean_rank, x_values, mean_by_algo,
                    dataset=dataset, out_a=out_a, out_b=out_b, sample_sizes=sample_sizes)
@@ -770,13 +796,14 @@ def plot_experiment_rankings(
         mean_rank,
         method_labels,
         out_stem=out_a,
-        title=title_prefix + "Mean Algorithm Rank (lower is better)\n"
-        "Rows ordered by mean rank across evaluation methods",
+        title=_rank_title("Mean algorithm rank by evaluation method", experiments, experiment_title)
+        + "\nAveraged across sample sizes",
     )
-    average_title = title_prefix + "Mean Algorithm Rank across Evaluation Methods (lower is better)"
+    average_title = _rank_title("Mean algorithm rank by sample size", experiments, experiment_title)
     if require_all_methods:
-        average_title += "\nEqual weights: " + ", ".join(method_labels.values())
-    average_title += "\nRows ordered by mean rank across sample sizes"
+        average_title += "\nAveraged across " + ", ".join(method_labels.values())
+    else:
+        average_title += "\nAveraged across evaluation methods"
     plot_mean_ranks_by_sample_size(
         algos,
         x_values,

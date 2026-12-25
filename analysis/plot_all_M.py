@@ -2,10 +2,10 @@
 Plot DAST policy value vs. segment count M (all candidate M on one curve).
 
 Expects pickle output from run_all_M.py:
-  results[i]["dast"]["dual_dr"]["2"], ..., results[i]["dast"]["best_M"]
+  results[i]["dast"]["dr"]["2"], ..., results[i]["dast"]["best_M"]
   results[i]["dast"]["stz"]["2"]["t_learner"], ...      (STZ_basic advantage)
   results[i]["dast"]["stz_vr"]["2"]["t_learner"], ...   (STZ_VR advantage)
-  baselines: results[i][algo]["dual_dr"] as scalars.
+  baselines: results[i][algo]["dr"] as scalars.
 
 STZ implementation actions may be in a *_stz.pkl sidecar (merged at load time).
 """
@@ -32,7 +32,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from plot_style import baseline_color, baseline_label, to_rgba  # noqa: E402
 
-DEFAULT_EVAL_METHODS = ("dr", "dual_dr", "ipw", "dm", "stz", "stz_vr")
+DEFAULT_EVAL_METHODS = ("dr", "ipw", "dm", "stz", "stz_vr")
 FIG_DIR = "figures"
 
 SKIP_BASELINE_KEYS = {"seed", "dast", "random", "implementation"}
@@ -416,7 +416,7 @@ def plot_experiment(
     *,
     fig_dir: str | Path = FIG_DIR,
     run_index: int = 0,
-    eval_method: str = "dual_dr",
+    eval_method: str = "dr",
 ) -> list[Path]:
     """
     Plot DAST-vs-M curves from an in-memory experiment dict (run_all_M format).
@@ -493,9 +493,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--eval-method",
         "--eval_method",
-        default="dual_dr",
-        choices=["dual_dr", "stz", "stz_vr", "dr", "ipw", "dm"],
-        help="Score to plot: dual_dr, STZ_basic, or STZ_VR (default: dual_dr).",
+        default="dr",
+        choices=["stz", "stz_vr", "dr", "ipw", "dm"],
+        help="Evaluation method (default: AIPW).",
     )
     return parser.parse_args()
 

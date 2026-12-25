@@ -1,0 +1,121 @@
+figure_stem,algorithm,algorithm_label,row_order,evaluation_method,sample_frac,sample_size,mean_rank
+mean_rank_sample_frac,uniform_treatment,All Treatment,1,dr,,,1.0
+mean_rank_sample_frac,dast-dim-action,DAS (DiM),2,dr,,,4.5
+mean_rank_sample_frac,clr,CLR,3,dr,,,2.0
+mean_rank_sample_frac,dast-logistic-action,DAS (Logistic),4,dr,,,5.5
+mean_rank_sample_frac,kmeans,K-Means,5,dr,,,4.0
+mean_rank_sample_frac,dast-dr-action,DAS (DR),6,dr,,,7.5
+mean_rank_sample_frac,causal_forest_1000,Causal Forest,7,dr,,,8.25
+mean_rank_sample_frac,mst,MST,8,dr,,,7.0
+mean_rank_sample_frac,policytree,Policy Tree,9,dr,,,9.25
+mean_rank_sample_frac,x_learner,X-Learner,10,dr,,,10.75
+mean_rank_sample_frac,t_learner,T-Learner,11,dr,,,11.75
+mean_rank_sample_frac,dr_learner,DR-Learner,12,dr,,,10.0
+mean_rank_sample_frac,gmm,GMM,13,dr,,,11.0
+mean_rank_sample_frac,s_learner,S-Learner,14,dr,,,12.5
+mean_rank_sample_frac,uniform_control,All Control,15,dr,,,15.0
+mean_rank_sample_frac,uniform_treatment,All Treatment,1,ipw,,,1.0
+mean_rank_sample_frac,dast-dim-action,DAS (DiM),2,ipw,,,4.5
+mean_rank_sample_frac,clr,CLR,3,ipw,,,2.0
+mean_rank_sample_frac,dast-logistic-action,DAS (Logistic),4,ipw,,,5.5
+mean_rank_sample_frac,kmeans,K-Means,5,ipw,,,4.5
+mean_rank_sample_frac,dast-dr-action,DAS (DR),6,ipw,,,6.25
+mean_rank_sample_frac,causal_forest_1000,Causal Forest,7,ipw,,,9.75
+mean_rank_sample_frac,mst,MST,8,ipw,,,7.5
+mean_rank_sample_frac,policytree,Policy Tree,9,ipw,,,8.75
+mean_rank_sample_frac,x_learner,X-Learner,10,ipw,,,10.25
+mean_rank_sample_frac,t_learner,T-Learner,11,ipw,,,13.0
+mean_rank_sample_frac,dr_learner,DR-Learner,12,ipw,,,10.25
+mean_rank_sample_frac,gmm,GMM,13,ipw,,,10.25
+mean_rank_sample_frac,s_learner,S-Learner,14,ipw,,,11.5
+mean_rank_sample_frac,uniform_control,All Control,15,ipw,,,15.0
+mean_rank_sample_frac,uniform_treatment,All Treatment,1,stz_vr,,,1.0
+mean_rank_sample_frac,dast-dim-action,DAS (DiM),2,stz_vr,,,5.75
+mean_rank_sample_frac,clr,CLR,3,stz_vr,,,2.0
+mean_rank_sample_frac,dast-logistic-action,DAS (Logistic),4,stz_vr,,,6.75
+mean_rank_sample_frac,kmeans,K-Means,5,stz_vr,,,4.5
+mean_rank_sample_frac,dast-dr-action,DAS (DR),6,stz_vr,,,8.0
+mean_rank_sample_frac,causal_forest_1000,Causal Forest,7,stz_vr,,,7.75
+mean_rank_sample_frac,mst,MST,8,stz_vr,,,6.75
+mean_rank_sample_frac,policytree,Policy Tree,9,stz_vr,,,7.75
+mean_rank_sample_frac,x_learner,X-Learner,10,stz_vr,,,10.75
+mean_rank_sample_frac,t_learner,T-Learner,11,stz_vr,,,13.5
+mean_rank_sample_frac,dr_learner,DR-Learner,12,stz_vr,,,9.25
+mean_rank_sample_frac,gmm,GMM,13,stz_vr,,,10.0
+mean_rank_sample_frac,s_learner,S-Learner,14,stz_vr,,,11.25
+mean_rank_sample_frac,uniform_control,All Control,15,stz_vr,,,15.0
+mean_rank_sample_frac,uniform_treatment,All Treatment,1,dm,,,13.0
+mean_rank_sample_frac,dast-dim-action,DAS (DiM),2,dm,,,3.75
+mean_rank_sample_frac,clr,CLR,3,dm,,,13.0
+mean_rank_sample_frac,dast-logistic-action,DAS (Logistic),4,dm,,,3.0
+mean_rank_sample_frac,kmeans,K-Means,5,dm,,,9.5
+mean_rank_sample_frac,dast-dr-action,DAS (DR),6,dm,,,3.75
+mean_rank_sample_frac,causal_forest_1000,Causal Forest,7,dm,,,3.5
+mean_rank_sample_frac,mst,MST,8,dm,,,9.25
+mean_rank_sample_frac,policytree,Policy Tree,9,dm,,,7.0
+mean_rank_sample_frac,x_learner,X-Learner,10,dm,,,6.5
+mean_rank_sample_frac,t_learner,T-Learner,11,dm,,,1.0
+mean_rank_sample_frac,dr_learner,DR-Learner,12,dm,,,10.75
+mean_rank_sample_frac,gmm,GMM,13,dm,,,12.0
+mean_rank_sample_frac,s_learner,S-Learner,14,dm,,,9.0
+mean_rank_sample_frac,uniform_control,All Control,15,dm,,,15.0
+mean_rank_sample_frac_by_sample_size,uniform_treatment,All Treatment,1,average_over_methods,0.05,62908,4.0
+mean_rank_sample_frac_by_sample_size,dast-dim-action,DAS (DiM),2,average_over_methods,0.05,62908,3.25
+mean_rank_sample_frac_by_sample_size,clr,CLR,3,average_over_methods,0.05,62908,4.5
+mean_rank_sample_frac_by_sample_size,dast-logistic-action,DAS (Logistic),4,average_over_methods,0.05,62908,3.75
+mean_rank_sample_frac_by_sample_size,kmeans,K-Means,5,average_over_methods,0.05,62908,7.75
+mean_rank_sample_frac_by_sample_size,dast-dr-action,DAS (DR),6,average_over_methods,0.05,62908,7.5
+mean_rank_sample_frac_by_sample_size,causal_forest_1000,Causal Forest,7,average_over_methods,0.05,62908,8.25
+mean_rank_sample_frac_by_sample_size,mst,MST,8,average_over_methods,0.05,62908,11.5
+mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,9,average_over_methods,0.05,62908,7.5
+mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,10,average_over_methods,0.05,62908,6.75
+mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,11,average_over_methods,0.05,62908,9.75
+mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,12,average_over_methods,0.05,62908,6.75
+mean_rank_sample_frac_by_sample_size,gmm,GMM,13,average_over_methods,0.05,62908,10.5
+mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,14,average_over_methods,0.05,62908,13.25
+mean_rank_sample_frac_by_sample_size,uniform_control,All Control,15,average_over_methods,0.05,62908,15.0
+mean_rank_sample_frac_by_sample_size,uniform_treatment,All Treatment,1,average_over_methods,0.1,125816,3.75
+mean_rank_sample_frac_by_sample_size,dast-dim-action,DAS (DiM),2,average_over_methods,0.1,125816,3.5
+mean_rank_sample_frac_by_sample_size,clr,CLR,3,average_over_methods,0.1,125816,4.75
+mean_rank_sample_frac_by_sample_size,dast-logistic-action,DAS (Logistic),4,average_over_methods,0.1,125816,4.75
+mean_rank_sample_frac_by_sample_size,kmeans,K-Means,5,average_over_methods,0.1,125816,4.75
+mean_rank_sample_frac_by_sample_size,dast-dr-action,DAS (DR),6,average_over_methods,0.1,125816,5.25
+mean_rank_sample_frac_by_sample_size,causal_forest_1000,Causal Forest,7,average_over_methods,0.1,125816,7.75
+mean_rank_sample_frac_by_sample_size,mst,MST,8,average_over_methods,0.1,125816,7.25
+mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,9,average_over_methods,0.1,125816,8.0
+mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,10,average_over_methods,0.1,125816,10.75
+mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,11,average_over_methods,0.1,125816,10.0
+mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,12,average_over_methods,0.1,125816,10.75
+mean_rank_sample_frac_by_sample_size,gmm,GMM,13,average_over_methods,0.1,125816,11.25
+mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,14,average_over_methods,0.1,125816,12.5
+mean_rank_sample_frac_by_sample_size,uniform_control,All Control,15,average_over_methods,0.1,125816,15.0
+mean_rank_sample_frac_by_sample_size,uniform_treatment,All Treatment,1,average_over_methods,0.15,188724,4.25
+mean_rank_sample_frac_by_sample_size,dast-dim-action,DAS (DiM),2,average_over_methods,0.15,188724,5.75
+mean_rank_sample_frac_by_sample_size,clr,CLR,3,average_over_methods,0.15,188724,4.75
+mean_rank_sample_frac_by_sample_size,dast-logistic-action,DAS (Logistic),4,average_over_methods,0.15,188724,5.5
+mean_rank_sample_frac_by_sample_size,kmeans,K-Means,5,average_over_methods,0.15,188724,5.0
+mean_rank_sample_frac_by_sample_size,dast-dr-action,DAS (DR),6,average_over_methods,0.15,188724,5.25
+mean_rank_sample_frac_by_sample_size,causal_forest_1000,Causal Forest,7,average_over_methods,0.15,188724,7.5
+mean_rank_sample_frac_by_sample_size,mst,MST,8,average_over_methods,0.15,188724,6.25
+mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,9,average_over_methods,0.15,188724,7.0
+mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,10,average_over_methods,0.15,188724,8.75
+mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,11,average_over_methods,0.15,188724,10.25
+mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,12,average_over_methods,0.15,188724,11.0
+mean_rank_sample_frac_by_sample_size,gmm,GMM,13,average_over_methods,0.15,188724,11.75
+mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,14,average_over_methods,0.15,188724,12.0
+mean_rank_sample_frac_by_sample_size,uniform_control,All Control,15,average_over_methods,0.15,188724,15.0
+mean_rank_sample_frac_by_sample_size,uniform_treatment,All Treatment,1,average_over_methods,0.2,251632,4.0
+mean_rank_sample_frac_by_sample_size,dast-dim-action,DAS (DiM),2,average_over_methods,0.2,251632,6.0
+mean_rank_sample_frac_by_sample_size,clr,CLR,3,average_over_methods,0.2,251632,5.0
+mean_rank_sample_frac_by_sample_size,dast-logistic-action,DAS (Logistic),4,average_over_methods,0.2,251632,6.75
+mean_rank_sample_frac_by_sample_size,kmeans,K-Means,5,average_over_methods,0.2,251632,5.0
+mean_rank_sample_frac_by_sample_size,dast-dr-action,DAS (DR),6,average_over_methods,0.2,251632,7.5
+mean_rank_sample_frac_by_sample_size,causal_forest_1000,Causal Forest,7,average_over_methods,0.2,251632,5.75
+mean_rank_sample_frac_by_sample_size,mst,MST,8,average_over_methods,0.2,251632,5.5
+mean_rank_sample_frac_by_sample_size,policytree,Policy Tree,9,average_over_methods,0.2,251632,10.25
+mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,10,average_over_methods,0.2,251632,12.0
+mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,11,average_over_methods,0.2,251632,9.25
+mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,12,average_over_methods,0.2,251632,11.75
+mean_rank_sample_frac_by_sample_size,gmm,GMM,13,average_over_methods,0.2,251632,9.75
+mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,14,average_over_methods,0.2,251632,6.5
+mean_rank_sample_frac_by_sample_size,uniform_control,All Control,15,average_over_methods,0.2,251632,15.0

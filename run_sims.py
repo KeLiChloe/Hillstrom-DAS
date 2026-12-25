@@ -15,7 +15,7 @@ Pickle layout (two files when save_offline_data=True):
   - D 可以是 {0,1,...,K-1}，例如 Hillstrom 三个 action。
   - prepare_pilot_impl 返回 mu_pilot_models: dict[action] -> outcome model
   - Gamma_pilot shape = (N_pilot, K)
-  - evaluator 使用多 action 版 evaluate_policy_dual_dr
+  - evaluator 使用多 action 版 evaluate_policy_dr
 """
 
 import numpy as np
@@ -41,7 +41,6 @@ from mu_hparams import (
     load_mst_config,
     load_policytree_config,
     logistic_action_key,
-    mst_config_key,
     resolve_hparams,
     selected_value_type,
 )
@@ -94,7 +93,6 @@ from estimation import (
     DEFAULT_LOGISTIC_ACTION_C, LOGISTIC_MIN_PER_ARM_CLASS, estimate_segment_policy, cost_adjusted_argmax_rows,
 )
 from evaluation import (  # 已改成多 action 版
-    evaluate_policy_dual_dr,
     evaluate_policy_dr,
     evaluate_policy_dm,
     evaluate_policy_ipw,
@@ -129,14 +127,15 @@ from segmentation import (
 )
 from policytree import DEFAULT_POLICYTREE_CONFIG, run_policytree_individual
 
+DEFAULT_MST_ACTION_METHOD = "logistic"
+
 ALGO_LIST = ["dast", *CAUSAL_FOREST_VARIANTS, "mst-dams", "mst", "clr", "kmeans", "gmm", "t_learner", "s_learner", "x_learner", "dr_learner", "uniform"]
 # ALGO_LIST = ["kmeans", "kmeans_dams", "gmm", "gmm_dams", "clr", "clr_dams", "dast"]
 
-eval_methods = ["dr", "dual_dr", "ipw", "dm"]
+eval_methods = ["dr", "ipw", "dm"]
 
 eval_classes = {
     "dr":      evaluate_policy_dr,
-    "dual_dr": evaluate_policy_dual_dr,
     "ipw":     evaluate_policy_ipw,
     "dm":      evaluate_policy_dm,
 }
@@ -155,6 +154,17 @@ def _requires_leaf():
 
 
 META_LEARNERS = {"t_learner", "s_learner", "x_learner", "dr_learner"}
+DAMS_ALGORITHM_PAIRS = (
+    ("mst-dams", "mst"),
+    ("kmeans", "kmeans_dams"),
+    ("gmm", "gmm_dams"),
+    ("clr", "clr_dams"),
+)
+DAMS_CLI_ALIASES = {
+    "kmeans-dams": "kmeans_dams",
+    "gmm-dams": "gmm_dams",
+    "clr-dams": "clr_dams",
+}
 
 
 def _algorithm_groups(algorithms):
@@ -164,7 +174,11 @@ def _algorithm_groups(algorithms):
         selected = [algo for algo in algorithms if algo in group]
         if selected:
             groups.append(selected)
-    groups.extend([algo] for algo in algorithms if not any(algo in group for group in shared_groups))
+    for algo in algorithms:
+        if any(algo in group for group in groups):
+            continue
+        family = next((pair for pair in DAMS_ALGORITHM_PAIRS if algo in pair), (algo,))
+        groups.append([name for name in algorithms if name in family])
     return groups
 
 
@@ -211,7 +225,7 @@ def _record_ope_scores(
     action_per_segment,
     mu_models,
 ):
-    """Store gross OPE scalars (dm, dual_dr, ipw, dr)."""
+    """Store gross OPE scalars (dm, ipw, dr)."""
     action = np.asarray(action_per_segment, dtype=int)
     for eval in eval_methods:
         value = eval_classes[eval](
@@ -439,6 +453,7 @@ def _prepare_simulation(
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     policytree_config: dict | None = None,
     mst_config: dict | None = None,
+    mst_action_method: str = DEFAULT_MST_ACTION_METHOD,
     mu_crossfit_folds: int | None = None,
     treatment_cost: float = 0.0,
     criteo_source: str = "sklift",
@@ -530,6 +545,7 @@ def _prepare_simulation(
         logistic_action_c=logistic_action_c,
         policytree_config=policytree_config,
         mst_config=mst_config,
+        mst_action_method=mst_action_method,
         treatment_cost=treatment_cost,
         save_offline_data=save_offline_data,
         common_time=timings["common_time"],
@@ -575,7 +591,7 @@ def _evaluate_algorithm_group(
     mu_pilot_models, mu_pilot_oof, value_type_dast, value_type_dams,
     action_method, min_leaf_size, n_folds_dams, treatment_cost,
     save_offline_data, rng_state=None, logistic_action_c=DEFAULT_LOGISTIC_ACTION_C,
-    policytree_config=None, mst_config=None,
+    policytree_config=None, mst_config=None, mst_action_method=DEFAULT_MST_ACTION_METHOD,
 ):
     if rng_state is not None:
         np.random.set_state(rng_state)
@@ -726,7 +742,7 @@ def _evaluate_algorithm_group(
             mu_hat_x, treatment_cost=treatment_cost,
         )
 
-        # 3) evaluate with your existing multi-action dual DR evaluator
+        # 3) evaluate the individual actions with the shared policy evaluators
         # trick: treat each action as its own "segment id"
         seg_labels_impl_x = a_hat_x
         action_identity = np.arange(action_K, dtype=int)  # segment m -> action m
@@ -944,12 +960,18 @@ def _evaluate_algorithm_group(
     # --------------------------------------------------
     # 4b. GMM
     # --------------------------------------------------
+    # Older parent processes can still spawn workers without the new settings.
+    reuse_cluster_fits = os.environ.get("_DAS_REUSE_CLUSTER_FITS", os.environ.get("FAST_CLUSTERING")) == "1"
+    covariance_type = os.environ.get("GMM_COVARIANCE_TYPE", "diag") if reuse_cluster_fits else "full"
+    gmm_full_fits = {} if reuse_cluster_fits else None
     if "gmm" in algorithms:
         t0 = time.perf_counter()
         gmm_seg, seg_labels_pilot_gmm, best_M_gmm = run_gmm_segmentation(
             X_pilot,
             M_candidates=M_candidates,
             random_state=seed,
+            covariance_type=covariance_type,
+            full_fits=gmm_full_fits,
         )
         sim_result["gmm"]["best_M"] = best_M_gmm
         
@@ -995,6 +1017,8 @@ def _evaluate_algorithm_group(
                 value_type_dams=value_type_dams,
                 action_method=action_method,
                 n_folds=n_folds_dams,
+                covariance_type=covariance_type,
+                full_fits=gmm_full_fits,
                 treatment_cost=treatment_cost,
             )
         )
@@ -1036,6 +1060,7 @@ def _evaluate_algorithm_group(
     # --------------------------------------------------
     # 4c. CLR
     # --------------------------------------------------
+    clr_full_fits = {} if reuse_cluster_fits else None
     if "clr" in algorithms:
         t0 = time.perf_counter()
         clr_seg, seg_labels_pilot_clr, best_M_clr = run_clr_segmentation(
@@ -1044,6 +1069,7 @@ def _evaluate_algorithm_group(
             y_pilot,
             M_candidates,
             random_state=seed,
+            full_fits=clr_full_fits,
         )
         sim_result["clr"]["best_M"] = best_M_clr
         
@@ -1089,6 +1115,7 @@ def _evaluate_algorithm_group(
                 value_type_dams=value_type_dams,
                 action_method=action_method,
                 n_folds=n_folds_dams,
+                full_fits=clr_full_fits,
                 treatment_cost=treatment_cost,
             )
         )
@@ -1188,7 +1215,8 @@ def _evaluate_algorithm_group(
                 raise ValueError("Missing MST parameters. Run finetune_mst.py first.")
             config = mst_config
             tree_mst, seg_labels_pilot_mst = fit_mst_fixed(X_pilot, D_pilot, y_pilot, **config)
-            sim_result[mst_key].update(config)
+            sim_result[mst_key].update(config, action_method=mst_action_method)
+            leaf_action_method = mst_action_method
         else:
             tree_mst, seg_labels_pilot_mst, best_M_mst = run_mst_dams(
                 X_pilot, D_pilot, y_pilot, Gamma_pilot, M_candidates,
@@ -1196,9 +1224,10 @@ def _evaluate_algorithm_group(
                 action_method=action_method, n_folds=n_folds_dams, treatment_cost=treatment_cost,
             )
             sim_result[mst_key]["best_M"] = best_M_mst
+            leaf_action_method = action_method
         action_mst = estimate_segment_policy(
             X_pilot, y_pilot, D_pilot, seg_labels_pilot_mst,
-            method=action_method, Gamma=Gamma_pilot, treatment_cost=treatment_cost,
+            method=leaf_action_method, Gamma=Gamma_pilot, treatment_cost=treatment_cost,
         )
         n_leaves = len(tree_mst._get_leaf_nodes())
         sim_result[mst_key]["n_leaves"] = n_leaves
@@ -1284,6 +1313,8 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
         "treatment_cost": 0.0,
         "logistic_action_c": DEFAULT_LOGISTIC_ACTION_C,
         "policytree_config": DEFAULT_POLICYTREE_CONFIG,
+        "fast_clustering": False,
+        "gmm_covariance_type": "full",
     }
 
     if not os.path.isfile(out_path):
@@ -1300,12 +1331,15 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
         raise ValueError(f"Checkpoint missing params/results in {out_path!r}.")
 
     saved = experiment_data["params"]
-    # A resumed grouped run can be throttled to one slot. Older one-group
-    # launches used the serial path even when --algo-jobs was greater than one.
+    # Keep the saved group order and membership: cached parts use group indices.
+    # A resumed grouped run can also be throttled to one slot.
     groups = _algorithm_groups(ALGO_LIST)
-    if expected_params.get("algorithm_groups") is None and saved.get("algorithm_groups") == groups:
-        expected_params["algorithm_groups"] = groups
-    if len(groups) == 1 and saved.get("algorithm_groups") is None:
+    saved_groups = saved.get("algorithm_groups")
+    if (saved_groups and all(saved_groups)
+            and sorted(algo for group in saved_groups for algo in group) == sorted(ALGO_LIST)):
+        expected_params["algorithm_groups"] = saved_groups
+    elif len(groups) == 1 and saved_groups is None:
+        # Older one-group launches used the serial path.
         saved["algorithm_groups"] = expected_params.get("algorithm_groups")
     mismatches = []
     for key, expected in expected_params.items():
@@ -1320,6 +1354,8 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
             saved_val = _legacy_fold_defaults[key]
         else:
             saved_val = saved.get(key)
+        if key == "eval_methods" and isinstance(saved_val, (list, tuple)):
+            saved_val = [method for method in saved_val if method != "dual_dr"]
         if key == "out_path":
             if normalize_main_pkl_path(str(saved_val or "")) != normalize_main_pkl_path(
                 str(expected)
@@ -1343,6 +1379,8 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
     # Backfill fold params onto legacy checkpoints so run_params.json stays complete.
     for key in _legacy_fold_defaults.keys() & expected_params.keys():
         saved.setdefault(key, expected_params[key])
+    if "eval_methods" in expected_params:
+        saved["eval_methods"] = expected_params["eval_methods"]
     if n_done >= n_sim:
         print(f"Checkpoint already complete ({n_done}/{n_sim}): {out_path}")
         return experiment_data, True
@@ -1602,6 +1640,7 @@ def run_multiple_experiments(
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     policytree_config: dict | None = None,
     mst_config: dict | None = None,
+    mst_action_method: str = DEFAULT_MST_ACTION_METHOD,
     mu_crossfit_folds: int | None = None,
     treatment_cost: float = 0.0,
     reuse_seeds: list[int] | None = None,
@@ -1612,6 +1651,7 @@ def run_multiple_experiments(
     group_jobs: int = 3,
     r_group_jobs: int = 2,
     full_cohort: bool = False,
+    gmm_covariance_type: str | None = None,
 ):
     if mu_crossfit_folds is not None and mu_crossfit_folds < 2:
         raise ValueError("mu_crossfit_folds must be >= 2.")
@@ -1658,7 +1698,17 @@ def run_multiple_experiments(
             raise ValueError("Duplicate seeds in the requested reference runs")
         print(f"Reusing {len(fixed_seeds)} successful seeds from {reuse_seeds_from}")
 
+    saved_params = _pkl_load(out_path)["params"] if os.path.isfile(out_path) else None
+    reuse_cluster_fits = saved_params is None or saved_params.get("fast_clustering", False)
+    if saved_params is None:
+        covariance_type = gmm_covariance_type or "diag"
+    else:
+        covariance_type = gmm_covariance_type or saved_params.get("gmm_covariance_type", "full")
+    if covariance_type not in {"full", "diag"}:
+        raise ValueError("GMM covariance type must be full or diag")
     expected_params = {
+        "fast_clustering": reuse_cluster_fits,
+        "gmm_covariance_type": covariance_type,
         "data_split": data_split,
         "cohort_size": selected_size,
         "value_type": value_type_dast,
@@ -1705,9 +1755,11 @@ def run_multiple_experiments(
         if mst_config is None:
             raise ValueError("Missing MST parameters. Run finetune_mst.py first.")
         expected_params["mst_fixed_config"] = mst_config
+        expected_params["mst_action_method"] = mst_action_method
     if ("logistic" in das_methods(ALGO_LIST, action_method).values()
+            or ("mst" in ALGO_LIST and mst_action_method == "logistic")
             or (action_method == "logistic" and set(ALGO_LIST) & {
-                "mst-dams", "mst", "kmeans", "kmeans_dams", "gmm", "gmm_dams", "clr", "clr_dams"
+                "mst-dams", "kmeans", "kmeans_dams", "gmm", "gmm_dams", "clr", "clr_dams"
             })):
         expected_params["logistic_min_per_arm_class"] = LOGISTIC_MIN_PER_ARM_CLASS
     if _requires_leaf():
@@ -1719,6 +1771,8 @@ def run_multiple_experiments(
     experiment_data, already_complete = _load_experiment_checkpoint(
         out_path, expected_params
     )
+    os.environ["_DAS_REUSE_CLUSTER_FITS"] = "1" if reuse_cluster_fits else "0"
+    os.environ["GMM_COVARIANCE_TYPE"] = covariance_type
     if fixed_seeds is not None:
         completed = [row["seed"] for row in experiment_data["results"]]
         completed_set = set(completed)
@@ -1781,6 +1835,7 @@ def run_multiple_experiments(
         logistic_action_c=logistic_action_c,
         policytree_config=expected_params.get("policytree_config"),
         mst_config=expected_params.get("mst_fixed_config"),
+        mst_action_method=mst_action_method,
         mu_crossfit_folds=mu_crossfit_folds,
         treatment_cost=treatment_cost,
         criteo_source=criteo_source,
@@ -1925,7 +1980,13 @@ def main(*, save_offline_data: bool = True):
         type=str,
         choices=["diff_in_means", "gamma", "logistic"],
         default="diff_in_means",
-        help="Action method for legacy dast and segment baselines. Named DAS variants use their own methods.",
+        help="Action method for legacy DAST and segment baselines other than fixed-depth MST.",
+    )
+    parser.add_argument(
+        "--mst-action-method",
+        choices=["diff_in_means", "gamma", "logistic"],
+        default=DEFAULT_MST_ACTION_METHOD,
+        help="Leaf action estimator for fixed-depth MST (default: logistic).",
     )
 
     parser.add_argument(
@@ -1991,6 +2052,8 @@ def main(*, save_offline_data: bool = True):
     parser.add_argument("--criteo_source", choices=["sklift", "local"], default="sklift",
                         help="Criteo: original 10%% data through sklift or a local CSV")
     parser.add_argument("--criteo_csv_path", default=None, help="Existing Criteo 10%% CSV(.gz) for local mode")
+    parser.add_argument("--gmm-covariance-type", choices=("full", "diag"),
+                        help="GMM covariance for both variants (new experiments default to diag)")
 
     args = parser.parse_args()
 
@@ -2017,7 +2080,7 @@ def main(*, save_offline_data: bool = True):
                 parser.error("Choose causal_forest_100 or causal_forest_1000.")
             if name.startswith("dast-") and name not in DAS_ACTIONS:
                 parser.error(f"Unknown DAS variant {name!r}. Choose from {list(DAS_ACTIONS)}")
-        ALGO_LIST[:] = list(dict.fromkeys(args.algo_list))
+        ALGO_LIST[:] = list(dict.fromkeys(DAMS_CLI_ALIASES.get(name, name) for name in args.algo_list))
         print(f"Using --algo_list: {ALGO_LIST}")
 
     pilot_frac = args.pilot_frac  # fraction of data for pilot
@@ -2034,9 +2097,8 @@ def main(*, save_offline_data: bool = True):
     mst_config = None
     if "mst" in ALGO_LIST:
         mst_path = args.mu_hparams_json or default_mu_hparams_path(args.dataset, args.target)
-        mst_key = mst_config_key(args.mu_model_type, args.action_method, args.treatment_cost)
-        mst_config = load_mst_config(mst_path, mst_key)
-        print(f"  MST: {mst_config}")
+        mst_config = load_mst_config(mst_path)
+        print(f"  MST: {mst_config}, action_method={args.mst_action_method}")
     mu_hparams_path, ope_mu_hparams, _, min_leaf_size = resolve_hparams(
         dataset=args.dataset,
         target=args.target,
@@ -2060,7 +2122,7 @@ def main(*, save_offline_data: bool = True):
         print(f"  DAST Logistic action C: {logistic_action_c:g}")
     policytree_config = None
     if "policytree" in ALGO_LIST:
-        policytree_config = load_policytree_config(mu_hparams_path, args.treatment_cost)
+        policytree_config = load_policytree_config(mu_hparams_path)
         print(f"  Policy Tree: {policytree_config}")
     run_multiple_experiments(
         N_sim=args.N_sim,
@@ -2084,6 +2146,7 @@ def main(*, save_offline_data: bool = True):
         logistic_action_c=logistic_action_c,
         policytree_config=policytree_config,
         mst_config=mst_config,
+        mst_action_method=args.mst_action_method,
         mu_crossfit_folds=args.mu_crossfit_folds,
         treatment_cost=args.treatment_cost,
         criteo_source=args.criteo_source,
@@ -2092,6 +2155,7 @@ def main(*, save_offline_data: bool = True):
         group_jobs=args.group_jobs,
         r_group_jobs=args.r_group_jobs,
         full_cohort=args.full_cohort,
+        gmm_covariance_type=args.gmm_covariance_type,
     )
 
 

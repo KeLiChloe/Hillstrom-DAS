@@ -28,6 +28,7 @@ ALL_MU_MODEL_TYPES = (
 )
 
 DEFAULT_LEAF_GRID = (5, 10, 20, 50)
+MST_TUNING_METRIC = "log_loss"
 DAST_PROTOCOL_KEYS = (
     "value_type_dast",
     "value_type_dams",
@@ -198,21 +199,13 @@ def selection_key(mu_model_type, treatment_cost):
     return f"{mu_model_type}|cost={normalize_treatment_cost(treatment_cost):g}"
 
 
-def policytree_cost_key(treatment_cost):
-    return f"cost={normalize_treatment_cost(treatment_cost):g}"
-
-
-def mst_config_key(mu_model_type, action_method, treatment_cost):
-    return f"fixed|{mu_model_type}|{action_method}|{policytree_cost_key(treatment_cost)}"
-
-
-def load_mst_config(path, key):
+def load_mst_config(path):
     payload = load_hparams_payload(path) or {}
-    entry = payload.get("mst", {}).get(key)
-    if entry is None:
+    entry = payload.get("mst", {}).get(MST_TUNING_METRIC)
+    if entry is None or entry.get("metric") != MST_TUNING_METRIC:
         raise KeyError(
-            f"{path}: missing MST parameters for {key!r}. "
-            "Run finetune_mst.py with matching settings first."
+            f"{path}: missing MST parameters selected by validation log loss. "
+            "Run finetune_mst.py for this dataset and target first."
         )
     config = {name: entry.get(name) for name in ("max_depth", "min_leaf_size")}
     for name, value in config.items():
@@ -221,16 +214,17 @@ def load_mst_config(path, key):
     return config
 
 
-def load_policytree_config(path, treatment_cost):
+def load_policytree_config(path):
     from policytree import DEFAULT_POLICYTREE_CONFIG
 
     payload = load_hparams_payload(path) or {}
-    key = policytree_cost_key(treatment_cost)
-    entry = payload.get("policytree", {}).get(key)
+    entries = payload.get("policytree", {})
+    # Existing zero-cost runs used the same tuning objective.
+    entry = entries.get("shared", entries.get("cost=0"))
     if entry is None:
         raise KeyError(
-            f"{path}: missing Policy Tree parameters for {key!r}. "
-            "Run finetune_policytree.py with matching dataset, target and treatment cost first."
+            f"{path}: missing shared Policy Tree parameters. "
+            "Run finetune_policytree.py for this dataset and target first."
         )
     config = {name: entry[name] for name in DEFAULT_POLICYTREE_CONFIG}
     for name in ("depth", "split_step", "min_node_size"):
@@ -251,15 +245,13 @@ def logistic_action_key(mu_model_type, value_type_dast, value_type_dams, treatme
 
 
 def load_logistic_action_c(path, key):
+    """Use the tuned C for this configuration, or 0.1 before tuning."""
     from math import isfinite
 
     payload = load_hparams_payload(path) or {}
     entry = payload.get("logistic_action", {}).get(key)
     if entry is None:
-        raise KeyError(
-            f"{path}: missing Logistic action C for {key!r}. "
-            "Run finetune_dast.py --logistic-action-only with matching settings first."
-        )
+        return 0.1
     c = float(entry["C"])
     if not isfinite(c) or c <= 0:
         raise ValueError(f"{path}: invalid Logistic action C for {key}")

@@ -17,17 +17,18 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 
 REPO_ROOT = Path(__file__).resolve().parent
 SWEEP_PREFIXES = ("sample_frac_", "pilot_frac_", "treatment_cost_")
-EVALUATION_METHODS = (("dr", "AIPW"), ("ipw", "IPW"), ("stz_vr", "STZ-VR"), ("dm", "Direct Method"))
+EVALUATION_METHODS = (("dr", "AIPW"), ("ipw", "IPW"), ("stz_vr", "Matched-Action"), ("dm", "Direct Method"))
 # Older runs used the unsuffixed key for the 100-tree benchmark.
 OMITTED_CAUSAL_FORESTS = ("causal_forest", "causal_forest_100")
 REFRESH_STATE = ".refresh-figures.json"
 
 
-def experiment_folders(root: Path) -> dict[Path, list[Path]]:
+def experiment_folders(root: Path, *, include_all: bool = False) -> dict[Path, list[Path]]:
     groups: dict[Path, list[Path]] = {}
     for path in sorted(root.rglob("*.pkl")):
         if (
             path.name.startswith(SWEEP_PREFIXES)
+            and (include_all or path.stem != "sample_frac_all")
             and not path.stem.endswith("_stz")
             and not any(part.startswith(".") for part in path.relative_to(root).parts)
         ):
@@ -50,6 +51,15 @@ def exclude_small_causal_forests(rows: list[dict]) -> None:
         for algo in OMITTED_CAUSAL_FORESTS:
             row.pop(algo, None)
             actions.pop(algo, None)
+
+
+def exclude_dams_variants(rows: list[dict]) -> None:
+    for row in rows:
+        actions = (row.get("implementation") or {}).get("actions") or {}
+        for records in (row, actions):
+            for name in tuple(records):
+                if name.endswith(("-dams", "_dams")):
+                    del records[name]
 
 
 def snapshot_checkpoint(path: Path, snapshot: Path) -> dict:
@@ -209,8 +219,6 @@ def attach_logistic_comparators(experiments: list[dict], reference_root: Path) -
 
 
 def refresh_ablation(paths: list[Path], figures: Path, min_sims: int, *, remove_extreme: int = 0) -> None:
-    import matplotlib.pyplot as plt
-
     from analysis import plot_algo_ranking as ranking
     from analysis import plot_dams_vs_base as ablation
     from analysis import plot_trend as trend
@@ -221,35 +229,54 @@ def refresh_ablation(paths: list[Path], figures: Path, min_sims: int, *, remove_
         if path.with_stem(path.stem + "_stz").is_file():
             ablation.attach_stz_sidecar(runs, path)
         exclude_small_causal_forests(runs)
-        pairs = ablation.available_pairs(runs)
-        if not pairs:
-            raise ValueError(f"No standard/DAMS comparator pairs in {path.name}")
-        prefix = "ablation_dams" if len(paths) == 1 else f"ablation_dams_{path.stem}"
-        ablation.configure_plot_style()
-        fig, axes = plt.subplots(2, 2, figsize=(14.6, 11))
-        fig.suptitle("How Much of the DAS Advantage Does DAMS Recover?", fontweight="bold")
-        for ax, letter, (method, title) in zip(axes.flat, "abcd", EVALUATION_METHODS):
-            panel_title = f"({letter}) {title}"
-            if method == "stz_vr" and not any(run.get("implementation") for run in runs):
-                ax.set_title(panel_title, loc="left")
-                ax.text(0.5, 0.5, "No data", transform=ax.transAxes, ha="center", va="center")
-                ax.set_axis_off()
-                continue
-            ablation.plot_das_improvement_stacked(
-                runs, pairs, eval_method=method, out_stem=None,
-                n_sims=len(runs), annotate_all=True, trim_per_tail=remove_extreme, gap_ci_level=95,
-                ax=ax, panel_title=panel_title,
-            )
-        trend._save_fig(fig, figures, f"{prefix}_panels")
-        experiments.append({"params": params, "results": runs, "x_value": params["sample_frac"]})
+        size = trend.resolve_cohort_size(path, params)
+        experiments.append({"params": params, "results": runs, "x_value": params["sample_frac"],
+                            "n_cohort": size})
+    plot_sample_size_dams_ablation(experiments, figures, min_sims, remove_extreme)
+    for exp in experiments:
+        exclude_dams_variants(exp["results"])
     ranking.plot_outcome_rate_ranks(
         experiments, figures, "sample_frac", trim_per_tail=remove_extreme,
         method_specs=EVALUATION_METHODS,
     )
 
 
-def uses_exp_dec_rankings(folder: Path, sweep_kind: str) -> bool:
-    return "exp_dec" in folder.parts and sweep_kind == "sample_frac"
+def plot_sample_size_dams_ablation(experiments, figures: Path, min_sims: int, remove_extreme: int) -> None:
+    from analysis import plot_dams_vs_base as ablation
+    from analysis import plot_trend as trend
+
+    keys = {key for exp in experiments for row in exp["results"] for key in row}
+    references = [ref for ref in trend.DAS_ACTIONS if ref in keys]
+    if not references and ablation.DAST_ALGO in keys:
+        references = [ablation.DAST_ALGO]
+
+    ablation.configure_plot_style()
+    largest_first = sorted(experiments, key=lambda exp: exp["n_cohort"], reverse=True)
+    for ref in references:
+        for exp in largest_first:
+            rows = exp["results"]
+            summary = ablation.mean_gap_summary(
+                rows, ablation.available_pairs(rows), ref, methods=dict(EVALUATION_METHODS),
+                min_sims=min_sims, trim_per_tail=remove_extreme,
+            )
+            if summary:
+                ref_label = "DAS" if ref == ablation.DAST_ALGO else trend.baseline_label(ref)
+                ablation.plot_gap_decomposition(
+                    [(exp["n_cohort"], summary)], ref_label, figures / f"ablation_dams_{ref}_arrows_dr.pdf",
+                    params=exp["params"], method_labels=[label for _, label in EVALUATION_METHODS],
+                )
+                break
+
+
+def remove_replaced_sample_ablation_outputs(destination, published):
+    replacements = [path for path in published if path.parent == destination
+                    and path.name.startswith("ablation_dams_dast") and path.name.endswith("_arrows_dr.pdf")]
+    if replacements:
+        for path in replacements:
+            path.with_name(path.name.removesuffix("_arrows_dr.pdf") + "_arrows_dual_dr.pdf").unlink(missing_ok=True)
+        for method in ("dr", "dual_dr"):
+            for old in destination.glob(f"ablation_dams_sample_frac_*_arrows_{method}.pdf"):
+                old.unlink(missing_ok=True)
 
 
 def attach_meta_das_reference(folder: Path, experiments: list[dict], reference_root: Path) -> list[dict]:
@@ -300,9 +327,7 @@ def refresh_sweep(
         and "exp_nov_action_logistic" in folder.parts
         and any(part.startswith("meta_mu_") for part in folder.parts)
     )
-    impl_experiments = (experiments if needs_backfill or not mean_improvement_only
-                        else [max(experiments, key=lambda exp: exp["n_cohort"])])
-    has_impl = trend._ensure_implementation_data(impl_experiments, load_pkl=load_pkl)
+    has_impl = trend._ensure_implementation_data(experiments, load_pkl=load_pkl)
     if needs_backfill:
         attach_logistic_comparators(experiments, reference_root)
         experiments = [exp for exp in experiments if exp["n_sims"] >= min_sims]
@@ -310,6 +335,11 @@ def refresh_sweep(
             raise ValueError("No sample points meet the minimum after seed pairing")
     for exp in experiments:
         exclude_small_causal_forests(exp["results"])
+    if kind == "sample_frac" and not mean_improvement_only:
+        plot_sample_size_dams_ablation(experiments, figures, min_sims, remove_extreme)
+        trend.configure_plot_style()
+    for exp in experiments:
+        exclude_dams_variants(exp["results"])
     params, sweep = trend.assert_consistent_experiment_meta(experiments, kind)
     title = trend.sweep_display_title(experiments) if params.get("data_split") else None
     partial = any(exp.get("partial_group_results") for exp in experiments)
@@ -325,17 +355,14 @@ def refresh_sweep(
                 counts = {algo: sum(algo in row for row in exp["results"])
                           for algo in p["ALGO_LIST"] if algo not in OMITTED_CAUSAL_FORESTS}
                 print("    " + ", ".join(f"{algo} {count}" for algo, count in counts.items()))
-    exp_dec_rankings = uses_exp_dec_rankings(folder, kind)
-    comparisons = []
-    for ref, baselines, comparison_title in trend.das_comparisons(experiments):
-        if exp_dec_rankings:
-            baselines = [
-                algo for algo in baselines
-                if algo != trend.DAST_ALGO and algo not in trend.DAS_ACTIONS
-                and not algo.startswith("uniform_")
-            ]
-        if baselines:
-            comparisons.append((ref, baselines, comparison_title))
+
+    def improvement_comparisons(points):
+        for ref, baselines, comparison_title in trend.das_comparisons(points):
+            baselines = [algo for algo in baselines if not algo.startswith("uniform_")]
+            if baselines:
+                yield ref, baselines, comparison_title
+
+    comparisons = list(improvement_comparisons(experiments))
     if kind == "sample_frac":
         summary_points = experiments
         if partial:
@@ -348,12 +375,9 @@ def refresh_sweep(
             summary_points = eligible or experiments
         largest = max(summary_points, key=lambda exp: exp["n_cohort"])
         summary_experiments = attach_meta_das_reference(folder, [largest], reference_root)
-        summary_comparisons = comparisons
-        if summary_experiments[0] is not largest:
-            summary_comparisons = list(trend.das_comparisons(summary_experiments))
         trend.plot_mean_evaluation_lift(
-            summary_experiments[0], summary_comparisons, figures,
-            trend.experiment_display_title(largest["params"]) + (" · Partial results" if partial else ""),
+            summary_experiments[0], improvement_comparisons(summary_experiments), figures,
+            title or trend.sweep_display_title(summary_experiments),
             method_specs=EVALUATION_METHODS, remove_extreme=remove_extreme,
             min_sims=min_sims if partial else 1,
         )
@@ -363,7 +387,7 @@ def refresh_sweep(
 
     ranking.plot_outcome_rate_ranks(
         experiments, figures, kind, experiment_title=title,
-        trim_per_tail=remove_extreme, include_method_average=True,
+        trim_per_tail=remove_extreme,
         use_available_seeds=partial, min_sims=min_sims if partial else 1,
         method_specs=EVALUATION_METHODS,
     )
@@ -381,6 +405,10 @@ def refresh_sweep(
         )
 
 
+def hillstrom_conversion_action_title(action_label, mu_model_type):
+    return f"{action_label} improvement ratio on Hillstrom conversion\nμ = {mu_model_type}"
+
+
 def refresh_comparison(experiments, sweep, figures, ref, comparators, title, has_impl, *,
                        remove_extreme: int = 0, min_sims: int = 1):
     from analysis import plot_trend as trend
@@ -388,6 +416,10 @@ def refresh_comparison(experiments, sweep, figures, ref, comparators, title, has
     kind = sweep.kind
     params = experiments[0]["params"]
     slug = trend.comparison_slug(params, ref)
+    style_action_panel = (kind == "sample_frac" and ref in trend.DAS_ACTIONS
+                          and params.get("dataset") == "hillstrom" and params.get("target_col") == "conversion")
+    if style_action_panel:
+        title = hillstrom_conversion_action_title(trend.baseline_label(ref), params["mu_model_type"])
     settings = dict(
         sweep=sweep, plot_title=title, slug=slug, das_algo=ref,
         n_sims=int(params.get("N_sim", 100)), fig_dir=figures, filter_outliers=remove_extreme > 0,
@@ -411,6 +443,7 @@ def refresh_comparison(experiments, sweep, figures, ref, comparators, title, has
     trend.plot_evaluation_panels(
         summaries, sweep=sweep, plot_title=title, fig_dir=figures,
         out_stem=f"{kind}_{settings['slug']}_panels", panels=EVALUATION_METHODS, two_by_two=True,
+        large_legend=style_action_panel,
     )
 
 
@@ -470,7 +503,7 @@ def refresh_folder(
                 if path.name.startswith("sample_frac_"):
                     add_group_results(path, main)
                 loaded[main_path] = main
-                if not mean_improvement_only and len(main["results"]) >= min_sims:
+                if len(main["results"]) >= min_sims:
                     loaded.update(pair)
         del pair
 
@@ -506,6 +539,7 @@ def refresh_folder(
             elif output.name == "mean_improvement_ratio_across_methods.pdf":
                 output.with_name("mean_aipw_improvement_ratio.pdf").unlink(missing_ok=True)
         remove_replaced_variant_outputs(destination, published)
+        remove_replaced_sample_ablation_outputs(destination, published)
         output_signatures = file_signatures(published)
         if signature is not None and all(
             info and info[-1] == output_inodes[path] for path, info in output_signatures.items()
@@ -563,9 +597,11 @@ def main() -> int:
     parser.add_argument("--output-root", type=Path, help="Write figures to a separate directory tree")
     parser.add_argument("--min-sims", type=int, default=1, help="Minimum saved simulations per point")
     parser.add_argument("--dry-run", action="store_true", help="List groups without redrawing")
+    parser.add_argument("--include-all", action="store_true",
+                        help="Include the full-cohort sample_frac_all tier, including tuning rows")
     parser.add_argument("--force", action="store_true", help="Redraw even if the inputs and options are unchanged")
     parser.add_argument("--mean-improvement-only", "--mean-aipw-only", action="store_true",
-                        help="Refresh only the largest-size improvement summary across evaluation methods")
+                        help="Refresh only the improvement summary across evaluation methods at the largest sample size")
     parser.add_argument("--remove-extreme", nargs="?", const=1, default=0, type=int, metavar="N",
                         help="Trim N observations from each tail in improvement and ranking figures (default with flag: 1)")
     args = parser.parse_args()
@@ -574,13 +610,16 @@ def main() -> int:
     root = args.root.expanduser().resolve()
     if not root.is_dir() or args.min_sims < 1:
         parser.error("ROOT must be a directory and --min-sims must be positive")
-    groups = experiment_folders(root)
+    groups = experiment_folders(root, include_all=args.include_all)
     if args.mean_improvement_only:
         groups = {
             folder: paths for folder, paths in groups.items()
             if "ablation" not in folder.parts and any(p.name.startswith("sample_frac_") for p in paths)
         }
     if not groups:
+        if not args.include_all and any(root.rglob("sample_frac_all.pkl")):
+            print("[SKIP] Only the all tier is available. Use --include-all to plot it.")
+            return 0
         parser.error(f"No sample, pilot, or treatment-cost checkpoints in {root}")
     reference = args.reference_root.expanduser().resolve()
     output_root = args.output_root.expanduser().resolve() if args.output_root else root

@@ -5,9 +5,9 @@ Two Y-only variants on logged implementation data:
   STZ_basic  (V_dast - V_comp) / |V_comp| * 100 on the full implementation set
              (factual means, no disagreement filter).
 
-  STZ_VR     Δ_STZ = w (V_d - V_c) on the disagreement set, then
-             Δ_STZ / |V_comp,overall| * 100
-             (V_comp,overall = factual mean on the full set).
+  STZ_VR     Compare factual outcomes within each ordered pair of recommendations
+             on the disagreement set. Weight by each stratum's population share
+             and divide by the comparator's post-stratified policy value.
 
 Also: factual net profit and treatment rate for cost-sweep analysis.
 """
@@ -15,6 +15,11 @@ Also: factual net profit and treatment rate for cost-sweep analysis.
 from __future__ import annotations
 
 import numpy as np
+
+if __package__:
+    from .improvement_ratio import percent_of_comparator
+else:
+    from improvement_ratio import percent_of_comparator
 
 REFERENCE_ACTION = 0
 
@@ -37,12 +42,6 @@ def _impl_arrays(run: dict, algo_dast: str, algo_comp: str):
     if len(D) == 0:
         return None
     return D, y, a_dast, a_comp
-
-
-def _pct_of_comp(numer: float, v_comp: float) -> float:
-    if not np.isfinite(numer) or not np.isfinite(v_comp) or abs(v_comp) < 1e-12:
-        return float("nan")
-    return float(numer / abs(v_comp) * 100.0)
 
 
 def STZ_basic(
@@ -76,7 +75,7 @@ def STZ_basic(
         return np.nan
     v_comp = float(y[comp_factual].mean())
 
-    return _pct_of_comp(v_dast - v_comp, v_comp)
+    return percent_of_comparator(v_dast - v_comp, abs(v_comp))
 
 
 def STZ_basic_many(run: dict, algo_dast: str, comparators: list[str]):
@@ -86,7 +85,7 @@ def STZ_basic_many(run: dict, algo_dast: str, comparators: list[str]):
         return
     for algo in comparators:
         v_comp = matched_action_value(run, algo)
-        yield algo, _pct_of_comp(v_dast - v_comp, v_comp)
+        yield algo, percent_of_comparator(v_dast - v_comp, abs(v_comp))
 
 
 def STZ_VR(
@@ -94,53 +93,51 @@ def STZ_VR(
     algo_dast: str,
     algo_comp: str,
 ) -> float:
-    """
-    STZ variance-reduction advantage (disagreement-restricted).
-
-    On the disagreement set {a_dast != a_comp}, with w = n_disagree / n:
-      V_d = mean(y | disagree, D == a_dast)
-      V_c = mean(y | disagree, D == a_comp)
-      Δ_STZ = w * (V_d - V_c)
-
-    Normalize by the comparator factual mean on the full population:
-      V_comp,overall = mean(y | D == a_comp)
-      advantage = Δ_STZ / |V_comp,overall| * 100
-
-    Returns np.nan if implementation data or factual subsets are missing.
-    """
+    """Paired-action post-stratified advantage, as a percent of comparator value."""
     arrays = _impl_arrays(run, algo_dast, algo_comp)
     if arrays is None:
         return np.nan
+    return _stz_vr_advantage(*arrays)
 
-    D, y, a_dast, a_comp = arrays
-    if np.array_equal(a_dast, a_comp):
-        return 0.0
-    delta_stz = _disagreement_delta(D, y, a_dast, a_comp)
-    comp_factual_overall = D == a_comp
-    if not comp_factual_overall.any():
-        return np.nan
-    return _pct_of_comp(delta_stz, float(y[comp_factual_overall].mean()))
+
+def _mean_by_stratum(strata, y, selected, sizes):
+    counts = np.bincount(strata[selected], minlength=len(sizes))
+    totals = np.bincount(strata[selected], weights=y[selected], minlength=len(sizes))
+    active = sizes > 0
+    if np.any(counts[active] == 0):
+        return None
+    return totals[active] / counts[active]
 
 
 def _disagreement_delta(D, y, a_dast, a_comp) -> float:
-    """Full-population difference estimated from policy disagreements."""
-    disagree_mask = a_dast != a_comp
-    n_disagree = int(disagree_mask.sum())
-    if n_disagree == 0:
+    """Compare logged outcomes within each ordered pair of recommended actions."""
+    disagree = a_dast != a_comp
+    if not disagree.any():
         return 0.0
-    weight = n_disagree / len(D)
+    n_actions = int(max(a_dast.max(), a_comp.max())) + 1
+    dast = a_dast[disagree]
+    comp = a_comp[disagree]
+    logged = D[disagree]
+    outcomes = y[disagree]
+    strata = dast * n_actions + comp
+    sizes = np.bincount(strata)
+    dast_means = _mean_by_stratum(strata, outcomes, logged == dast, sizes)
+    comp_means = _mean_by_stratum(strata, outcomes, logged == comp, sizes)
+    if dast_means is None or comp_means is None:
+        return float("nan")
+    return float(np.dot(sizes[sizes > 0], dast_means - comp_means) / len(D))
 
-    dast_factual = disagree_mask & (D == a_dast)
-    if dast_factual.sum() == 0:
-        return np.nan
-    v_d = float(y[dast_factual].mean())
 
-    comp_factual_disagree = disagree_mask & (D == a_comp)
-    if comp_factual_disagree.sum() == 0:
-        return np.nan
-    v_c = float(y[comp_factual_disagree].mean())
-
-    return weight * (v_d - v_c)
+def _stz_vr_advantage(D, y, a_dast, a_comp):
+    if np.array_equal(a_dast, a_comp):
+        return 0.0
+    delta = _disagreement_delta(D, y, a_dast, a_comp)
+    sizes = np.bincount(a_comp)
+    means = _mean_by_stratum(a_comp, y, D == a_comp, sizes)
+    if means is None:
+        return float("nan")
+    comparator_value = np.dot(sizes[sizes > 0], means) / len(D)
+    return percent_of_comparator(delta, abs(comparator_value))
 
 
 def matched_action_value(run: dict, algo: str, *, variance_reduced: bool = False) -> float:
@@ -190,7 +187,7 @@ def STZ_basic_net(
     v_comp = _factual_net_mean(y, a_comp, D, treatment_cost, reference_action)
     if not np.isfinite(v_dast) or not np.isfinite(v_comp):
         return np.nan
-    return _pct_of_comp(v_dast - v_comp, v_comp)
+    return percent_of_comparator(v_dast - v_comp, abs(v_comp))
 
 
 def STZ_VR_net(
@@ -201,52 +198,13 @@ def STZ_VR_net(
     *,
     reference_action: int = REFERENCE_ACTION,
 ) -> float:
-    """STZ-VR on factual net outcome."""
+    """Apply the same post-stratified comparison to logged net outcomes."""
     arrays = _impl_arrays(run, algo_dast, algo_comp)
     if arrays is None:
         return np.nan
-
     D, y, a_dast, a_comp = arrays
-    n = len(D)
-    c = float(treatment_cost)
-    ref = int(reference_action)
-
-    disagree_mask = a_dast != a_comp
-    n_disagree = int(disagree_mask.sum())
-    if n_disagree == 0:
-        return 0.0
-    weight = n_disagree / n
-
-    dast_factual = disagree_mask & (D == a_dast)
-    if dast_factual.sum() == 0:
-        return np.nan
-    if c > 0:
-        net_d = y[dast_factual] - c * (a_dast[dast_factual] != ref)
-    else:
-        net_d = y[dast_factual]
-    v_d = float(net_d.mean())
-
-    comp_factual_disagree = disagree_mask & (D == a_comp)
-    if comp_factual_disagree.sum() == 0:
-        return np.nan
-    if c > 0:
-        net_c = y[comp_factual_disagree] - c * (a_comp[comp_factual_disagree] != ref)
-    else:
-        net_c = y[comp_factual_disagree]
-    v_c = float(net_c.mean())
-
-    delta_stz = weight * (v_d - v_c)
-
-    comp_factual_overall = D == a_comp
-    if comp_factual_overall.sum() == 0:
-        return np.nan
-    if c > 0:
-        net_overall = y[comp_factual_overall] - c * (a_comp[comp_factual_overall] != ref)
-    else:
-        net_overall = y[comp_factual_overall]
-    v_comp_overall = float(net_overall.mean())
-
-    return _pct_of_comp(delta_stz, v_comp_overall)
+    net_y = y - float(treatment_cost) * (D != reference_action)
+    return _stz_vr_advantage(D, net_y, a_dast, a_comp)
 
 
 def _impl_action_array(run: dict, algo: str):
@@ -329,7 +287,7 @@ def net_profit_advantage(
     v_comp = factual_net_profit(
         run, algo_comp, treatment_cost, reference_action=reference_action
     )
-    return _pct_of_comp(v_dast - v_comp, v_comp)
+    return percent_of_comparator(v_dast - v_comp, abs(v_comp))
 
 
 # Backward-compatible alias: historical STZ_evaluator == STZ_VR.

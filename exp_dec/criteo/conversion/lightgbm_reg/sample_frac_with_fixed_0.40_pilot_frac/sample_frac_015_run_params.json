@@ -156,7 +156,8 @@
     573425,
     273015,
     978228,
-    92718
+    92718,
+    381427
   ],
   "stz_path": "exp_dec/criteo/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_015_stz.pkl",
   "target_col": "conversion",

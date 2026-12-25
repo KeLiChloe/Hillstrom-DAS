@@ -146,7 +146,8 @@
     352792,
     436708,
     850409,
-    146965
+    146965,
+    330606
   ],
   "stz_path": "exp_dec/criteo/conversion/lightgbm_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_020_stz.pkl",
   "target_col": "conversion",
