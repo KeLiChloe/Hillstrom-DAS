@@ -1464,7 +1464,7 @@ def _evaluate_cached_group(group, path, mst_config=None):
         raise ValueError(f"Incompatible cached DAST split rule in {path}")
     if inputs.get("split_tie_break") == "covariate_variance":
         inputs["split_tie_break"] = "original"
-    if inputs.get("split_tie_break", "original") not in ("original", "wss"):
+    if inputs.get("split_tie_break", "original") not in ("original", "wss", "mixed"):
         raise ValueError(f"Incompatible cached DAST split rule in {path}")
     return _evaluate_algorithm_group(group, rng_state=rng_state, **inputs)
 
@@ -1742,7 +1742,7 @@ def run_multiple_experiments(
 
     data_split = split_metadata(dataset, full_cohort=full_cohort)
     selected_size = cohort_size(dataset, sample_frac, full_cohort=full_cohort)
-    compare_splits = split_tie_break == "wss"
+    compare_splits = split_tie_break in ("wss", "mixed")
     reference = None
     if reuse_seeds_from is not None and reuse_seeds is None:
         reference = _pkl_load(reuse_seeds_from)
@@ -1820,8 +1820,8 @@ def run_multiple_experiments(
     }
     if min(algo_jobs, group_jobs, r_group_jobs) < 1:
         raise ValueError("Concurrency limits must be positive")
-    if split_tie_break == "wss":
-        expected_params["wss_cross_leaf_gain_tolerance"] = 1e-9
+    if compare_splits:
+        expected_params[f"{split_tie_break}_cross_leaf_gain_tolerance"] = 1e-9
     expected_params["algorithm_groups"] = _algorithm_groups(ALGO_LIST) if algo_jobs > 1 else None
     if any(key in DAS_ACTIONS for key in ALGO_LIST):
         expected_params["dast_action_methods"] = das_methods(ALGO_LIST, action_method)
@@ -2008,8 +2008,8 @@ def main(*, save_offline_data: bool = True):
         description="Run multiple multi-action segmentation experiments"
     )
     parser.add_argument(
-        "--split-tie-break", choices=("original", "wss"), default="original",
-        help="Use the original rule or maximize WSS reduction within and across leaves.",
+        "--split-tie-break", choices=("original", "wss", "mixed"), default="original",
+        help="Use original ties, WSS reduction, or mixed (variance reduction within and across leaves).",
     )
     parser.add_argument(
         "--outpath",

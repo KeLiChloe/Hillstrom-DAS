@@ -17,6 +17,7 @@ from das_variants import DAS_ACTIONS
 from refresh_experiment_figure import EVALUATION_METHODS, add_group_results, experiment_folders
 
 ROOT = Path('exp_dec_final_wss_tol')
+MIXED_ROOT = Path('exp_dec_final_mixed')
 ARCHIVE = Path('exp_dec_final_effect_heterogeneity')
 BASE = Path('exp_dec_final')
 VARIANTS = list(DAS_ACTIONS)
@@ -35,7 +36,7 @@ def load(path, partial=False):
     return data['params'], rows
 
 
-def collect(folder, *, include_all=False):
+def collect(folder, *, include_all=False, split_rule="wss"):
     sizes = {}
     root = ARCHIVE if folder.is_relative_to(ARCHIVE) else ROOT
     paths = experiment_folders(folder, include_all=include_all).get(folder, [])
@@ -55,7 +56,7 @@ def collect(folder, *, include_all=False):
                 or q.get('leaf_tie_break','first') != 'first'
                 or p.get('split_tie_break','original') not in ('original','covariate_variance')
                 or q.get('split_tie_break','covariate_variance') != (
-                    'effect_heterogeneity' if root == ARCHIVE else 'wss')
+                    'effect_heterogeneity' if root == ARCHIVE else split_rule)
                 or Path(q['reuse_seeds_from']).resolve() != base.resolve()):
             raise ValueError(f'Incompatible pair {path}: {mismatch}')
         if not new:
@@ -100,19 +101,16 @@ INK, NEW, OLD = '#182F44', '#006F68', '#8A4D16'
 plt.rcParams.update({'pdf.fonttype':42, 'font.family':'DejaVu Sans', 'text.color':INK})
 
 
-def rank_plot(folder, sizes):
-    names = list(next(iter(sizes.values()))[1])
-    names = [name for name in names if all(np.isfinite(v[name][:,0]).any() for _,v in sizes.values())]
-    blocks = []
-    counts = []
-    for seeds, values in sizes.values():
-        x = np.stack([values[k] for k in names])
-        valid = np.isfinite(x).all(axis=0)
-        if not valid.any(axis=0).all():
-            raise ValueError('No common finite scores for one or more evaluation methods')
-        blocks.append(np.nanmean(np.where(valid[None], x, np.nan), axis=1))
-        counts.append(valid.sum(axis=0))
-    scores = np.mean(blocks, axis=0)
+def rank_plot(folder, sizes, *, split_rule="wss"):
+    largest_n = max(sizes)
+    _, values = sizes[largest_n]
+    names = [name for name, scores in values.items() if np.isfinite(scores[:, 0]).any()]
+    x = np.stack([values[name] for name in names])
+    valid = np.isfinite(x).all(axis=0)
+    if not valid.any(axis=0).all():
+        raise ValueError('No common finite scores for one or more evaluation methods')
+    scores = np.nanmean(np.where(valid[None], x, np.nan), axis=1)
+    counts = valid.sum(axis=0)
     ranks = np.empty_like(scores)
     for j, column in enumerate(scores.T):
         by_name = ranks_from_scores(dict(zip(names, column)))
@@ -122,7 +120,7 @@ def rank_plot(folder, sizes):
     fig.subplots_adjust(left=.025,right=.975,bottom=.085,top=.86)
     dataset = folder.parents[2].name.capitalize()
     fig.text(.04,.953,f'Estimated conversion and rank on {dataset}',size=19,weight='bold')
-    fig.text(.04,.912,f'μ = {folder.parent.name}    /    Equal weight per sample size    /    Rank 1 = highest conversion',size=11)
+    fig.text(.04,.912,f'μ = {folder.parent.name}    /    N = {largest_n:,}    /    Rank 1 = highest conversion',size=11)
     ax.set(xlim=(0,7),ylim=(len(names),-1))
     ax.axis('off')
     ax.text(.08,-.5,'Policy',va='center',weight='bold')
@@ -140,13 +138,14 @@ def rank_plot(folder, sizes):
             if folder.is_relative_to(ARCHIVE):
                 label += '  ·  effect heterogeneity' if new else '  ·  covariate variance'
             else:
-                label += '  ·  ΔWSS' if new else '  ·  original'
+                label += ('  ·  mixed' if split_rule == 'mixed' else '  ·  ΔWSS') if new else '  ·  original'
         ax.text(.08,i+.5,label,va='center',color=color,size=9 if das else 10,weight='bold' if das else 'normal')
         for j,r in enumerate(ranks[k]):
             ax.text(2.88+j*1.2,i+.5,f'{scores[k,j]:.4f}%',ha='right',va='center',weight='bold' if r<=3 else 'normal')
             ax.text(2.96+j*1.2,i+.5,f'#{r:g}',va='center',size=9,color=NEW if r<=3 else '#53677A')
-    fig.text(.04,.046,'Paired runs by N     '+'     /     '.join(f'{n:,} ({c[0]})' for (n,v),c in zip(sizes.items(),counts)),size=10)
-    fig.text(.04,.02,'Matched-Action uses shared valid runs ('+', '.join(str(c[2]) for c in counts)+').   Sorted by AIPW. Ties share average ranks.',size=9)
+    fig.text(.04,.046,f'Paired runs for AIPW: {counts[0]}.',size=10)
+    fig.text(.04,.02,f'Matched-Action uses {counts[2]} shared valid runs. '
+             'Sorted by AIPW. Ties share average ranks.',size=9)
     fig.savefig(folder/'estimated_conversion_rank.pdf')
     plt.close(fig)
 
@@ -168,11 +167,16 @@ def print_summary(sizes):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Compare conversion with the original split rule.')
     parser.add_argument('--dataset', choices=['criteo', 'hillstrom'], help='Default: both datasets.')
-    parser.add_argument('--root', type=Path, default=ROOT, help='Comparison directory relative to the repository root.')
+    parser.add_argument('--root', type=Path, help='Comparison directory relative to the repository root.')
+    parser.add_argument('--split-tie-break', choices=['wss', 'mixed'], help='Rule used by the comparison run.')
     parser.add_argument('--include-all', action='store_true', help='Include the full cohort with tuning rows.')
     parser.add_argument('models', nargs='*', help='Model names under the comparison sweep. Default: all.')
     args = parser.parse_args()
-    ROOT = args.root.resolve().relative_to(Path.cwd())
+    if args.root is not None:
+        ROOT = args.root.resolve().relative_to(Path.cwd())
+    elif args.split_tie_break == 'mixed':
+        ROOT = MIXED_ROOT
+    split_rule = args.split_tie_break or ('mixed' if ROOT.name.endswith('_mixed') else 'wss')
     datasets = [args.dataset] if args.dataset else ['criteo', 'hillstrom']
     roots = [directory for dataset in datasets
              for directory in sorted((ROOT / dataset / 'conversion').glob('*'))
@@ -184,7 +188,7 @@ if __name__ == '__main__':
         parser.error(f'No conversion experiments found under {ROOT} for {datasets}')
     for directory in roots:
         for folder in sorted(directory.glob('*pilot_frac')):
-            sizes = collect(folder, include_all=args.include_all)
+            sizes = collect(folder, include_all=args.include_all, split_rule=split_rule)
             if sizes:
-                rank_plot(folder,sizes)
+                rank_plot(folder, sizes, split_rule=split_rule)
                 print_summary(sizes)

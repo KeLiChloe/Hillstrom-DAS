@@ -4,30 +4,29 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-RESULTS=(exp_nov_meta/ exp_nov_action_logistic/)
 INTERVAL=1800
-EXPIRES="${EXPIRES:-2026-12-31}"
+EXPIRES="${EXPIRES:-2027-02-01}"
 
 if [[ ${1:-} == --dry-run ]]; then
-    git status --short --untracked-files=all -- "${RESULTS[@]}"
+    git status --short --untracked-files=all -- .
     exit
 fi
 
 exec 9>"$(git rev-parse --git-path auto-push-results.lock)"
-flock -n 9 || { echo 'Result autopush is already running.' >&2; exit 1; }
+flock -n 9 || { echo 'Repository autopush is already running.' >&2; exit 1; }
 
-push_results() {
-    local changes unrelated
+push_repository() {
+    local changes
     if [[ $(git symbolic-ref --short HEAD) != main ]]; then
-        echo 'Switch back to main for result autopush to continue.' >&2
+        echo 'Switch back to main for repository autopush to continue.' >&2
         return 1
     fi
 
-    changes=$(git status --porcelain -- "${RESULTS[@]}") || return
+    changes=$(git status --porcelain -- .) || return
     if [[ -n $changes ]]; then
-        git add -A -- "${RESULTS[@]}" || return
-        if ! git diff --cached --quiet -- "${RESULTS[@]}"; then
-            git commit --only -m "auto: checkpoint ${RESULTS[*]}" -- "${RESULTS[@]}" || return
+        git add -A -- . || return
+        if ! git diff --cached --quiet -- .; then
+            git commit --only -m "auto: checkpoint repository" -- . || return
         fi
     fi
 
@@ -40,16 +39,11 @@ push_results() {
         echo 'main is behind or has diverged from origin/main.' >&2
         return 1
     fi
-    unrelated=$(git log --format=%h origin/main..HEAD -- . "${RESULTS[@]/#/:(exclude)}") || return
-    if [[ -n $unrelated ]]; then
-        printf 'Pending commits touch paths outside %s: %s\n' "${RESULTS[*]}" "$unrelated" >&2
-        return 1
-    fi
     git push origin main
 }
 
 while [[ $(date +%F) < $EXPIRES || $(date +%F) == "$EXPIRES" ]]; do
-    printf '[%s] Checking %s\n' "$(date '+%F %T')" "${RESULTS[*]}"
-    push_results || echo 'Autopush will retry at the next check.' >&2
+    printf '[%s] Checking repository %s\n' "$(date '+%F %T')" "$PWD"
+    push_repository || echo 'Autopush will retry at the next check.' >&2
     sleep "$INTERVAL"
 done

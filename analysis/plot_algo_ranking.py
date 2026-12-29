@@ -170,8 +170,12 @@ def plot_outcome_rate_ranks(
         methods = {method: method_labels[method] for method in ("dr", "ipw", "stz", "dm")}
     else:
         methods = RATE_METHODS
+    largest_conversion_only = across_sizes and target == "conversion"
+    ranked_experiments = experiments
+    if largest_conversion_only and not include_method_average:
+        ranked_experiments = [max(experiments, key=lambda exp: exp["n_cohort"])]
     panels = {method: {} for method in methods}
-    for experiment in experiments:
+    for experiment in ranked_experiments:
         runs = experiment["results"]
         point = float(experiment["x_value"])
         for method in methods:
@@ -210,6 +214,7 @@ def plot_outcome_rate_ranks(
     if not points:
         return
     if across_sizes:
+        scores_by_size = panels
         by_method = {}
         for method, panel in panels.items():
             if not panel:
@@ -252,6 +257,15 @@ def plot_outcome_rate_ranks(
                     "", average_title,
                     output_dir / "estimated_conversion_mean_rank.pdf", single_panel=True,
                 )
+    if largest_conversion_only:
+        largest = max(experiments, key=lambda exp: exp["n_cohort"])
+        largest_point = float(largest["x_value"])
+        # Keep the optional method-average figure on its original set of sizes.
+        panels = {"": {method: panels_by_size.get(largest_point, {})
+                       for method, panels_by_size in scores_by_size.items()}}
+        title = _rank_title(f"Estimated {RATE_LABELS[target]} (%) and rank", [largest],
+                            experiment_title, show_target=False)
+        title += f"\nN = {largest['n_cohort']:,}"
     _plot_outcome_rank_grid(panels, points, labels, xlabel, title, output, single_panel=across_sizes,
                             panel_titles=methods)
 

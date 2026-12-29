@@ -63,8 +63,8 @@ while (( $# > 0 )); do
             ;;
         --split-tie-break)
             case "${2:-}" in
-                original|wss) split_tie_break="$2" ;;
-                *) echo '[ERROR] --split-tie-break requires original or wss.' >&2; exit 2 ;;
+                original|wss|mixed) split_tie_break="$2" ;;
+                *) echo '[ERROR] --split-tie-break requires original, wss or mixed.' >&2; exit 2 ;;
             esac
             ;;
         --reuse-seeds-dir)
@@ -82,7 +82,7 @@ while (( $# > 0 )); do
             gmm_covariance_arg=(--gmm-covariance-type "$2")
             ;;
         *)
-            echo "Usage: bash scripts/run_sample_frac.sh [--reuse-seeds-dir DIR] [--gmm-covariance-type full|diag] [--split-tie-break original|wss]" >&2
+            echo "Usage: bash scripts/run_sample_frac.sh [--reuse-seeds-dir DIR] [--gmm-covariance-type full|diag] [--split-tie-break original|wss|mixed]" >&2
             exit 2
             ;;
     esac
@@ -166,7 +166,7 @@ if $comparison; then
     split_tie_break="${split_tie_break:-wss}"
 fi
 split_tie_break="${split_tie_break:-original}"
-if $comparison || [[ "$split_tie_break" == wss ]]; then
+if $comparison || [[ "$split_tie_break" != original ]]; then
     comparison_suffix="$split_tie_break"
     if [[ "$split_tie_break" == wss ]]; then
         comparison_suffix=wss_tol

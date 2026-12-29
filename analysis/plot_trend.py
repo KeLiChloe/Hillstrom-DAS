@@ -40,7 +40,6 @@ from analysis.plot_algo_ranking import RATE_LABELS, plot_outcome_rate_ranks
 from cohort_split import cohort_size, comparable_sample_splits, sample_sweep_fraction
 from das_variants import DAS_ACTIONS
 from evaluation import (
-    dm_net_from_gross_dm,
     evaluate_dr_net_from_impl,
     evaluate_ipw_net_from_impl,
 )
@@ -909,12 +908,20 @@ def compute_net_ope_value(
 ) -> float:
     """Net OPE scalar for one run, computed offline (no extra pkl fields)."""
     method = str(eval_method).lower()
+    if method not in ("dm_net", "dr_net", "ipw_net"):
+        return float("nan")
     c = float(treatment_cost)
+    gross = safe_get_value(run, algo, method.removesuffix("_net"))
+    if np.isfinite(gross):
+        if c == 0:
+            return gross
+        rate = treatment_rate(run, algo)
+        if np.isfinite(rate):
+            return gross - c * rate
     if method == "dm_net":
-        dm = safe_get_value(run, algo, "dm")
-        tr = treatment_rate(run, algo)
-        return dm_net_from_gross_dm(dm, tr, c)
+        return float("nan")
 
+    # Older result rows may lack the saved gross value.
     impl = run.get("implementation")
     if impl is None:
         return float("nan")

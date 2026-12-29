@@ -36,7 +36,7 @@ class TieBreakTests(unittest.TestCase):
         x = np.repeat([0., 1., 2., 2., 3., 5.], 2)[:, None]
         d = np.arange(len(x)) % 2
         for cls in (DASTree, ReferenceTree):
-            for rule, expected in [('original', 3.), ('wss', 2.)]:
+            for rule, expected in [('original', 3.), ('mixed', 3.), ('wss', 2.)]:
                 tree = cls(x,d,d,np.ones((len(x),2)),{0:[0.,1.,2.,3.]},1,'dr','gamma',
                            split_tie_break=rule)
                 tree.build(2)
@@ -56,8 +56,8 @@ class TieBreakTests(unittest.TestCase):
             tree.build(3)
             self.assertTrue(tree.root.left.is_leaf)
             self.assertEqual(tree.root.right.split_threshold, 102.)
-            self.assertEqual(tree.root.left.best_wss, 3.)
-            self.assertEqual(tree.root.right.best_wss, 16.)
+            self.assertEqual(tree.root.left.best_tie_score, 3.)
+            self.assertEqual(tree.root.right.best_tie_score, 16.)
 
     def test_wss_resolves_near_ties_within_tolerance(self):
         x = np.repeat([0., 1., 100., 104.], [6, 6, 2, 2])[:, None]
@@ -66,6 +66,8 @@ class TieBreakTests(unittest.TestCase):
             ("original", 5e-10, True),
             ("wss", 5e-10, False),
             ("wss", 2e-9, True),
+            ("mixed", 5e-10, False),
+            ("mixed", 2e-9, True),
         ]:
             with self.subTest(rule=rule, gap=gap):
                 tree = DASTree(x, d, d, np.ones((len(x), 2)), {0: [.5, 50., 102.]},
@@ -82,6 +84,15 @@ class TieBreakTests(unittest.TestCase):
                 stats = tree.tie_stats()["across_leaves"]
                 self.assertEqual(stats["within_1e_9"]["tie_count"], int(gap <= 1e-9))
                 self.assertEqual(stats["exact"]["tie_count"], 0)
+
+    def test_mixed_uses_variance_reduction_across_leaves(self):
+        x = np.repeat([0., 2., 100., 103.], [6, 6, 2, 2])[:, None]
+        d = np.arange(len(x)) % 2
+        for rule, split_left in (("wss", True), ("mixed", False)):
+            tree = DASTree(x, d, d, np.ones((len(x), 2)), {0: [1., 50., 101.5]},
+                           1, "dr", "gamma", split_tie_break=rule)
+            tree.build(3)
+            self.assertEqual(not tree.root.left.is_leaf, split_left)
 
     def test_covariate_variance_breaks_gain_tie(self):
         # The largest-scale feature separates baseline levels. Only the

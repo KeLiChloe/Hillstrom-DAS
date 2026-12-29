@@ -67,14 +67,15 @@ def report(baseline, comparison, split_rule="wss"):
         steps = sum(x["multi_candidate_steps"] for x in stats)
         exact = sum(x["exact"]["tie_count"] for x in stats)
         near = sum(x["within_1e_9"]["tie_count"] for x in stats)
-        changes = sum(x["first_wss_disagreements"] for x in stats)
+        stat_key = "first_mixed_disagreements" if split_rule == "mixed" else "first_wss_disagreements"
+        changes = sum(x[stat_key] for x in stats)
         print(f"  Final trees: {steps} steps with multiple splittable leaves, "
               f"{exact} exact ties, {near} ties within 1e-9, {changes} choices differing from the first exact maximum")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--split-tie-break", choices=("original", "wss"), default="wss")
+    parser.add_argument("--split-tie-break", choices=("original", "wss", "mixed"), default="wss")
     parser.add_argument("baseline", type=Path)
     parser.add_argument("comparison", type=Path)
     parser.add_argument("checkpoints", nargs="+")

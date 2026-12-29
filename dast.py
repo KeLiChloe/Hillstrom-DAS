@@ -38,7 +38,7 @@ class DASTNode:
         # segment id assigned after build
         self.segment_id = None
         self.best_candidate_count = 0
-        self.best_wss = None
+        self.best_tie_score = None
 
 
 class DASTree:
@@ -95,7 +95,7 @@ class DASTree:
         self.value_type_dast = value_type_dast
         self.action_method = action_method
         self.logistic_action_c = logistic_action_c
-        if split_tie_break not in ("original", "wss"):
+        if split_tie_break not in ("original", "wss", "mixed"):
             raise ValueError(f"Unknown split tie-break: {split_tie_break}")
         self.split_tie_break = split_tie_break
         self.treatment_cost = float(treatment_cost)
@@ -185,7 +185,8 @@ class DASTree:
                 "multi_candidate_steps": len(self._leaf_ties),
                 "exact": summarize([(e, gain) for e, _, gain, _ in self._leaf_ties if e > 1]),
                 "within_1e_9": summarize([(n, gain) for _, n, gain, _ in self._leaf_ties if n > 1]),
-                "first_wss_disagreements": sum(d for _, _, _, d in self._leaf_ties),
+                ("first_mixed_disagreements" if self.split_tie_break == "mixed"
+                 else "first_wss_disagreements"): sum(d for _, _, _, d in self._leaf_ties),
             },
         }
 
@@ -220,12 +221,13 @@ class DASTree:
             near = [leaf for leaf, gain in candidates
                     if gain == best_global_gain or best_global_gain - gain <= 1e-9]
             best_leaf = exact[0]
-            if len(near) > 1 and self.split_tie_break == "wss":
+            if len(near) > 1 and self.split_tie_break in ("wss", "mixed"):
                 # All contenders are compared against the same best gain.
                 for leaf in near:
-                    if leaf.best_wss is None:
-                        leaf.best_wss = self._wss_drop(*split_cache[leaf][0][2:])
-                best_leaf = max(near, key=lambda leaf: leaf.best_wss)
+                    if leaf.best_tie_score is None:
+                        _, _, left, right = split_cache[leaf][0]
+                        leaf.best_tie_score = self._tie_score(leaf.indices, left, right)
+                best_leaf = max(near, key=lambda leaf: leaf.best_tie_score)
             if len(candidates) > 1:
                 self._leaf_ties.append((len(exact), len(near), float(best_global_gain),
                                         best_leaf is not exact[0]))
