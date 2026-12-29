@@ -113,7 +113,7 @@ def rank_plot(folder, sizes, *, split_rule="wss"):
     counts = valid.sum(axis=0)
     ranks = np.empty_like(scores)
     for j, column in enumerate(scores.T):
-        by_name = ranks_from_scores(dict(zip(names, column)))
+        by_name = ranks_from_scores(dict(zip(names, column)), dense=True)
         ranks[:,j] = [by_name[k] for k in names]
     scores *= 100
     fig,ax = plt.subplots(figsize=(11, .355*len(names)+2.35))
@@ -145,7 +145,7 @@ def rank_plot(folder, sizes, *, split_rule="wss"):
             ax.text(2.96+j*1.2,i+.5,f'#{r:g}',va='center',size=9,color=NEW if r<=3 else '#53677A')
     fig.text(.04,.046,f'Paired runs for AIPW: {counts[0]}.',size=10)
     fig.text(.04,.02,f'Matched-Action uses {counts[2]} shared valid runs. '
-             'Sorted by AIPW. Ties share average ranks.',size=9)
+             'Sorted by AIPW. Ties share a rank, with no gaps.',size=9)
     fig.savefig(folder/'estimated_conversion_rank.pdf')
     plt.close(fig)
 

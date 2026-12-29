@@ -172,8 +172,21 @@ def plot_outcome_rate_ranks(
         methods = RATE_METHODS
     largest_conversion_only = across_sizes and target == "conversion"
     ranked_experiments = experiments
-    if largest_conversion_only and not include_method_average:
-        ranked_experiments = [max(experiments, key=lambda exp: exp["n_cohort"])]
+    if largest_conversion_only:
+        def cohort_count(exp):
+            n = _sample_size(exp)
+            if n is not None:
+                return n
+            base_n = _DATASET_BASE_N.get(exp["params"].get("dataset"))
+            return round(base_n * exp["x_value"]) if base_n is not None else None
+
+        def size_key(exp):
+            n = cohort_count(exp)
+            return n if n is not None else exp["x_value"]
+
+        largest = max(experiments, key=size_key)
+        if not include_method_average:
+            ranked_experiments = [largest]
     panels = {method: {} for method in methods}
     for experiment in ranked_experiments:
         runs = experiment["results"]
@@ -258,14 +271,14 @@ def plot_outcome_rate_ranks(
                     output_dir / "estimated_conversion_mean_rank.pdf", single_panel=True,
                 )
     if largest_conversion_only:
-        largest = max(experiments, key=lambda exp: exp["n_cohort"])
         largest_point = float(largest["x_value"])
         # Keep the optional method-average figure on its original set of sizes.
         panels = {"": {method: panels_by_size.get(largest_point, {})
                        for method, panels_by_size in scores_by_size.items()}}
         title = _rank_title(f"Estimated {RATE_LABELS[target]} (%) and rank", [largest],
                             experiment_title, show_target=False)
-        title += f"\nN = {largest['n_cohort']:,}"
+        n = cohort_count(largest)
+        title += f"\nN = {n:,}" if n is not None else f"\nSample fraction = {largest_point:.0%}"
     _plot_outcome_rank_grid(panels, points, labels, xlabel, title, output, single_panel=across_sizes,
                             panel_titles=methods)
 
@@ -277,7 +290,7 @@ def _plot_outcome_rank_grid(panels, points, labels, xlabel, title, output, *,
     for method, panel in panels.items():
         ranked_panels[method] = {}
         for point, scores in panel.items():
-            ranks = ranks_from_scores(scores)
+            ranks = ranks_from_scores(scores, dense=True)
             ranked_panels[method][point] = {algo: (100 * scores[algo], rank) for algo, rank in ranks.items()}
             for algo, rank in ranks.items():
                 ranks_by_algo.setdefault(algo, []).append(rank)
@@ -373,22 +386,24 @@ def mean_score_at_point(
     return mean_rank_score(vals, trim_per_tail) if len(vals) >= min_sims else float("nan")
 
 
-def ranks_from_scores(scores: dict[str, float]) -> dict[str, float]:
-    """Higher score → better → rank 1. Ties get average ranks."""
+def ranks_from_scores(scores: dict[str, float], *, dense: bool = False) -> dict[str, float]:
+    """Rank higher scores first, using dense or averaged ranks for ties."""
     items = [(a, s) for a, s in scores.items() if np.isfinite(s)]
     if not items:
         return {}
     items.sort(key=lambda t: t[1], reverse=True)
     ranks: dict[str, float] = {}
+    group_rank = 1
     i = 0
     while i < len(items):
         j = i
         while j + 1 < len(items) and np.isclose(items[j + 1][1], items[i][1]):
             j += 1
-        avg_rank = 0.5 * ((i + 1) + (j + 1))
+        rank = group_rank if dense else 0.5 * ((i + 1) + (j + 1))
         for k in range(i, j + 1):
-            ranks[items[k][0]] = float(avg_rank)
+            ranks[items[k][0]] = float(rank)
         i = j + 1
+        group_rank += 1
     return ranks
 
 
