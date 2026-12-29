@@ -248,9 +248,47 @@ def run_policytree_individual(
     )
 
 
+def _validation_grf_scores(forest, outcome_forest, propensity_forest, X_val_r,
+                           levels, D_val, y_val, *, num_threads, binary_outcome):
+    """Use training-fold forests to build held-out multi-arm AIPW scores."""
+    predict = _ro.r["predict"]
+    y_val = np.asarray(y_val, dtype=float).ravel()
+    D_val = np.asarray(D_val, dtype=int).ravel()
+    n_val = len(y_val)
+    if len(D_val) != n_val or X_val_r.nrow != n_val or not np.isin(D_val, levels).all():
+        raise ValueError("Invalid Policy Tree validation outcomes or action labels.")
+
+    tau = np.asarray(predict(forest, X_val_r, **{"num.threads": num_threads}).rx2("predictions"))
+    tau = tau.reshape(n_val, len(levels) - 1)
+    marginal_y = np.asarray(
+        predict(outcome_forest, X_val_r, **{"num.threads": num_threads}).rx2("predictions")
+    ).reshape(n_val)
+    propensity_r = predict(propensity_forest, X_val_r, **{"num.threads": num_threads}).rx2("predictions")
+    propensity_levels = _gamma_column_actions(propensity_r)
+    if set(propensity_levels) != set(levels):
+        raise ValueError("GRF propensity columns do not match the treatment levels.")
+    order = [int(np.flatnonzero(propensity_levels == action)[0]) for action in levels]
+    propensity = np.asarray(propensity_r, dtype=float)[:, order]
+
+    # Reconstruct the action-specific means from the marginal mean and contrasts.
+    baseline = marginal_y - np.sum(propensity[:, 1:] * tau, axis=1)
+    mu = np.column_stack((baseline, baseline[:, None] + tau))
+    if binary_outcome:
+        mu = np.clip(mu, 0.0, 1.0)
+    rows = np.arange(n_val)
+    observed = np.searchsorted(levels, D_val)
+    observed_propensity = propensity[rows, observed]
+    if not np.isfinite(mu).all() or not np.isfinite(propensity).all() or np.any(observed_propensity <= 0):
+        raise ValueError("Nonfinite GRF predictions or zero propensity for a validation action.")
+    gamma = mu.copy()
+    gamma[rows, observed] += (y_val - mu[rows, observed]) / observed_propensity
+    return gamma
+
+
 def prepare_policytree(X_pilot, y_pilot, D_pilot, X_impl, *,
-                       treatment_cost=0.0, reference_action=None, seed=None):
-    """Fit the training forest once for all policy-tree candidates."""
+                       treatment_cost=0.0, reference_action=None, seed=None,
+                       validation_outcomes=None, binary_outcome=False):
+    """Fit the training forest once; optionally return held-out AIPW scores too."""
     _init_r()
 
     # ── normalise inputs ──────────────────────────────────────────────────────
@@ -292,6 +330,16 @@ def prepare_policytree(X_pilot, y_pilot, D_pilot, X_impl, *,
     forest_args = {"num_threads": GRF_NUM_THREADS}
     if seed is not None:
         forest_args["seed"] = int(seed)
+    if validation_outcomes is not None:
+        # Keep the nuisance forests GRF normally fits internally so we can
+        # predict on validation rows. Feed their OOB predictions to the causal forest.
+        pred = _ro.r["predict"]
+        nuisance_args = dict(forest_args, num_trees=500)
+        outcome_forest = _grf.multi_regression_forest(X_r, _ro.r["as.matrix"](y_r), **nuisance_args)
+        propensity_forest = _grf.probability_forest(X_r, D_r, ci_group_size=1, **nuisance_args)
+        forest_args["Y_hat"] = pred(outcome_forest).rx2("predictions")
+        forest_args["W_hat"] = pred(propensity_forest).rx2("predictions")
+
     # Policytree computes scores using the forest's cached OOB predictions.
     forest = _grf.multi_arm_causal_forest(X_r, y_r, D_r, **forest_args)
 
@@ -318,7 +366,14 @@ def prepare_policytree(X_pilot, y_pilot, D_pilot, X_impl, *,
         flush=True,
     )
 
-    return X_r, X_impl_r, gamma_r, action_identity
+    prepared = (X_r, X_impl_r, gamma_r, action_identity)
+    if validation_outcomes is None:
+        return prepared
+    D_val, y_val = validation_outcomes
+    return prepared, _validation_grf_scores(
+        forest, outcome_forest, propensity_forest, X_impl_r,
+        unique_actions, D_val, y_val, num_threads=GRF_NUM_THREADS, binary_outcome=binary_outcome,
+    )
 
 
 def predict_prepared_policytree(prepared, *, depth, search_depth, split_step, min_node_size,

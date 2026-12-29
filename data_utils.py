@@ -184,7 +184,7 @@ HILLSTROM_ACTION_ORDER = (
 )
 
 
-def load_hillstrom(sample_frac, seed, target_col, *, tuning=False, full_cohort=False):
+def load_hillstrom(sample_frac, seed, target_col, *, tuning=False, full_cohort=False, standardize=True):
     np.random.seed(seed)
     print("Loading Hillstrom dataset ...")
     print("(Using random seed =", seed, ")")
@@ -219,9 +219,9 @@ def load_hillstrom(sample_frac, seed, target_col, *, tuning=False, full_cohort=F
     if len(cat_cols) > 0:
         X = pd.get_dummies(X, columns=cat_cols, drop_first=True)
 
-    # ====== Standardize numerical features ======
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X.values.astype(float))
+    X_np = X.to_numpy(dtype=float)
+    if standardize:
+        X_np = StandardScaler().fit_transform(X_np)
 
     # reset index
     y = y.reset_index(drop=True)
@@ -243,13 +243,12 @@ def load_hillstrom(sample_frac, seed, target_col, *, tuning=False, full_cohort=F
     print("DATA EXPLORATION (Hillstrom)")
     print("=" * 60)
     print("\n Basic Information:")
-    print(f"   X shape: {X_scaled.shape} (n={X_scaled.shape[0]}, d={X_scaled.shape[1]})")
+    print(f"   X shape: {X_np.shape} (n={X_np.shape[0]}, d={X_np.shape[1]})")
     print(f"   Unique treatments: {unique_segments}")
     print(f"   Mapped as: {seg2id}  (0={HILLSTROM_CONTROL!r} is control)")
     print(f"   Outcome mean (y): {y.mean():.6f}")
 
     # convert to numpy
-    X_np = X_scaled.astype(float)
     y_np = y.values.astype(float)
 
     return X_np, y_np, D_np
@@ -390,13 +389,23 @@ def load_lazada(sample_frac, seed, target_col, *, tuning=False):
     return X[indices], y[indices], D[indices]
 
 
+def mu_loader_options(dataset):
+    # Outcome models fit their own preprocessing on training rows.
+    return {"standardize": False} if dataset == "hillstrom" else {}
+
+
+def segmentation_scaler(dataset, X):
+    # Preserve the original Hillstrom feature geometry for segmentation only.
+    return StandardScaler().fit(X) if dataset == "hillstrom" else None
+
+
 DATASET_LOADERS = {"hillstrom": load_hillstrom, "criteo": load_criteo, "lazada": load_lazada}
 
 
 # =========================================================
 # 1. pilot / implementation 划分 + outcome model + Gamma (K-action)
 # =========================================================
-def _crossfit_pilot_mu(X, D, y, actions, mu_model_type, mu_hparams, n_folds):
+def _crossfit_pilot_mu(X, D, y, actions, mu_model_type, mu_hparams, n_folds, *, target=None):
     if not 2 <= n_folds <= len(X):
         raise ValueError(f"mu_crossfit_folds must be between 2 and pilot size ({len(X)}).")
 
@@ -414,7 +423,7 @@ def _crossfit_pilot_mu(X, D, y, actions, mu_model_type, mu_hparams, n_folds):
         if not np.array_equal(np.unique(D[train]), actions):
             raise ValueError(f"μ cross-fitting fold {fold} has a missing training treatment arm.")
         try:
-            models = fit_mu_models(X[train], D[train], y[train], mu_model_type, mu_hparams=mu_hparams)
+            models = fit_mu_models(X[train], D[train], y[train], mu_model_type, mu_hparams=mu_hparams, target=target)
         except ValueError as exc:
             raise ValueError(f"μ cross-fitting fold {fold} could not fit its outcome models: {exc}") from exc
         for action in actions:
@@ -424,7 +433,7 @@ def _crossfit_pilot_mu(X, D, y, actions, mu_model_type, mu_hparams, n_folds):
 
 def prepare_pilot_impl(
     X, y, D, pilot_frac, mu_model_type, return_impl_customer_id=False, mu_hparams=None,
-    *, mu_crossfit_folds: int | None = None, timings: dict | None = None,
+    *, target=None, mu_crossfit_folds: int | None = None, timings: dict | None = None,
 ):
     """Prepare pilot and implementation data, appending OOF μ when enabled."""
     print("\n" + "=" * 60)
@@ -471,7 +480,7 @@ def prepare_pilot_impl(
         D_pilot,
         y_pilot,
         mu_model_type=mu_model_type,
-        mu_hparams=mu_hparams,
+        mu_hparams=mu_hparams, target=target,
     )
 
     K = int(np.max(D)) + 1   # 用全数据 D，不用 D_pilot
@@ -491,7 +500,7 @@ def prepare_pilot_impl(
     if mu_crossfit_folds is not None:
         print(f"Cross-fitting pilot μ with {mu_crossfit_folds} folds")
         mu_pilot_oof = _crossfit_pilot_mu(
-            X_pilot, D_pilot, y_pilot, actions, mu_model_type, mu_hparams, mu_crossfit_folds,
+            X_pilot, D_pilot, y_pilot, actions, mu_model_type, mu_hparams, mu_crossfit_folds, target=target,
         )
 
     # ---- 3) build Gamma_pilot: (N, K) ----

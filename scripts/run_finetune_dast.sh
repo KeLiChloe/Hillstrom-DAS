@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Joint DAST value_type and min_leaf_size tuning after finetune_mu.py.
+# Joint DAST value_type and min_leaf_size tuning after scripts/finetune_mu.py.
 # Save both grids and the selected pair for each outcome model.
 #
 # Usage:
@@ -15,10 +15,10 @@
 #       TUNE=logistic_action ./scripts/run_finetune_dast.sh
 #
 #   DATASET=criteo TARGET=conversion TUNE=logistic_action JOBS=4 bash scripts/run_finetune_dast.sh
-# JOBS caps concurrent models. With one model it caps parallel outer CV folds instead.
+# JOBS caps concurrent model/outer-fold tasks across the entire batch.
 # Optional: VALUE_TYPE LEAF_GRID ACTION_METHOD SEED N_FOLDS_DAMS
-# LOGISTIC_C_GRID defaults to 0.01,0.1,1 in logistic_action mode.
-# Tuning pools: Hillstrom 12,800; Criteo 139,796; Lazada randomized test 36,333.
+# LOGISTIC_C_GRID defaults to 0.001,0.01,0.1,1 in logistic_action mode.
+# Tuning pools: Hillstrom 12,800; Criteo 69,898; Lazada randomized test 36,333.
 set -euo pipefail
 
 # Always run from repo root (this file lives in scripts/).
@@ -41,7 +41,7 @@ if (( JOBS > 1 )); then
 fi
 # auto compares hybrid and dr on identical validation folds.
 VALUE_TYPE="${VALUE_TYPE:-auto}"
-# Comma-separated leaf sizes. Empty uses DEFAULT_LEAF_GRID in mu_hparams.py (5,10,20,50).
+# Comma-separated leaf sizes. Empty uses DEFAULT_DAST_LEAF_GRID in mu_hparams.py (5,10,20,50,100).
 LEAF_GRID="${LEAF_GRID:-}"
 ACTION_METHOD="${ACTION_METHOD:-diff_in_means}"
 TREATMENT_COST="${TREATMENT_COST:-0}"
@@ -52,7 +52,10 @@ case "$TUNE" in
     dast) tuning_args=(--leaf_grid "$LEAF_GRID") ;;
     logistic_action)
         ACTION_METHOD=logistic
-        tuning_args=(--logistic-action-only --logistic-c-grid "${LOGISTIC_C_GRID:-0.01,0.1,1}")
+        tuning_args=(--logistic-action-only)
+        if [[ -n "${LOGISTIC_C_GRID:-}" ]]; then
+            tuning_args+=(--logistic-c-grid "$LOGISTIC_C_GRID")
+        fi
         ;;
     *) echo "[finetune_dast] unknown TUNE=$TUNE (expected dast or logistic_action)" >&2; exit 2 ;;
 esac
@@ -108,10 +111,9 @@ build_pairs() {
     fi
 }
 
-# μ types present under models[] in hparams_separate/{ds}/{tgt}.json
+# μ types stored for the active tuning partition.
 models_in_hparams() {
-    local ds="$1" tgt="$2"
-    local path="hparams_separate/${ds}/${tgt}.json"
+    local path="$1"
     if [[ ! -f "${path}" ]]; then
         return 1
     fi
@@ -145,7 +147,7 @@ for pair in "${PAIRS_LIST[@]}"; do
         echo "[finetune_dast] SKIP ${DATASET}/${TARGET}: Logistic action tuning requires a binary outcome"
         continue
     fi
-    hparams_path="hparams_separate/${DATASET}/${TARGET}.json"
+    hparams_path="$(python -c 'import sys; from mu_hparams import default_mu_hparams_path; print(default_mu_hparams_path(*sys.argv[1:]))' "$DATASET" "$TARGET")"
 
     if [[ ! -f "${hparams_path}" ]]; then
         echo "[finetune_dast] SKIP ${DATASET}/${TARGET}: missing ${hparams_path} (run finetune_mu first)" >&2
@@ -153,7 +155,7 @@ for pair in "${PAIRS_LIST[@]}"; do
         continue
     fi
 
-    available_str="$(models_in_hparams "${DATASET}" "${TARGET}" || true)"
+    available_str="$(models_in_hparams "$hparams_path" || true)"
     if [[ -z "${available_str}" ]]; then
         echo "[finetune_dast] SKIP ${DATASET}/${TARGET}: no models[] in ${hparams_path}" >&2
         fail_count=$((fail_count + 1))
@@ -202,33 +204,18 @@ for pair in "${PAIRS_LIST[@]}"; do
     echo "[finetune_dast] PAIR ${DATASET}/${TARGET} mu=${MU_LIST[*]} (available=${available_str})"
     echo "######################################################################"
 
-    fold_jobs=1
-    if (( ${#MU_LIST[@]} == 1 )); then
-        fold_jobs="$JOBS"
+    dams_args=()
+    if [[ -n "${DAMS_INNER_CROSSFIT_FOLDS:-}" ]]; then
+        dams_args+=(--dams-inner-crossfit-folds "$DAMS_INNER_CROSSFIT_FOLDS")
     fi
-    command_args=(python -u finetune_dast.py
-        --dataset "$DATASET" --target "$TARGET" --value_type "$VALUE_TYPE"
-        --action_method "$ACTION_METHOD" --treatment_cost "$TREATMENT_COST"
-        --seed "$SEED" --n_folds_dams "$N_FOLDS_DAMS" "${tuning_args[@]}"
-        --jobs "$fold_jobs" --mu_model_type)
-    if (( JOBS > 1 && ${#MU_LIST[@]} > 1 )); then
-        # Run each model in a separate interpreter. No nested fold pool.
-        echo "[finetune_dast] up to $JOBS concurrent models"
-        if ! printf '%s\0' "${MU_LIST[@]}" | xargs -0 -n 1 -P "$JOBS" "${command_args[@]}"; then
-            echo "[finetune_dast] one or more fits failed for $DATASET/$TARGET" >&2
-            fail_count=$((fail_count + 1))
-        fi
-        continue
+    if ! python -u scripts/finetune_dast.py \
+        --dataset "$DATASET" --target "$TARGET" --value_type "$VALUE_TYPE" \
+        --action_method "$ACTION_METHOD" --treatment_cost "$TREATMENT_COST" \
+        --seed "$SEED" --n_folds_dams "$N_FOLDS_DAMS" "${tuning_args[@]}" "${dams_args[@]}" \
+        --jobs "$JOBS" --mu_model_types "${MU_LIST[@]}"; then
+        echo "[finetune_dast] one or more fits failed for $DATASET/$TARGET" >&2
+        fail_count=$((fail_count + 1))
     fi
-    for MU_MODEL_TYPE in "${MU_LIST[@]}"; do
-        echo "[finetune_dast] START $DATASET/$TARGET μ=$MU_MODEL_TYPE"
-        if "${command_args[@]}" "$MU_MODEL_TYPE"; then
-            echo "[finetune_dast] DONE  $DATASET/$TARGET μ=$MU_MODEL_TYPE"
-        else
-            echo "[finetune_dast] FAIL  $DATASET/$TARGET μ=$MU_MODEL_TYPE (continue)" >&2
-            fail_count=$((fail_count + 1))
-        fi
-    done
 done
 
 echo ""

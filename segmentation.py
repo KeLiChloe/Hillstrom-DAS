@@ -11,6 +11,19 @@ from mst import MSTree
 
 DEFAULT_M_CANDIDATES = tuple(range(1, 9))
 DAMS_TIE_BREAK = "smaller"
+DAMS_MU_PROTOCOL = "fold_training_only"
+
+
+
+def add_dams_inner_crossfit_argument(parser):
+    def fold_count(value):
+        n = int(value)
+        if n < 2:
+            raise ValueError("DAMS inner cross-fitting requires at least two folds.")
+        return n
+
+    parser.add_argument("--dams-inner-crossfit-folds", type=fold_count, metavar="K",
+                        help="Cross-fit μ inside each DAMS training fold (off by default).")
 
 
 class BaseSegmentation:
@@ -109,16 +122,10 @@ def _prepare_dams_kfold(
     Gamma_pilot,
     *,
     n_folds: int,
-    cv_random_state: int,
     M_candidates=None,
-    heldout_test_frac: float = 0.3,
+    dams_folds,
 ):
-    """Validate pilot arrays and return (X, D, y, Gamma, fold_splits).
-
-    n_folds >= 2: KFold CV.
-    n_folds == 1: single heldout split (train vs val), size controlled by
-    heldout_test_frac (default 0.3, matching historical train_frac=0.7).
-    """
+    """Validate pilot arrays and externally prepared fold-specific DR scores."""
     X_pilot = np.asarray(X_pilot)
     D_pilot = np.asarray(D_pilot).astype(int)
     y_pilot = np.asarray(y_pilot, dtype=float)
@@ -140,23 +147,54 @@ def _prepare_dams_kfold(
     if M_candidates is not None and len(list(M_candidates)) == 0:
         raise ValueError("M_candidates must be non-empty.")
 
-    if n_folds == 1:
-        if not (0.0 < heldout_test_frac < 1.0):
-            raise ValueError(
-                f"heldout_test_frac must be in (0, 1), got {heldout_test_frac}."
-            )
-        idx = np.arange(n_pilot)
-        tr_idx, va_idx = train_test_split(
-            idx,
-            test_size=heldout_test_frac,
-            random_state=cv_random_state,
-        )
-        fold_splits = [(tr_idx, va_idx)]
-    else:
-        kf = KFold(n_splits=n_folds, shuffle=True, random_state=cv_random_state)
-        fold_splits = list(kf.split(X_pilot))
+    if dams_folds is None:
+        raise ValueError("DAMS requires DR scores fit separately within each training fold.")
+    if len(dams_folds) != n_folds:
+        raise ValueError("Prepared DAMS scores do not match the requested fold count.")
+    return X_pilot, D_pilot, y_pilot, Gamma_pilot, dams_folds
 
-    return X_pilot, D_pilot, y_pilot, Gamma_pilot, fold_splits
+
+def _dams_splits(X, n_folds, cv_random_state, heldout_test_frac=0.3):
+    if not 1 <= n_folds <= len(X):
+        raise ValueError(f"DAMS fold count must be between 1 and {len(X)}.")
+    if n_folds == 1:
+        return [train_test_split(np.arange(len(X)), test_size=heldout_test_frac,
+                                 random_state=cv_random_state)]
+    return list(KFold(n_splits=n_folds, shuffle=True, random_state=cv_random_state).split(X))
+
+
+def prepare_dams_fold_scores(X, D, y, mu_model_type, mu_hparams, *, n_folds,
+                            cv_random_state=0, inner_crossfit_folds=None, target=None):
+    """Fit nuisance models using only the training rows of each DAMS fold.
+
+    Return tuples of training indices, validation indices, and their DR scores.
+    The same tuples can be reused across candidates and algorithm groups.
+    """
+    from data_utils import _crossfit_pilot_mu
+    from evaluation import compute_dr_gamma_matrix
+    from outcome_model import fit_mu_models
+
+    X, D, y = np.asarray(X), np.asarray(D, dtype=int), np.asarray(y, dtype=float)
+    actions = np.unique(D)
+    if not np.array_equal(actions, np.arange(len(actions))):
+        raise ValueError("DAMS requires consecutive action IDs starting at 0.")
+    folds = []
+    for fold, (train, val) in enumerate(_dams_splits(X, n_folds, cv_random_state), 1):
+        xt, dt, yt = X[train], D[train], y[train]
+        if not np.array_equal(np.unique(dt), actions):
+            raise ValueError(f"DAMS training fold {fold} is missing a treatment arm.")
+        propensity = np.bincount(dt, minlength=len(actions)) / len(dt)
+        models = fit_mu_models(xt, dt, yt, mu_model_type, mu_hparams=mu_hparams, target=target)
+        gamma_val = compute_dr_gamma_matrix(X[val], D[val], y[val], models, propensities=propensity)
+        if inner_crossfit_folds is None:
+            gamma_train = compute_dr_gamma_matrix(xt, dt, yt, models, propensities=propensity)
+        else:
+            mu_oof = _crossfit_pilot_mu(xt, dt, yt, actions, mu_model_type,
+                                         mu_hparams, inner_crossfit_folds, target=target)
+            observed = dt[:, None] == actions
+            gamma_train = mu_oof + (observed / propensity) * (yt[:, None] - mu_oof)
+        folds.append((train, val, gamma_train, gamma_val))
+    return folds
 
 
 def _dams_cv_label(n_folds: int) -> str:
@@ -180,8 +218,8 @@ def run_kmeans_dams_segmentation(
     value_type_dams,
     action_method,
     n_folds: int,
-    cv_random_state: int = 0,
     treatment_cost: float = 0.0,
+    *, dams_folds,
 ):
     print("\n" + "=" * 60)
     print("KMeans_DAMS - selecting optimal K via K-fold DAMS")
@@ -193,8 +231,8 @@ def run_kmeans_dams_segmentation(
         y_pilot,
         Gamma_pilot,
         n_folds=n_folds,
-        cv_random_state=cv_random_state,
         M_candidates=M_candidates,
+        dams_folds=dams_folds,
     )
 
     best_M = None
@@ -203,12 +241,11 @@ def run_kmeans_dams_segmentation(
     print(f"\nTesting M candidates with {n_folds}-fold DAMS: {list(M_candidates)}")
     for M in M_candidates:
         fold_scores = []
-        for tr_idx, va_idx in fold_splits:
-            X_tr, D_tr, y_tr, Gamma_tr = (
+        for tr_idx, va_idx, Gamma_tr, Gamma_val in fold_splits:
+            X_tr, D_tr, y_tr = (
                 X_pilot[tr_idx],
                 D_pilot[tr_idx],
                 y_pilot[tr_idx],
-                Gamma_pilot[tr_idx],
             )
             seg = KMeansSeg(M, random_state=random_state)
             seg.fit(X_tr)
@@ -227,7 +264,7 @@ def run_kmeans_dams_segmentation(
                     X_val=X_pilot[va_idx],
                     D_val=D_pilot[va_idx],
                     y_val=y_pilot[va_idx],
-                    Gamma_val=Gamma_pilot[va_idx],
+                    Gamma_val=Gamma_val,
                     action=action,
                     value_type_dams=value_type_dams,
                     treatment_cost=treatment_cost,
@@ -294,9 +331,9 @@ def run_gmm_dams_segmentation(
     value_type_dams,
     action_method,
     n_folds: int,
-    cv_random_state: int = 0,
     treatment_cost: float = 0.0,
     *, covariance_type="full", full_fits=None,
+    dams_folds,
 ):
     print("\n" + "=" * 60)
     print("GMM_DAMS - selecting optimal K via K-fold DAMS")
@@ -308,8 +345,8 @@ def run_gmm_dams_segmentation(
         y_pilot,
         Gamma_pilot,
         n_folds=n_folds,
-        cv_random_state=cv_random_state,
         M_candidates=M_candidates,
+        dams_folds=dams_folds,
     )
 
     best_M = None
@@ -318,12 +355,11 @@ def run_gmm_dams_segmentation(
     print(f"\nTesting M candidates with {n_folds}-fold DAMS: {list(M_candidates)}")
     for M in M_candidates:
         fold_scores = []
-        for tr_idx, va_idx in fold_splits:
-            X_tr, D_tr, y_tr, Gamma_tr = (
+        for tr_idx, va_idx, Gamma_tr, Gamma_val in fold_splits:
+            X_tr, D_tr, y_tr = (
                 X_pilot[tr_idx],
                 D_pilot[tr_idx],
                 y_pilot[tr_idx],
-                Gamma_pilot[tr_idx],
             )
             seg = GMMSeg(M, covariance_type=covariance_type, random_state=random_state)
             seg.fit(X_tr)
@@ -342,7 +378,7 @@ def run_gmm_dams_segmentation(
                     X_val=X_pilot[va_idx],
                     D_val=D_pilot[va_idx],
                     y_val=y_pilot[va_idx],
-                    Gamma_val=Gamma_pilot[va_idx],
+                    Gamma_val=Gamma_val,
                     action=action,
                     value_type_dams=value_type_dams,
                     treatment_cost=treatment_cost,
@@ -406,20 +442,19 @@ def select_dast_M_via_dams(
     value_type_dams,
     action_method,
     n_folds: int,
-    cv_random_state: int = 0,
     treatment_cost: float = 0.0,
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     standardize_logistic: bool = False,
-    split_tie_break: str = "original",
     fold_tie_stats: list | None = None,
+    dams_folds,
 ):
     """
     Pick M by K-fold DAMS on the full pilot set.
 
     Grow one best-first tree per training fold, scoring each candidate M
     on the corresponding held-out fold. On ties, prefer the smaller M.
-    Threshold grid H_full is computed once on the full pilot.
+    Use training-only thresholds for fold scores. H_full is for the final refit.
     """
     M_candidates = tuple(M_candidates)
     X_pilot, D_pilot, y_pilot, Gamma_pilot, fold_splits = _prepare_dams_kfold(
@@ -428,8 +463,8 @@ def select_dast_M_via_dams(
         y_pilot,
         Gamma_pilot,
         n_folds=n_folds,
-        cv_random_state=cv_random_state,
         M_candidates=M_candidates,
+        dams_folds=dams_folds,
     )
 
     H_full = dast_candidate_thresholds(X_pilot)
@@ -442,30 +477,27 @@ def select_dast_M_via_dams(
     )
     scores_by_M = {M: [] for M in M_candidates}
     leaves_by_M = {M: [] for M in M_candidates}
-    for tr_idx, va_idx in fold_splits:
+    for tr_idx, va_idx, Gamma_tr, Gamma_val in fold_splits:
         X_tr = X_pilot[tr_idx]
         D_tr = D_pilot[tr_idx]
         y_tr = y_pilot[tr_idx]
-        Gamma_tr = Gamma_pilot[tr_idx]
 
         X_va = X_pilot[va_idx]
         D_va = D_pilot[va_idx]
         y_va = y_pilot[va_idx]
-        Gamma_va = Gamma_pilot[va_idx]
 
         tree = DASTree(
             x=X_tr,
             y=y_tr,
             D=D_tr,
             gamma=Gamma_tr,
-            candidate_thresholds=H_full,
+            candidate_thresholds=dast_candidate_thresholds(X_tr),
             min_leaf_size=min_leaf_size,
             value_type_dast=value_type_dast,
             action_method=action_method,
             treatment_cost=treatment_cost,
             logistic_action_c=logistic_action_c,
             standardize_logistic=standardize_logistic,
-            split_tie_break=split_tie_break,
         )
         for M in tree.iter_leaf_counts(M_candidates):
             leaves_by_M[M].append(len(tree.leaf_nodes))
@@ -486,7 +518,7 @@ def select_dast_M_via_dams(
                 X_val=X_va,
                 D_val=D_va,
                 y_val=y_va,
-                Gamma_val=Gamma_va,
+                Gamma_val=Gamma_val,
                 action=action_M,
                 value_type_dams=value_type_dams,
                 treatment_cost=treatment_cost,
@@ -529,7 +561,6 @@ def fit_dast_pilot_tree_at_M(
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     standardize_logistic: bool = False,
-    split_tie_break: str = "original",
 ):
     tree = DASTree(
         x=X_pilot,
@@ -543,7 +574,6 @@ def fit_dast_pilot_tree_at_M(
         treatment_cost=treatment_cost,
         logistic_action_c=logistic_action_c,
         standardize_logistic=standardize_logistic,
-        split_tie_break=split_tie_break,
     )
     tree.build(M)
     seg_labels_pilot = tree.assign(X_pilot)
@@ -572,11 +602,11 @@ def run_dast_all_M_curves(
     value_type_dams,
     action_method,
     n_folds: int,
-    cv_random_state: int = 0,
     treatment_cost: float = 0.0,
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     standardize_logistic: bool = False,
+    dams_folds,
 ):
     """
     K-fold DAMS-select best_M, then fit one pilot tree per candidate M for OPE curves.
@@ -594,9 +624,9 @@ def run_dast_all_M_curves(
         value_type_dams,
         action_method,
         n_folds=n_folds,
-        cv_random_state=cv_random_state,
         treatment_cost=treatment_cost,
         standardize_logistic=standardize_logistic,
+        dams_folds=dams_folds,
         logistic_action_c=logistic_action_c,
     )
     pilot_by_M = {}
@@ -635,12 +665,11 @@ def run_dast_dams(
     value_type_dams,
     action_method,
     n_folds: int,
-    cv_random_state: int = 0,
     treatment_cost: float = 0.0,
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     standardize_logistic: bool = False,
-    split_tie_break: str = "original",
+    dams_folds,
 ):
     fold_tie_stats = []
     best_M, _, H_full = select_dast_M_via_dams(
@@ -654,11 +683,10 @@ def run_dast_dams(
         value_type_dams,
         action_method,
         n_folds=n_folds,
-        cv_random_state=cv_random_state,
         treatment_cost=treatment_cost,
         logistic_action_c=logistic_action_c,
         standardize_logistic=standardize_logistic,
-        split_tie_break=split_tie_break,
+        dams_folds=dams_folds,
         fold_tie_stats=fold_tie_stats,
     )
     tree_final, seg_labels_pilot, action_full_pilot = fit_dast_pilot_tree_at_M(
@@ -674,7 +702,6 @@ def run_dast_dams(
         treatment_cost=treatment_cost,
         logistic_action_c=logistic_action_c,
         standardize_logistic=standardize_logistic,
-        split_tie_break=split_tie_break,
     )
     tree_final.dams_fold_tie_stats = fold_tie_stats
     return tree_final, seg_labels_pilot, best_M, action_full_pilot
@@ -730,9 +757,9 @@ def run_clr_dams_segmentation(
     value_type_dams,
     action_method,
     n_folds: int,
-    cv_random_state: int = 0,
     treatment_cost: float = 0.0,
     *, full_fits=None, standardize_logistic=False,
+    dams_folds,
 ):
     print("\n" + "=" * 60)
     print("CLR_DAMS - selecting optimal K via K-fold DAMS")
@@ -744,8 +771,8 @@ def run_clr_dams_segmentation(
         y_pilot,
         Gamma_pilot,
         n_folds=n_folds,
-        cv_random_state=cv_random_state,
         M_candidates=M_candidates,
+        dams_folds=dams_folds,
     )
 
     best_M = None
@@ -754,12 +781,11 @@ def run_clr_dams_segmentation(
     print(f"\nTesting M candidates with {n_folds}-fold DAMS: {list(M_candidates)}")
     for M in M_candidates:
         fold_scores = []
-        for tr_idx, va_idx in fold_splits:
-            X_tr, D_tr, y_tr, Gamma_tr = (
+        for tr_idx, va_idx, Gamma_tr, Gamma_val in fold_splits:
+            X_tr, D_tr, y_tr = (
                 X_pilot[tr_idx],
                 D_pilot[tr_idx],
                 y_pilot[tr_idx],
-                Gamma_pilot[tr_idx],
             )
             seg = CLRSeg(
                 n_segments=M,
@@ -782,7 +808,7 @@ def run_clr_dams_segmentation(
                     X_val=X_pilot[va_idx],
                     D_val=D_pilot[va_idx],
                     y_val=y_pilot[va_idx],
-                    Gamma_val=Gamma_pilot[va_idx],
+                    Gamma_val=Gamma_val,
                     action=action,
                     value_type_dams=value_type_dams,
                     treatment_cost=treatment_cost,
@@ -846,9 +872,9 @@ def run_mst_dams(
     value_type_dams,
     action_method,
     n_folds: int = 5,
-    cv_random_state: int = 0,
     treatment_cost: float = 0.0,
     standardize_logistic: bool = False,
+    *, dams_folds,
 ):
     X_pilot, D_pilot, y_pilot, Gamma_pilot, fold_splits = _prepare_dams_kfold(
         X_pilot,
@@ -856,8 +882,8 @@ def run_mst_dams(
         y_pilot,
         Gamma_pilot,
         n_folds=n_folds,
-        cv_random_state=cv_random_state,
         M_candidates=M_candidates,
+        dams_folds=dams_folds,
     )
 
     H_full = _mst_candidate_thresholds(X_pilot)
@@ -870,13 +896,13 @@ def run_mst_dams(
     cv_label = _dams_cv_label(n_folds)
 
     print(f"\nTesting M candidates for MST with {cv_label} DAMS: {list(M_candidates)}")
-    for tr_idx, va_idx in fold_splits:
+    for tr_idx, va_idx, Gamma_tr, Gamma_val in fold_splits:
         X_tr, X_val = X_pilot[tr_idx], X_pilot[va_idx]
         D_tr, D_val = D_pilot[tr_idx], D_pilot[va_idx]
         y_tr, y_val = y_pilot[tr_idx], y_pilot[va_idx]
-        Gamma_tr, Gamma_val = Gamma_pilot[tr_idx], Gamma_pilot[va_idx]
+        H_fold = _mst_candidate_thresholds(X_tr)
         full_tree = MSTree(
-            X_tr, y_tr, D_tr, H_full, min_leaf_size, max_depth=max_depth,
+            X_tr, y_tr, D_tr, H_fold, min_leaf_size, max_depth=max_depth,
             standardize_logistic=standardize_logistic,
         )
         full_tree.build()

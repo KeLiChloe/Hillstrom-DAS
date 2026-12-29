@@ -9,7 +9,7 @@ Pickle layout (same sidecar convention as run_sims.py):
   results[i]["t_learner"]["dr"]  -> scalar baseline (no M axis)
 
   STZ implementation actions live in {stem}_stz.pkl sidecar next to the main pkl.
-  Uses hparams_separate/{dataset}/{target}.json (finetune_mu + finetune_dast), like run_sims.
+  Uses hparams_jan/{dataset}/{target}.json (finetune_mu + finetune_dast), like run_sims.
 """
 
 from __future__ import annotations
@@ -36,6 +36,8 @@ from causal_forest import CAUSAL_FOREST_VARIANTS, fit_multiarm_causal_forest, pr
 from cohort_split import cohort_size, split_metadata
 from data_utils import (
     DATASET_LOADERS,
+    mu_loader_options,
+    segmentation_scaler,
     prepare_pilot_impl,
     verify_impl_customer_alignment,
 )
@@ -54,17 +56,19 @@ from evaluation import (
     evaluate_policy_dm,
     evaluate_policy_ipw,
 )
-from outcome_model import tau_model_type_from_mu
+from outcome_model import LIGHTGBM_CLASSIFIER_POS_WEIGHT, mu_preprocessing, tau_model_type_from_mu
 from exp_io import json_safe, write_run_params_json
 from experiment_progress import simulation_progress
 from mu_hparams import (
     load_logistic_action_c,
     logistic_action_key,
-    resolve_hparams,
-    selected_value_type,
+    resolve_experiment_hparams,
 )
 from s_learner import fit_s_learner, predict_mu_s_learner_matrix
-from segmentation import DAMS_TIE_BREAK, DEFAULT_M_CANDIDATES, run_dast_all_M_curves
+from segmentation import (
+    DAMS_MU_PROTOCOL, DAMS_TIE_BREAK, DEFAULT_M_CANDIDATES,
+    add_dams_inner_crossfit_argument, prepare_dams_fold_scores, run_dast_all_M_curves,
+)
 from t_learner import fit_t_learner, predict_mu_t_learner_matrix
 from x_learner import fit_x_learner, predict_best_action_x_learner
 
@@ -324,6 +328,7 @@ def _evaluate_baseline(
     meta_mu_hparams=None,
     treatment_cost: float = 0.0,
     mu_pilot_oof: np.ndarray | None = None,
+    target=None, segment_scaler=None,
 ) -> dict:
     """Fit one meta-learner baseline and return OPE metrics + runtime."""
     mu_model_type = meta_learner_mu_model_type
@@ -335,7 +340,7 @@ def _evaluate_baseline(
         models = fit_t_learner(
             X_pilot, D_pilot, y_pilot,
             K=action_K, model_type=mu_model_type, random_state=seed,
-            mu_hparams=meta_mu_hparams,
+            mu_hparams=meta_mu_hparams, target=target,
         )
         mu_mat = predict_mu_t_learner_matrix(models, X_impl)
         seg_labels_impl = cost_adjusted_argmax_rows(
@@ -346,7 +351,7 @@ def _evaluate_baseline(
         model = fit_s_learner(
             X_pilot, D_pilot, y_pilot,
             K=action_K, model_type=mu_model_type, random_state=seed,
-            mu_hparams=meta_mu_hparams,
+            mu_hparams=meta_mu_hparams, target=target,
         )
         mu_mat = predict_mu_s_learner_matrix(model, X_impl, K=action_K)
         seg_labels_impl = cost_adjusted_argmax_rows(
@@ -382,7 +387,7 @@ def _evaluate_baseline(
                 K=action_K, pi=pi_vec, baseline=0, n_folds=3,
                 mu_model_type=mu_model_type,
                 tau_model_type=tau_model_type_from_mu(mu_model_type),
-                mu_hparams=meta_mu_hparams,
+                mu_hparams=meta_mu_hparams, target=target,
             )
             seg_labels_impl, mu_hat_dr = dr_learner_policy_k_armed(dr_model, X_impl)
         else:
@@ -391,7 +396,7 @@ def _evaluate_baseline(
                 e=float(pi_vec[1]), n_folds=3,
                 mu_model_type=mu_model_type,
                 tau_model_type=tau_model_type_from_mu(mu_model_type),
-                mu_hparams=meta_mu_hparams,
+                mu_hparams=meta_mu_hparams, target=target,
             )
             seg_labels_impl, mu_hat_dr = dr_learner_policy_binary(dr_model, X_impl)
         seg_labels_impl = cost_adjusted_argmax_rows(
@@ -400,10 +405,12 @@ def _evaluate_baseline(
 
     elif algo in CAUSAL_FOREST_VARIANTS:
         cf_model = fit_multiarm_causal_forest(
-            X_pilot, y_pilot, D_pilot,
+            segment_scaler.transform(X_pilot) if segment_scaler else X_pilot, y_pilot, D_pilot,
             action_levels=actions_all, num_trees=CAUSAL_FOREST_VARIANTS[algo], seed=int(seed),
         )
-        seg_labels_impl, mu_hat_cf = predict_best_action_multiarm(cf_model, X_impl)
+        seg_labels_impl, mu_hat_cf = predict_best_action_multiarm(
+            cf_model, segment_scaler.transform(X_impl) if segment_scaler else X_impl
+        )
         seg_labels_impl = cost_adjusted_argmax_rows(
             mu_hat_cf, treatment_cost=treatment_cost,
         )
@@ -448,6 +455,7 @@ def run_single_all_M_experiment(
     treatment_cost: float = 0.0,
     n_folds_dams: int = 5,
     mu_crossfit_folds: int | None = None,
+    dams_inner_crossfit_folds: int | None = None,
 ) -> dict:
     if not meta_learner_mu_model_type:
         raise ValueError("meta_learner_mu_model_type is required")
@@ -458,13 +466,13 @@ def run_single_all_M_experiment(
         raise ValueError(f"Unknown dataset: {dataset}")
 
     X, y, D = DATASET_LOADERS[dataset](
-        sample_frac=sample_frac, seed=seed, target_col=target_col
+        sample_frac=sample_frac, seed=seed, target_col=target_col, **mu_loader_options(dataset)
     )
 
     timings = {}
     prep_out = prepare_pilot_impl(
         X, y, D, pilot_frac=pilot_frac, mu_model_type=mu_model_type,
-        return_impl_customer_id=True,
+        return_impl_customer_id=True, target=target_col,
         mu_hparams=ope_mu_hparams,
         mu_crossfit_folds=mu_crossfit_folds,
         timings=timings,
@@ -505,6 +513,7 @@ def run_single_all_M_experiment(
         sim_result[algo] = {}
     sim_result["dast"] = {}
 
+    scaler = segmentation_scaler(dataset, X)
     for algo in ALGO_LIST:
         metrics, seg_labels_impl = _evaluate_baseline(
             algo,
@@ -514,7 +523,7 @@ def run_single_all_M_experiment(
             action_K,
             seed,
             meta_learner_mu_model_type=meta_learner_mu_model_type,
-            meta_mu_hparams=meta_mu_hparams,
+            meta_mu_hparams=meta_mu_hparams, target=target_col, segment_scaler=scaler,
             treatment_cost=treatment_cost,
             mu_pilot_oof=mu_pilot_oof,
         )
@@ -525,9 +534,13 @@ def run_single_all_M_experiment(
     print("DAST: sweep M and evaluate on implementation set")
     print("=" * 60)
     t0 = time.perf_counter()
+    dams_folds = prepare_dams_fold_scores(
+        X_pilot, D_pilot, y_pilot, mu_model_type, ope_mu_hparams,
+        n_folds=n_folds_dams, inner_crossfit_folds=dams_inner_crossfit_folds, target=target_col,
+    )
     best_M, pilot_by_M = run_dast_all_M_curves(
-        X_pilot, D_pilot, y_pilot,
-        X_impl,
+        scaler.transform(X_pilot) if scaler else X_pilot, D_pilot, y_pilot,
+        scaler.transform(X_impl) if scaler else X_impl,
         Gamma_pilot,
         M_candidates,
         min_leaf_size=min_leaf_size,
@@ -538,6 +551,7 @@ def run_single_all_M_experiment(
         treatment_cost=treatment_cost,
         logistic_action_c=logistic_action_c,
         standardize_logistic=dataset == "lazada",
+        dams_folds=dams_folds,
     )
     sim_result["dast"]["best_M"] = int(best_M)
     sim_result["dast"]["n_leaves"] = len(pilot_by_M[best_M][1])
@@ -611,6 +625,7 @@ def _run_worker(payload: dict) -> dict:
             treatment_cost=float(payload.get("treatment_cost", 0.0)),
             n_folds_dams=int(payload.get("n_folds_dams", 5)),
             mu_crossfit_folds=payload.get("mu_crossfit_folds"),
+            dams_inner_crossfit_folds=payload.get("dams_inner_crossfit_folds"),
         )
 
 
@@ -684,6 +699,7 @@ def run_multiple_all_M_experiments(
     treatment_cost: float = 0.0,
     n_folds_dams: int = 5,
     mu_crossfit_folds: int | None = None,
+    dams_inner_crossfit_folds: int | None = None,
 ) -> dict:
     if not meta_learner_mu_model_type:
         raise ValueError("meta_learner_mu_model_type is required")
@@ -702,6 +718,8 @@ def run_multiple_all_M_experiments(
         "cohort_size": cohort_size(dataset, sample_frac),
         "value_type": value_type_dast,
         "experiment_type": "all_M",
+        "dams_mu_protocol": DAMS_MU_PROTOCOL,
+        "dams_inner_crossfit_folds": dams_inner_crossfit_folds,
         "standardize_logistic": dataset == "lazada" and action_method == "logistic",
         "action_method": action_method,
         "logistic_action_c": logistic_action_c,
@@ -718,6 +736,7 @@ def run_multiple_all_M_experiments(
         "meta_learner_mu_model_type": meta_learner_mu_model_type,
         "ope_mu_hparams": json_safe(ope_mu_hparams or {}),
         "meta_mu_hparams": json_safe(meta_mu_hparams or {}),
+        "mu_preprocessing": mu_preprocessing(mu_model_type, target_col),
         "dams_tie_break": DAMS_TIE_BREAK,
         "min_leaf_size": min_leaf_size,
         "n_folds_dams": n_folds_dams,
@@ -731,6 +750,9 @@ def run_multiple_all_M_experiments(
         "seeds": [],
         "attempts_used": 0,
     }
+
+    if "lightgbm_clf" in (mu_model_type, meta_learner_mu_model_type):
+        expected_params["lightgbm_clf_scale_pos_weight"] = LIGHTGBM_CLASSIFIER_POS_WEIGHT
 
     experiment_data = _prepare_fresh_experiment(out_path, expected_params, fig_dir)
     experiment_data["params"]["out_path"] = out_path
@@ -769,6 +791,7 @@ def run_multiple_all_M_experiments(
             "treatment_cost": treatment_cost,
             "n_folds_dams": n_folds_dams,
             "mu_crossfit_folds": mu_crossfit_folds,
+            "dams_inner_crossfit_folds": dams_inner_crossfit_folds,
         }
 
     if n_jobs <= 1:
@@ -806,6 +829,7 @@ def run_multiple_all_M_experiments(
                     treatment_cost=treatment_cost,
                     n_folds_dams=n_folds_dams,
                     mu_crossfit_folds=mu_crossfit_folds,
+                    dams_inner_crossfit_folds=dams_inner_crossfit_folds,
                 )
                 experiment_data["results"].append(res)
                 experiment_data["params"]["seeds"].append(int(seed))
@@ -1010,11 +1034,9 @@ def main() -> None:
         "--mu_hparams_json",
         type=str,
         default=None,
-        help=(
-            "Optional override path to hparams JSON. If omitted, requires "
-            "hparams_separate/{dataset}/{target}.json (finetune_mu + finetune_dast)."
-        ),
+        help="Optional JSON path within hparams_jan. Defaults to hparams_jan/{dataset}/{target}.json.",
     )
+    add_dams_inner_crossfit_argument(parser)
     args = parser.parse_args()
 
     if args.treatment_cost < 0:
@@ -1030,29 +1052,25 @@ def main() -> None:
 
     M_candidates = _parse_M_candidates(args.M_candidates)
 
-    if args.value_type == "auto":
-        args.value_type = selected_value_type(
-            args.dataset, args.target, args.mu_model_type, args.treatment_cost, args.mu_hparams_json
-        )
-    print(f"  value_type: {args.value_type}")
-    mu_hparams_path, ope_mu_hparams, meta_mu_hparams, min_leaf_size = resolve_hparams(
+    # Keep tuned hyperparameters fixed across the cost sweep.
+    hparams_cost = 0.0
+    mu_hparams_path, ope_mu_hparams, meta_mu_hparams, min_leaf_size, args.value_type = resolve_experiment_hparams(
         dataset=args.dataset,
         target=args.target,
         mu_model_type=args.mu_model_type,
-        meta_learner_mu_model_type=args.mu_model_type,
-        value_type_dast=args.value_type,
-        value_type_dams=args.value_type,
+        value_type=args.value_type,
         explicit_path=args.mu_hparams_json,
         require_leaf=True,
-        treatment_cost=args.treatment_cost,
+        treatment_cost=hparams_cost,
     )
+    print(f"  value_type: {args.value_type}")
     print(f"Loaded permanent hparams from {mu_hparams_path}")
     print(f"  shared outcome model ({args.mu_model_type}): {ope_mu_hparams}")
     print(f"  min_leaf_size: {min_leaf_size}")
     logistic_action_c = DEFAULT_LOGISTIC_ACTION_C
     if args.action_method == "logistic":
         key = logistic_action_key(args.mu_model_type, args.value_type, args.value_type,
-                                  args.treatment_cost, min_leaf_size, args.n_folds_dams, M_candidates)
+                                  hparams_cost, min_leaf_size, args.n_folds_dams, M_candidates)
         logistic_action_c = load_logistic_action_c(mu_hparams_path, key)
         print(f"  DAST Logistic action C: {logistic_action_c:g}")
 
@@ -1064,6 +1082,8 @@ def main() -> None:
     )
     if args.mu_crossfit_folds is not None:
         out_path = out_path.parent.with_name(f"all_M_mu_crossfit_{args.mu_crossfit_folds}") / out_path.name
+    if args.dams_inner_crossfit_folds is not None:
+        out_path = out_path.parent.with_name(f"{out_path.parent.name}_dams_inner_cf_{args.dams_inner_crossfit_folds}") / out_path.name
     print(f"Output path: {out_path}")
     fig_dir = (
         Path(args.fig_dir).expanduser().resolve()
@@ -1098,6 +1118,7 @@ def main() -> None:
         treatment_cost=args.treatment_cost,
         n_folds_dams=args.n_folds_dams,
         mu_crossfit_folds=args.mu_crossfit_folds,
+        dams_inner_crossfit_folds=args.dams_inner_crossfit_folds,
     )
 
 

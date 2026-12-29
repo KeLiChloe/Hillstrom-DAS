@@ -356,6 +356,11 @@ def refresh_sweep(
                           for algo in p["ALGO_LIST"] if algo not in OMITTED_CAUSAL_FORESTS}
                 print("    " + ", ".join(f"{algo} {count}" for algo, count in counts.items()))
 
+    if trend.is_uniform_cost_sweep(kind, params):
+        if not mean_improvement_only:
+            trend.plot_cost_policy_values(experiments, figures, remove_extreme)
+        return
+
     def improvement_comparisons(points):
         for ref, baselines, comparison_title in trend.das_comparisons(points):
             baselines = [algo for algo in baselines if not algo.startswith("uniform_")]

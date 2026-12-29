@@ -59,7 +59,7 @@ fi
 echo "[ACTION] Logistic regression for segment-level action estimation."
 echo "[TIME] Saving total runtime per algorithm in time (seconds)."
 
-"${PYTHON_BIN}" -u - \
+"${PYTHON_BIN}" -u run_sims.py \
     --dataset hillstrom \
     --target conversion \
     --sample_frac 1.0 \
@@ -72,20 +72,5 @@ echo "[TIME] Saving total runtime per algorithm in time (seconds)."
     --N_sim "${N_SIM}" \
     --n_folds_dams "${N_FOLDS_DAMS}" \
     --algo_list "${ALGO_LIST[@]}" \
-    --outpath "${OUTPATH}" <<'PY'
-# These overrides exist only in this Python process. Normal experiment scripts
-# continue using the defaults in run_sims.py and segmentation.py.
-import runpy
-import sys
-import segmentation
-
-fit_mst = segmentation.run_mst_dams
-
-def historical_mst(*args, **kwargs):
-    kwargs["n_folds"] = 5
-    return fit_mst(*args, **kwargs)
-
-segmentation.run_mst_dams = historical_mst
-sys.argv[0] = "run_sims.py"
-runpy.run_path("run_sims.py", run_name="__main__")
-PY
+    --mst-dams-folds 5 \
+    --outpath "${OUTPATH}"

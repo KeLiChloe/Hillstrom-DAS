@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Permanent μ finetune over (dataset, target) pairs.
-# Writes/overwrites models in hparams_separate/{dataset}/{target}.json (dast preserved).
+# Updates models in the active parameter file under hparams_jan (dast preserved).
 #
 # Usage:
 #   ./scripts/run_finetune_mu.sh
@@ -13,7 +13,7 @@
 #       → single pair
 #
 # Set MU_MODEL_TYPE for one model.
-# Tuning pools: Hillstrom 12,800; Criteo 139,796; Lazada randomized test 36,333.
+# Tuning pools: Hillstrom 12,800; Criteo 69,898; Lazada randomized test 36,333.
 set -euo pipefail
 
 # Always run from repo root (this file lives in scripts/).
@@ -78,7 +78,7 @@ for pair in "${PAIRS_LIST[@]}"; do
     echo "######################################################################"
     echo "[finetune_mu] START ${DATASET}/${TARGET}"
     echo "######################################################################"
-    if python finetune_mu.py \
+    if python scripts/finetune_mu.py \
         --dataset "${DATASET}" \
         --target "${TARGET}" \
         --seed "${SEED}" "${model_args[@]}"

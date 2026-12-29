@@ -13,7 +13,7 @@ from cohort_split import validate_tuning_partition
 
 # Always relative to repo root (this file's directory), not process cwd.
 _REPO_ROOT = Path(__file__).resolve().parent
-HPARAMS_ROOT = _REPO_ROOT / "hparams_separate"
+HPARAMS_ROOT = _REPO_ROOT / "hparams_jan"
 
 # All μ factory types we support; finetune writes one entry per type.
 ALL_MU_MODEL_TYPES = (
@@ -28,6 +28,7 @@ ALL_MU_MODEL_TYPES = (
 )
 
 DEFAULT_LEAF_GRID = (5, 10, 20, 50)
+DEFAULT_DAST_LEAF_GRID = (*DEFAULT_LEAF_GRID, 100)
 MST_TUNING_METRIC = "log_loss"
 DAST_PROTOCOL_KEYS = (
     "value_type_dast",
@@ -181,8 +182,16 @@ def get_dast_entry(
 
 
 def default_mu_hparams_path(dataset: str, target: str) -> Path:
-    """hparams_separate/{dataset}/{target}.json — μ models + optional dast block."""
+    """Return the parameter file for the active tuning partition."""
     return HPARAMS_ROOT / dataset / f"{target}.json"
+
+
+def _experiment_hparams_path(dataset: str, target: str, explicit_path=None) -> Path:
+    path = Path(explicit_path) if explicit_path else default_mu_hparams_path(dataset, target)
+    path = path.resolve()
+    if not path.is_relative_to(HPARAMS_ROOT.resolve()):
+        raise ValueError(f"Experiment hyperparameters must be under {HPARAMS_ROOT}: {path}")
+    return path
 
 
 def load_hparams_payload(path: str | Path | None) -> dict | None:
@@ -205,7 +214,7 @@ def load_mst_config(path):
     if entry is None or entry.get("metric") != MST_TUNING_METRIC:
         raise KeyError(
             f"{path}: missing MST parameters selected by validation log loss. "
-            "Run finetune_mst.py for this dataset and target first."
+            "Run python scripts/finetune_mst.py for this dataset and target first."
         )
     config = {name: entry.get(name) for name in ("max_depth", "min_leaf_size")}
     for name, value in config.items():
@@ -224,7 +233,7 @@ def load_policytree_config(path):
     if entry is None:
         raise KeyError(
             f"{path}: missing shared Policy Tree parameters. "
-            "Run finetune_policytree.py for this dataset and target first."
+            "Run python scripts/finetune_policytree.py for this dataset and target first."
         )
     config = {name: entry[name] for name in DEFAULT_POLICYTREE_CONFIG}
     for name in ("depth", "split_step", "min_node_size"):
@@ -245,13 +254,14 @@ def logistic_action_key(mu_model_type, value_type_dast, value_type_dams, treatme
 
 
 def load_logistic_action_c(path, key):
-    """Use the tuned C for this configuration, or 0.1 before tuning."""
+    """Require the tuned C for this experiment configuration."""
     from math import isfinite
 
     payload = load_hparams_payload(path) or {}
     entry = payload.get("logistic_action", {}).get(key)
-    if entry is None:
-        return 0.1
+    if entry is None or entry.get("C") is None:
+        raise KeyError(f"{path}: missing Logistic action C for {key}. "
+                       "Run TUNE=logistic_action bash scripts/run_finetune_dast.sh.")
     c = float(entry["C"])
     if not isfinite(c) or c <= 0:
         raise ValueError(f"{path}: invalid Logistic action C for {key}")
@@ -265,14 +275,25 @@ def selected_value_type(dataset, target, mu_model_type, treatment_cost, explicit
     if not payload:
         return "hybrid"  # resolve_hparams reports missing model files.
     validate_tuning_partition(payload, dataset, target)
+    return _value_type_for_payload(payload, path, mu_model_type, treatment_cost)
+
+
+class IncompleteTuningError(ValueError):
+    """The candidate parameter file has tuning results that are not ready yet."""
+
+
+def _value_type_for_payload(payload, path, mu_model_type, treatment_cost, *, required=False):
     selections = payload.get("dast_selection", {})
     for cost in (treatment_cost, 0.0):
         winner = selections.get(selection_key(mu_model_type, cost))
         if winner is not None:
             if winner["status"] != "complete":
-                raise ValueError(f"DAST tuning is incomplete in {path}")
+                raise IncompleteTuningError(f"DAST tuning is incomplete in {path}")
             return winner["value_type"]
-    return "hybrid"  # Also used for experiments with no DAST or MST.
+    if required:
+        raise KeyError(f"{path}: missing DAST value_type selection for {mu_model_type}. "
+                       "Run TUNE=dast bash scripts/run_finetune_dast.sh.")
+    return "hybrid"  # Experiments without DAST do not need a selected value type.
 
 
 # Backwards-compatible alias
@@ -355,7 +376,7 @@ def _require_models(
 ) -> tuple[dict | None, dict | None]:
     missing = [
         mtype
-        for mtype in (mu_model_type, meta_learner_mu_model_type)
+        for mtype in dict.fromkeys((mu_model_type, meta_learner_mu_model_type))
         if not _has_type(payload, mtype)
     ]
     if missing:
@@ -365,7 +386,7 @@ def _require_models(
         ]
         raise KeyError(
             f"μ hparams file {path.resolve()} missing type(s) {missing}; "
-            f"available={available}. Re-run finetune_mu.py for {dataset}/{target}."
+            f"available={available}. Re-run python scripts/finetune_mu.py for {dataset}/{target}."
         )
     return (
         _params_for_type(payload, mu_model_type),
@@ -413,7 +434,7 @@ def _require_dast_leaf(
         raise KeyError(
             f"hparams file {path.resolve()} missing dast entry for {key!r}.\n"
             f"  available={available}\n"
-            f"  Run: python finetune_dast.py --dataset {dataset} --target {target} "
+            f"  Run: python scripts/finetune_dast.py --dataset {dataset} --target {target} "
             f"--mu_model_type {mu_model_type}"
         )
     if entry.get("min_leaf_size") is None:
@@ -422,9 +443,9 @@ def _require_dast_leaf(
             f"(leaf finetune interrupted before first grid point)."
         )
     if entry.get("status") == "in_progress":
-        raise ValueError(
+        raise IncompleteTuningError(
             f"dast[{key!r}] in {path.resolve()} is still status=in_progress.\n"
-            f"  Re-run finetune_dast.py to completion before starting experiments."
+            f"  Re-run python scripts/finetune_dast.py to completion before starting experiments."
         )
 
     # Validate the settings shared by the key and protocol.
@@ -445,7 +466,7 @@ def _require_dast_leaf(
         raise ValueError(
             f"dast[{key!r}] protocol in {path.resolve()} does not match this run:\n  "
             + "\n  ".join(mismatches)
-            + "\n  Re-run finetune_dast.py with the same method settings, or change the run."
+            + "\n  Re-run python scripts/finetune_dast.py with the same method settings, or change the run."
         )
 
     return int(entry["min_leaf_size"])
@@ -486,17 +507,17 @@ def resolve_hparams(
     treatment_cost: float = 0.0,
 ) -> tuple[str, dict | None, dict | None, int | None]:
     """
-    Load permanent hparams_separate/{dataset}/{target}.json.
+    Load the experiment parameters from hparams_jan.
 
     Returns (path, ope_params, meta_params, min_leaf_size).
     Raises if file/models missing; if require_leaf, also requires dast + protocol match.
     """
-    path = Path(explicit_path) if explicit_path else default_mu_hparams_path(dataset, target)
+    path = _experiment_hparams_path(dataset, target, explicit_path)
     payload = load_hparams_payload(path)
     if payload is None:
         raise FileNotFoundError(
             f"Required hparams file not found: {path.resolve()}\n"
-            f"  Run: python finetune_mu.py --dataset {dataset} --target {target}"
+            f"  Run: python scripts/finetune_mu.py --dataset {dataset} --target {target}"
         )
 
     validate_tuning_partition(payload, dataset, target)
@@ -523,3 +544,35 @@ def resolve_hparams(
         )
 
     return str(path.resolve()), ope, meta, leaf
+
+
+def resolve_experiment_hparams(
+    *, dataset, target, mu_model_type, value_type, require_leaf,
+    treatment_cost=0.0, explicit_path=None,
+):
+    """Resolve the required experiment configuration within hparams_jan."""
+    path = _experiment_hparams_path(dataset, target, explicit_path)
+    payload = load_hparams_payload(path)
+    if payload is None:
+        raise FileNotFoundError(
+            f"Required hparams file not found: {path}\n"
+            f"  Run: python scripts/finetune_mu.py --dataset {dataset} --target {target}"
+        )
+
+    validate_tuning_partition(payload, dataset, target)
+    ope, meta = _require_models(
+        payload, path, mu_model_type, mu_model_type, dataset=dataset, target=target,
+    )
+    chosen_value = value_type
+    if value_type == "auto":
+        chosen_value = _value_type_for_payload(
+            payload, path, mu_model_type, treatment_cost, required=require_leaf,
+        )
+    leaf = None
+    if require_leaf:
+        leaf = _require_dast_leaf(
+            payload, path, dataset=dataset, target=target,
+            value_type_dast=chosen_value, value_type_dams=chosen_value,
+            mu_model_type=mu_model_type, treatment_cost=treatment_cost,
+        )
+    return str(path), ope, meta, leaf, chosen_value

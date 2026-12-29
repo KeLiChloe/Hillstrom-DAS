@@ -40,15 +40,21 @@ def read_scores(path, split_rule="original"):
     return rows, params
 
 
-def report(baseline, comparison, split_rule="wss"):
+def report(baseline, comparison):
     if not comparison.exists():
         print(f"{comparison.name}: no comparison checkpoint yet")
         return
     old, original = read_scores(baseline)
+    split_rule = _pkl_load(comparison)["params"].get("split_tie_break")
+    if split_rule not in {"wss", "mixed"}:
+        raise ValueError(f"Expected a historical WSS or Mixed checkpoint: {comparison}")
     new, params = read_scores(comparison, split_rule)
     if (Path(params["reuse_seeds_from"]).resolve() != baseline.resolve()
             or original["data_split"] != params["data_split"]):
         raise ValueError(f"Wrong baseline for {comparison}")
+    for key in ("mu_preprocessing", "dams_mu_protocol", "dams_inner_crossfit_folds", "lightgbm_clf_scale_pos_weight"):
+        if params.get(key) != original.get(key):
+            raise ValueError(f"{comparison}: baseline and comparison differ in {key}")
     print(f"\n{comparison.stem}   N={params['cohort_size']:,}    AIPW (new - original)")
     for name in DAS_ACTIONS:
         pairs = [(old[s][name], new[s][name]) for s in old.keys() & new.keys()
@@ -75,10 +81,9 @@ def report(baseline, comparison, split_rule="wss"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--split-tie-break", choices=("original", "wss", "mixed"), default="wss")
     parser.add_argument("baseline", type=Path)
     parser.add_argument("comparison", type=Path)
     parser.add_argument("checkpoints", nargs="+")
     args = parser.parse_args()
     for checkpoint in args.checkpoints:
-        report(args.baseline / checkpoint, args.comparison / checkpoint, args.split_tie_break)
+        report(args.baseline / checkpoint, args.comparison / checkpoint)

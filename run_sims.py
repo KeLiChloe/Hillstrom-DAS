@@ -34,15 +34,13 @@ from multiprocessing import get_context
 from exp_io import json_safe, write_run_params_json
 from experiment_progress import simulation_progress
 from das_variants import DAS_ACTIONS, das_methods
-from outcome_model import tau_model_type_from_mu
+from outcome_model import LIGHTGBM_CLASSIFIER_POS_WEIGHT, mu_preprocessing, tau_model_type_from_mu
 from mu_hparams import (
-    default_mu_hparams_path,
     load_logistic_action_c,
     load_mst_config,
     load_policytree_config,
     logistic_action_key,
-    resolve_hparams,
-    selected_value_type,
+    resolve_experiment_hparams,
 )
 
 
@@ -85,6 +83,8 @@ from cohort_split import cohort_size, split_metadata
 from data_utils import (
     HILLSTROM_ACTION_ORDER,
     DATASET_LOADERS,
+    mu_loader_options,
+    segmentation_scaler,
     prepare_pilot_impl,
     verify_impl_customer_alignment,
 )
@@ -113,6 +113,9 @@ from causal_forest import (
 
 
 from segmentation import (
+    DAMS_MU_PROTOCOL,
+    add_dams_inner_crossfit_argument,
+    prepare_dams_fold_scores,
     DAMS_TIE_BREAK,
     DEFAULT_M_CANDIDATES,
     run_kmeans_segmentation,
@@ -151,6 +154,12 @@ UNIFORM_BENCHMARKS = {
 
 def _requires_leaf():
     return "mst-dams" in ALGO_LIST or "dast" in ALGO_LIST or any(a in DAS_ACTIONS for a in ALGO_LIST)
+
+
+
+def _uses_dams(algorithms):
+    return bool(das_methods(algorithms, "diff_in_means") or
+                {"mst-dams", "kmeans_dams", "gmm_dams", "clr_dams"}.intersection(algorithms))
 
 
 META_LEARNERS = {"t_learner", "s_learner", "x_learner", "dr_learner"}
@@ -450,11 +459,12 @@ def _prepare_simulation(
     *,
     min_leaf_size: int | None,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
-    split_tie_break: str = "original",
     policytree_config: dict | None = None,
     mst_config: dict | None = None,
     mst_action_method: str = DEFAULT_MST_ACTION_METHOD,
     mu_crossfit_folds: int | None = None,
+    dams_inner_crossfit_folds: int | None = None,
+    mst_n_folds_dams: int | None = None,
     treatment_cost: float = 0.0,
     criteo_source: str = "sklift",
     criteo_csv_path: str | None = None,
@@ -476,7 +486,8 @@ def _prepare_simulation(
     loader_options = {"full_cohort": True} if full_cohort else {}
     if dataset == "criteo":
         loader_options = dict(criteo_source=criteo_source, criteo_csv_path=criteo_csv_path)
-    X, y, D = loader(sample_frac=sample_frac, seed=seed, target_col=target_col, **loader_options)
+    X, y, D = loader(sample_frac=sample_frac, seed=seed, target_col=target_col,
+                     **mu_loader_options(dataset), **loader_options)
 
     # --------------------------------------------------
     # 1–3. pilot + outcome models + Gamma_pilot (K-action DR)
@@ -491,7 +502,7 @@ def _prepare_simulation(
         mu_model_type=mu_model_type,
         return_impl_customer_id=save_offline_data,
         mu_hparams=ope_mu_hparams,
-        mu_crossfit_folds=mu_crossfit_folds,
+        mu_crossfit_folds=mu_crossfit_folds, target=target_col,
         timings=timings,
     )
     mu_pilot_oof = None
@@ -536,14 +547,31 @@ def _prepare_simulation(
         gamma_impl = None
         mu_impl = None
 
+    dams_folds = mst_dams_folds = None
+    if _uses_dams(ALGO_LIST):
+        started = time.perf_counter()
+        dams_folds = prepare_dams_fold_scores(
+            X_pilot, D_pilot, y_pilot, mu_model_type, ope_mu_hparams,
+            n_folds=n_folds_dams, inner_crossfit_folds=dams_inner_crossfit_folds, target=target_col,
+        )
+        mst_dams_folds = dams_folds
+        if ("mst-dams" in ALGO_LIST and mst_n_folds_dams is not None
+                and mst_n_folds_dams != n_folds_dams):
+            mst_dams_folds = prepare_dams_fold_scores(
+                X_pilot, D_pilot, y_pilot, mu_model_type, ope_mu_hparams,
+                n_folds=mst_n_folds_dams, inner_crossfit_folds=dams_inner_crossfit_folds, target=target_col,
+            )
+        timings["common_time"] += time.perf_counter() - started
+
     inputs = dict(
         dataset=dataset, seed=seed, mu_model_type=mu_model_type, ope_mu_hparams=ope_mu_hparams,
         X_pilot=X_pilot, D_pilot=D_pilot, y_pilot=y_pilot, Gamma_pilot=Gamma_pilot,
         X_impl=X_impl, D_impl=D_impl, y_impl=y_impl, mu_pilot_models=mu_pilot_models,
+        dams_folds=dams_folds, mst_dams_folds=mst_dams_folds,
+        segment_scaler=segmentation_scaler(dataset, X), target=target_col,
         mu_pilot_oof=mu_pilot_oof, value_type_dast=value_type_dast, value_type_dams=value_type_dams,
         action_method=action_method, min_leaf_size=min_leaf_size, n_folds_dams=n_folds_dams,
         logistic_action_c=logistic_action_c,
-        split_tie_break=split_tie_break,
         policytree_config=policytree_config,
         mst_config=mst_config,
         mst_action_method=mst_action_method,
@@ -592,7 +620,7 @@ def _evaluate_algorithm_group(
     mu_pilot_models, mu_pilot_oof, value_type_dast, value_type_dams,
     action_method, min_leaf_size, n_folds_dams, treatment_cost,
     save_offline_data, rng_state=None, logistic_action_c=DEFAULT_LOGISTIC_ACTION_C,
-    split_tie_break="original",
+    dams_folds=None, mst_dams_folds=None, segment_scaler=None, target=None,
     policytree_config=None, mst_config=None, mst_action_method=DEFAULT_MST_ACTION_METHOD,
 ):
     if rng_state is not None:
@@ -640,7 +668,7 @@ def _evaluate_algorithm_group(
             K=action_K,
             model_type=mu_model_type,
             random_state=seed,
-            mu_hparams=ope_mu_hparams,
+            mu_hparams=ope_mu_hparams, target=target,
         )
 
         mu_mat_impl_t = predict_mu_t_learner_matrix(
@@ -683,7 +711,7 @@ def _evaluate_algorithm_group(
             K=action_K,
             model_type=mu_model_type,
             random_state=seed,
-            mu_hparams=ope_mu_hparams,
+            mu_hparams=ope_mu_hparams, target=target,
         )
 
         mu_mat_impl_s = predict_mu_s_learner_matrix(
@@ -784,7 +812,7 @@ def _evaluate_algorithm_group(
                 n_folds=3,
                 mu_model_type=mu_model_type,
                 tau_model_type=tau_model_type_from_mu(mu_model_type),
-                mu_hparams=ope_mu_hparams,
+                mu_hparams=ope_mu_hparams, target=target,
             )
 
             # 2) predict individual best action on IMPLEMENTATION
@@ -801,7 +829,7 @@ def _evaluate_algorithm_group(
                 n_folds=3,
                 mu_model_type=mu_model_type,
                 tau_model_type=tau_model_type_from_mu(mu_model_type),
-                mu_hparams=ope_mu_hparams,
+                mu_hparams=ope_mu_hparams, target=target,
             )
 
             # 2) predict individual best action on IMPLEMENTATION
@@ -832,6 +860,12 @@ def _evaluate_algorithm_group(
         if save_offline_data:
             _record_impl_action(impl_actions, "dr_learner", seg_labels_impl_dr)
 
+    # Segmentation uses its historical feature scale. OPE uses the original μ inputs.
+    X_ope = X_impl
+    if segment_scaler is not None:
+        X_pilot = segment_scaler.transform(X_pilot)
+        X_impl = segment_scaler.transform(X_impl)
+
     for forest_key, tree_count in CAUSAL_FOREST_VARIANTS.items():
         if forest_key not in algorithms:
             continue
@@ -854,7 +888,7 @@ def _evaluate_algorithm_group(
         _record_ope_scores(
             sim_result,
             forest_key,
-            X_impl=X_impl,
+            X_impl=X_ope,
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_cf,
@@ -890,7 +924,7 @@ def _evaluate_algorithm_group(
         _record_ope_scores(
             sim_result,
             "kmeans",
-            X_impl=X_impl,
+            X_impl=X_ope,
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_kmeans,
@@ -918,6 +952,7 @@ def _evaluate_algorithm_group(
                 D_pilot,
                 y_pilot,
                 Gamma_pilot,
+                dams_folds=dams_folds,
                 M_candidates=M_candidates,
                 random_state=seed,
                 value_type_dams=value_type_dams,
@@ -938,7 +973,7 @@ def _evaluate_algorithm_group(
         _record_ope_scores(
             sim_result,
             "kmeans_dams",
-            X_impl=X_impl,
+            X_impl=X_ope,
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_kmeans_dams,
@@ -989,7 +1024,7 @@ def _evaluate_algorithm_group(
         _record_ope_scores(
             sim_result,
             "gmm",
-            X_impl=X_impl,
+            X_impl=X_ope,
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_gmm,
@@ -1018,6 +1053,7 @@ def _evaluate_algorithm_group(
                 y_pilot,
                 Gamma_pilot,
                 M_candidates,
+                dams_folds=dams_folds,
                 random_state=seed,
                 value_type_dams=value_type_dams,
                 action_method=action_method,
@@ -1040,7 +1076,7 @@ def _evaluate_algorithm_group(
         _record_ope_scores(
             sim_result,
             "gmm_dams",
-            X_impl=X_impl,
+            X_impl=X_ope,
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_gmm_dams,
@@ -1092,7 +1128,7 @@ def _evaluate_algorithm_group(
         _record_ope_scores(
             sim_result,
             "clr",
-            X_impl=X_impl,
+            X_impl=X_ope,
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_clr,
@@ -1121,6 +1157,7 @@ def _evaluate_algorithm_group(
                 y_pilot,
                 Gamma_pilot,
                 M_candidates,
+                dams_folds=dams_folds,
                 random_state=seed,
                 value_type_dams=value_type_dams,
                 action_method=action_method,
@@ -1143,7 +1180,7 @@ def _evaluate_algorithm_group(
         _record_ope_scores(
             sim_result,
             "clr_dams",
-            X_impl=X_impl,
+            X_impl=X_ope,
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_clr_dams,
@@ -1181,6 +1218,7 @@ def _evaluate_algorithm_group(
             y_pilot,
             Gamma_pilot,
             M_candidates,
+            dams_folds=dams_folds,
             min_leaf_size=min_leaf_size,
             value_type_dast=value_type_dast,
             value_type_dams=value_type_dams,
@@ -1188,7 +1226,6 @@ def _evaluate_algorithm_group(
             n_folds=n_folds_dams,
             treatment_cost=treatment_cost,
             logistic_action_c=logistic_action_c,
-            split_tie_break=split_tie_break,
             standardize_logistic=dataset == "lazada",
         )
         if method == "logistic":
@@ -1205,7 +1242,7 @@ def _evaluate_algorithm_group(
         _record_ope_scores(
             sim_result,
             das_key,
-            X_impl=X_impl,
+            X_impl=X_ope,
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_dast,
@@ -1234,7 +1271,7 @@ def _evaluate_algorithm_group(
         t0 = time.perf_counter()
         if mst_key == "mst":
             if mst_config is None:
-                raise ValueError("Missing MST parameters. Run finetune_mst.py first.")
+                raise ValueError("Missing MST parameters. Run python scripts/finetune_mst.py first.")
             config = mst_config
             tree_mst, seg_labels_pilot_mst = fit_mst_fixed(
                 X_pilot, D_pilot, y_pilot, standardize_logistic=dataset == "lazada", **config,
@@ -1244,9 +1281,11 @@ def _evaluate_algorithm_group(
         else:
             tree_mst, seg_labels_pilot_mst, best_M_mst = run_mst_dams(
                 X_pilot, D_pilot, y_pilot, Gamma_pilot, M_candidates,
+                dams_folds=mst_dams_folds,
                 standardize_logistic=dataset == "lazada",
                 min_leaf_size=min_leaf_size, value_type_dams=value_type_dams,
-                action_method=action_method, n_folds=n_folds_dams, treatment_cost=treatment_cost,
+                action_method=action_method, treatment_cost=treatment_cost,
+                n_folds=len(mst_dams_folds) if mst_dams_folds is not None else n_folds_dams,
             )
             sim_result[mst_key]["best_M"] = best_M_mst
             leaf_action_method = action_method
@@ -1262,7 +1301,7 @@ def _evaluate_algorithm_group(
 
         seg_labels_impl_mst = tree_mst.assign(X_impl)
         _record_ope_scores(
-            sim_result, mst_key, X_impl=X_impl, D_impl=D_impl, y_impl=y_impl,
+            sim_result, mst_key, X_impl=X_ope, D_impl=D_impl, y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_mst, action_per_segment=action_mst,
             mu_models=mu_pilot_models,
         )
@@ -1273,7 +1312,7 @@ def _evaluate_algorithm_group(
     # Policytree (R based) — individual policy: fit on pilot, predict per customer
     if "policytree" in algorithms:
         if policytree_config is None:
-            raise ValueError("Missing Policy Tree parameters. Run finetune_policytree.py first.")
+            raise ValueError("Missing Policy Tree parameters. Run python scripts/finetune_policytree.py first.")
         config = policytree_config
         diagnostics = {}
         t0 = time.perf_counter()
@@ -1294,7 +1333,7 @@ def _evaluate_algorithm_group(
         _record_ope_scores(
             sim_result,
             "policytree",
-            X_impl=X_impl,
+            X_impl=X_ope,
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_individual,
@@ -1391,13 +1430,13 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
     _upgrade_unused_lazada_mst(out_path, experiment_data, expected_params)
     # Keep the saved group order and membership: cached parts use group indices.
     # A resumed grouped run can also be throttled to one slot.
-    groups = _algorithm_groups(ALGO_LIST)
     saved_groups = saved.get("algorithm_groups")
     if (saved_groups and all(saved_groups)
             and sorted(algo for group in saved_groups for algo in group) == sorted(ALGO_LIST)):
         expected_params["algorithm_groups"] = saved_groups
-    elif len(groups) == 1 and saved_groups is None:
-        # Older one-group launches used the serial path.
+    elif saved_groups is None and not saved.get("group_cache_id"):
+        # A serial checkpoint contains only fully paired runs and has no
+        # group-indexed partial files. All groups can start from those runs.
         saved["algorithm_groups"] = expected_params.get("algorithm_groups")
     mismatches = []
     for key, expected in expected_params.items():
@@ -1462,9 +1501,7 @@ def _evaluate_cached_group(group, path, mst_config=None):
     if (inputs.pop("only_non_negative_split", False)
             or inputs.pop("leaf_tie_break", "first") != "first"):
         raise ValueError(f"Incompatible cached DAST split rule in {path}")
-    if inputs.get("split_tie_break") == "covariate_variance":
-        inputs["split_tie_break"] = "original"
-    if inputs.get("split_tie_break", "original") not in ("original", "wss", "mixed"):
+    if inputs.pop("split_tie_break", "original") not in ("original", "covariate_variance"):
         raise ValueError(f"Incompatible cached DAST split rule in {path}")
     return _evaluate_algorithm_group(group, rng_state=rng_state, **inputs)
 
@@ -1711,11 +1748,12 @@ def run_multiple_experiments(
     *,
     min_leaf_size: int | None,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
-    split_tie_break: str = "original",
     policytree_config: dict | None = None,
     mst_config: dict | None = None,
     mst_action_method: str = DEFAULT_MST_ACTION_METHOD,
     mu_crossfit_folds: int | None = None,
+    dams_inner_crossfit_folds: int | None = None,
+    mst_n_folds_dams: int | None = None,
     treatment_cost: float = 0.0,
     reuse_seeds: list[int] | None = None,
     reuse_seeds_from: str | None = None,
@@ -1742,8 +1780,6 @@ def run_multiple_experiments(
 
     data_split = split_metadata(dataset, full_cohort=full_cohort)
     selected_size = cohort_size(dataset, sample_frac, full_cohort=full_cohort)
-    compare_splits = split_tie_break in ("wss", "mixed")
-    reference = None
     if reuse_seeds_from is not None and reuse_seeds is None:
         reference = _pkl_load(reuse_seeds_from)
         params = reference["params"]
@@ -1761,9 +1797,6 @@ def run_multiple_experiments(
         reuse_seeds = [row["seed"] for row in reference["results"]]
         if params.get("seeds", reuse_seeds) != reuse_seeds:
             raise ValueError(f"Successful seeds disagree with results in {reuse_seeds_from}")
-        if compare_splits and params.get("seed_plan"):
-            # Other algorithm groups may still be blocking publication of DAS rows.
-            reuse_seeds = params["seed_plan"]
 
     fixed_seeds = None
     if reuse_seeds is not None:
@@ -1786,7 +1819,7 @@ def run_multiple_experiments(
     if covariance_type not in {"full", "diag"}:
         raise ValueError("GMM covariance type must be full or diag")
     expected_params = {
-        "split_tie_break": split_tie_break,
+        "split_tie_break": "original",
         "fast_clustering": reuse_cluster_fits,
         "gmm_covariance_type": covariance_type,
         "data_split": data_split,
@@ -1807,6 +1840,7 @@ def run_multiple_experiments(
         "mu_crossfit_folds": mu_crossfit_folds,
         "mu_hparams_json": mu_hparams_json,
         "ope_mu_hparams": json_safe(ope_mu_hparams or {}),
+        "mu_preprocessing": mu_preprocessing(mu_model_type, target_col),
         "dams_tie_break": DAMS_TIE_BREAK,
         "out_path": out_path,
         "ALGO_LIST": _algorithms_for_dataset(dataset),
@@ -1820,8 +1854,11 @@ def run_multiple_experiments(
     }
     if min(algo_jobs, group_jobs, r_group_jobs) < 1:
         raise ValueError("Concurrency limits must be positive")
-    if compare_splits:
-        expected_params[f"{split_tie_break}_cross_leaf_gain_tolerance"] = 1e-9
+    if mu_model_type == "lightgbm_clf":
+        expected_params["lightgbm_clf_scale_pos_weight"] = LIGHTGBM_CLASSIFIER_POS_WEIGHT
+    if _uses_dams(ALGO_LIST):
+        expected_params["dams_mu_protocol"] = DAMS_MU_PROTOCOL
+        expected_params["dams_inner_crossfit_folds"] = dams_inner_crossfit_folds
     expected_params["algorithm_groups"] = _algorithm_groups(ALGO_LIST) if algo_jobs > 1 else None
     if any(key in DAS_ACTIONS for key in ALGO_LIST):
         expected_params["dast_action_methods"] = das_methods(ALGO_LIST, action_method)
@@ -1829,15 +1866,17 @@ def run_multiple_experiments(
         expected_params["logistic_action_c"] = logistic_action_c
     if "policytree" in ALGO_LIST:
         if policytree_config is None:
-            raise ValueError("Missing Policy Tree parameters. Run finetune_policytree.py first.")
+            raise ValueError("Missing Policy Tree parameters. Run python scripts/finetune_policytree.py first.")
         expected_params["policytree_config"] = policytree_config
     if dataset == "lazada" and {"mst", "mst-dams"}.intersection(ALGO_LIST):
         expected_params["mst_standardize_logistic"] = True
     if "mst-dams" in ALGO_LIST:
         expected_params["mst_grow_protocol"] = "deterministic_depth_reuse"
+        if mst_n_folds_dams is not None:
+            expected_params["mst_n_folds_dams"] = mst_n_folds_dams
     if "mst" in ALGO_LIST:
         if mst_config is None:
-            raise ValueError("Missing MST parameters. Run finetune_mst.py first.")
+            raise ValueError("Missing MST parameters. Run python scripts/finetune_mst.py first.")
         expected_params["mst_fixed_config"] = mst_config
         expected_params["mst_action_method"] = mst_action_method
     if ("logistic" in das_methods(ALGO_LIST, action_method).values()
@@ -1852,25 +1891,6 @@ def run_multiple_experiments(
         expected_params["criteo_source"] = criteo_source
         if criteo_source == "local":
             expected_params["criteo_csv_path"] = criteo_csv_path
-    if compare_splits and reference is not None:
-        baseline = reference["params"]
-        keys = (
-            "data_split", "cohort_size", "train_frac", "mu_model_type", "ope_mu_hparams",
-            "mu_crossfit_folds", "value_type", "min_leaf_size", "M_candidates",
-            "treatment_cost", "n_folds_dams", "dams_tie_break", "treatment_action_order",
-            "logistic_action_c", "logistic_min_per_arm_class", "criteo_source", "criteo_csv_path",
-        )
-        mismatch = [k for k in keys if k in expected_params
-                    and not _param_equal(baseline.get(k), expected_params[k])]
-        for algo, method in expected_params.get("dast_action_methods", {}).items():
-            if baseline.get("dast_action_methods", {}).get(algo) != method:
-                mismatch.append(algo)
-        if baseline.get("split_tie_break", "original") not in ("original", "covariate_variance"):
-            mismatch.append("split_tie_break")
-        if baseline.get("leaf_tie_break", "first") != "first":
-            mismatch.append("leaf_tie_break")
-        if baseline.get("only_non_negative_split") or mismatch:
-            raise ValueError(f"Incompatible unrestricted DAS baseline {reuse_seeds_from}: {mismatch}")
     experiment_data, already_complete = _load_experiment_checkpoint(
         out_path, expected_params
     )
@@ -1936,11 +1956,12 @@ def run_multiple_experiments(
         ope_mu_hparams=ope_mu_hparams,
         min_leaf_size=min_leaf_size,
         logistic_action_c=logistic_action_c,
-        split_tie_break=split_tie_break,
         policytree_config=expected_params.get("policytree_config"),
         mst_config=expected_params.get("mst_fixed_config"),
         mst_action_method=mst_action_method,
         mu_crossfit_folds=mu_crossfit_folds,
+        dams_inner_crossfit_folds=dams_inner_crossfit_folds,
+        mst_n_folds_dams=mst_n_folds_dams,
         treatment_cost=treatment_cost,
         criteo_source=criteo_source,
         criteo_csv_path=criteo_csv_path,
@@ -2006,10 +2027,6 @@ def main(*, save_offline_data: bool = True):
 
     parser = argparse.ArgumentParser(
         description="Run multiple multi-action segmentation experiments"
-    )
-    parser.add_argument(
-        "--split-tie-break", choices=("original", "wss", "mixed"), default="original",
-        help="Use original ties, WSS reduction, or mixed (variance reduction within and across leaves).",
     )
     parser.add_argument(
         "--outpath",
@@ -2123,6 +2140,9 @@ def main(*, save_offline_data: bool = True):
         help="Cross-fit pilot outcome models with K folds (K >= 2; disabled by default)",
     )
 
+    add_dams_inner_crossfit_argument(parser)
+    parser.add_argument("--mst-dams-folds", type=int, help="Override the DAMS fold count for MST only.")
+
     parser.add_argument(
         "--algo-jobs", type=int, default=1,
         help="Maximum concurrent (algorithm group, seed) tasks per sample size.",
@@ -2150,10 +2170,7 @@ def main(*, save_offline_data: bool = True):
         "--mu_hparams_json",
         type=str,
         default=None,
-        help=(
-            "Optional override path to hparams JSON. If omitted, requires "
-            "hparams_separate/{dataset}/{target}.json (finetune_mu + finetune_dast)."
-        ),
+        help="Optional JSON path within hparams_jan. Defaults to hparams_jan/{dataset}/{target}.json.",
     )
 
     parser.add_argument("--criteo_source", choices=["sklift", "local"], default="sklift",
@@ -2176,6 +2193,9 @@ def main(*, save_offline_data: bool = True):
     if args.mu_crossfit_folds is not None and args.mu_crossfit_folds < 2:
         parser.error("--mu-crossfit-folds must be >= 2")
 
+    if args.mst_dams_folds is not None and args.mst_dams_folds < 1:
+        parser.error("--mst-dams-folds must be positive")
+
     if min(args.algo_jobs, args.group_jobs, args.r_group_jobs) < 1:
         parser.error("--algo-jobs, --group-jobs and --r-group-jobs must be positive integers")
 
@@ -2196,27 +2216,22 @@ def main(*, save_offline_data: bool = True):
     if args.seed_sequence is not None and args.reuse_seeds_from is None:
         print(f"Using fixed sequence seed: {args.seed_sequence}")
 
-    if args.value_type == "auto":
-        args.value_type = selected_value_type(
-            args.dataset, args.target, args.mu_model_type, args.treatment_cost, args.mu_hparams_json
-        )
-    print(f"  value_type: {args.value_type}")
-    mst_config = None
-    if "mst" in ALGO_LIST:
-        mst_path = args.mu_hparams_json or default_mu_hparams_path(args.dataset, args.target)
-        mst_config = load_mst_config(mst_path)
-        print(f"  MST: {mst_config}, action_method={args.mst_action_method}")
-    mu_hparams_path, ope_mu_hparams, _, min_leaf_size = resolve_hparams(
+    # Keep tuned hyperparameters fixed across the cost sweep.
+    hparams_cost = 0.0
+    mu_hparams_path, ope_mu_hparams, _, min_leaf_size, args.value_type = resolve_experiment_hparams(
         dataset=args.dataset,
         target=args.target,
         mu_model_type=args.mu_model_type,
-        meta_learner_mu_model_type=args.mu_model_type,
-        value_type_dast=args.value_type,
-        value_type_dams=args.value_type,
+        value_type=args.value_type,
         explicit_path=args.mu_hparams_json,
         require_leaf=_requires_leaf(),
-        treatment_cost=args.treatment_cost,
+        treatment_cost=hparams_cost,
     )
+    print(f"  value_type: {args.value_type}")
+    mst_config = None
+    if "mst" in ALGO_LIST:
+        mst_config = load_mst_config(mu_hparams_path)
+        print(f"  MST: {mst_config}, action_method={args.mst_action_method}")
     print(f"Loaded permanent hparams from {mu_hparams_path}")
     print(f"  shared outcome model ({args.mu_model_type}): {ope_mu_hparams}")
     if min_leaf_size is not None:
@@ -2224,7 +2239,7 @@ def main(*, save_offline_data: bool = True):
     logistic_action_c = DEFAULT_LOGISTIC_ACTION_C
     if "logistic" in das_methods(ALGO_LIST, args.action_method).values():
         key = logistic_action_key(args.mu_model_type, args.value_type, args.value_type,
-                                  args.treatment_cost, min_leaf_size, args.n_folds_dams, M_candidates)
+                                  hparams_cost, min_leaf_size, args.n_folds_dams, M_candidates)
         logistic_action_c = load_logistic_action_c(mu_hparams_path, key)
         print(f"  DAST Logistic action C: {logistic_action_c:g}")
     policytree_config = None
@@ -2251,11 +2266,12 @@ def main(*, save_offline_data: bool = True):
         ope_mu_hparams=ope_mu_hparams,
         min_leaf_size=min_leaf_size,
         logistic_action_c=logistic_action_c,
-        split_tie_break=args.split_tie_break,
         policytree_config=policytree_config,
         mst_config=mst_config,
         mst_action_method=args.mst_action_method,
         mu_crossfit_folds=args.mu_crossfit_folds,
+        dams_inner_crossfit_folds=args.dams_inner_crossfit_folds,
+        mst_n_folds_dams=args.mst_dams_folds,
         treatment_cost=args.treatment_cost,
         criteo_source=args.criteo_source,
         criteo_csv_path=args.criteo_csv_path,

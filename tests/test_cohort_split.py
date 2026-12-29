@@ -36,12 +36,19 @@ class FixedSplitTests(unittest.TestCase):
         self.assertEqual(cohort_size("hillstrom", 1), 51200)
         self.assertEqual(cohort_size("hillstrom", 1, tuning=True), 12800)
         self.assertEqual(cohort_size("hillstrom", 0.29), 14848)
-        self.assertEqual(cohort_size("criteo", 1), 1258164)
-        self.assertEqual(cohort_size("criteo", 1, tuning=True), 139796)
-        self.assertEqual(cohort_size("criteo", 0.025), 31454)
-        self.assertEqual(cohort_size("criteo", 0.05), 62908)
-        self.assertEqual(cohort_size("criteo", 0.1), 125816)
-        self.assertEqual(cohort_size("criteo", 0.15), 188724)
+        self.assertEqual(cohort_size("criteo", 1), 1328062)
+        self.assertEqual(cohort_size("criteo", 1, tuning=True), 69898)
+        self.assertEqual(cohort_size("criteo", 0.025), 33201)
+        self.assertEqual(cohort_size("criteo", 0.05), 66403)
+        self.assertEqual(cohort_size("criteo", 0.1), 132806)
+        self.assertEqual(cohort_size("criteo", 0.15), 199209)
+
+    def test_criteo_rejects_previous_tuning_partition(self):
+        current = split_metadata("criteo")
+        previous = dict(current, tuning_rows=139796, experiment_rows=1258164)
+        validate_tuning_partition({"target": "conversion", "data_split": current}, "criteo", "conversion")
+        with self.assertRaises(ValueError):
+            validate_tuning_partition({"target": "conversion", "data_split": previous}, "criteo", "conversion")
 
     def test_lazada_shared_parameters(self):
         old = dict(split_metadata("lazada"), tuning_rows=72667, experiment_rows=109002)

@@ -38,7 +38,6 @@ class DASTNode:
         # segment id assigned after build
         self.segment_id = None
         self.best_candidate_count = 0
-        self.best_tie_score = None
 
 
 class DASTree:
@@ -63,7 +62,6 @@ class DASTree:
         treatment_cost: float = 0.0,
         *,
         logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
-        split_tie_break: str = "original",
         standardize_logistic: bool = False,
     ):
         """
@@ -95,9 +93,6 @@ class DASTree:
         self.value_type_dast = value_type_dast
         self.action_method = action_method
         self.logistic_action_c = logistic_action_c
-        if split_tie_break not in ("original", "wss", "mixed"):
-            raise ValueError(f"Unknown split tie-break: {split_tie_break}")
-        self.split_tie_break = split_tie_break
         self.treatment_cost = float(treatment_cost)
 
         self.actions = np.unique(self.D)
@@ -183,10 +178,8 @@ class DASTree:
             "applied": summarize(self._applied_ties),
             "across_leaves": {
                 "multi_candidate_steps": len(self._leaf_ties),
-                "exact": summarize([(e, gain) for e, _, gain, _ in self._leaf_ties if e > 1]),
-                "within_1e_9": summarize([(n, gain) for _, n, gain, _ in self._leaf_ties if n > 1]),
-                ("first_mixed_disagreements" if self.split_tie_break == "mixed"
-                 else "first_wss_disagreements"): sum(d for _, _, _, d in self._leaf_ties),
+                "exact": summarize([(e, gain) for e, _, gain in self._leaf_ties if e > 1]),
+                "within_1e_9": summarize([(n, gain) for _, n, gain in self._leaf_ties if n > 1]),
             },
         }
 
@@ -221,16 +214,8 @@ class DASTree:
             near = [leaf for leaf, gain in candidates
                     if gain == best_global_gain or best_global_gain - gain <= 1e-9]
             best_leaf = exact[0]
-            if len(near) > 1 and self.split_tie_break in ("wss", "mixed"):
-                # All contenders are compared against the same best gain.
-                for leaf in near:
-                    if leaf.best_tie_score is None:
-                        _, _, left, right = split_cache[leaf][0]
-                        leaf.best_tie_score = self._tie_score(leaf.indices, left, right)
-                best_leaf = max(near, key=lambda leaf: leaf.best_tie_score)
             if len(candidates) > 1:
-                self._leaf_ties.append((len(exact), len(near), float(best_global_gain),
-                                        best_leaf is not exact[0]))
+                self._leaf_ties.append((len(exact), len(near), float(best_global_gain)))
             best_split, selected_gain = split_cache[best_leaf]
             # Apply the best split
             feat, thresh, left_idx, right_idx = best_split
@@ -345,7 +330,7 @@ class DASTree:
             return None, -np.inf, parent
 
         node.best_candidate_count = len(ties)
-        finalists = variance_finalists(self.x, indices, ties, stats.bins, wss=self.split_tie_break == "wss")
+        finalists = variance_finalists(self.x, indices, ties, stats.bins)
 
         def secondary_score(candidate):
             return self._tie_score(indices, *partition(candidate))
@@ -470,17 +455,7 @@ class DASTree:
     # Variance utilities (tie-breaking)
     # ======================================================================
 
-    def _wss_drop(self, left_idx, right_idx) -> float:
-        """Parent WSS minus child WSS, in the input covariate space."""
-        n_l, n_r = len(left_idx), len(right_idx)
-        delta = (self.x[left_idx].mean(axis=0, dtype=np.float64)
-                 - self.x[right_idx].mean(axis=0, dtype=np.float64))
-        return float((n_l * n_r / (n_l + n_r)) * (delta @ delta))
-
     def _tie_score(self, parent_idx, left_idx, right_idx) -> float:
-        if self.split_tie_break == "wss":
-            return self._wss_drop(left_idx, right_idx)
-
         parent_var = self._compute_covariate_variance(parent_idx)
         left_var = self._compute_covariate_variance(left_idx)
         right_var = self._compute_covariate_variance(right_idx)

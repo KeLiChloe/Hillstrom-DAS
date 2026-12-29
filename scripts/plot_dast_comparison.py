@@ -17,7 +17,6 @@ from das_variants import DAS_ACTIONS
 from refresh_experiment_figure import EVALUATION_METHODS, add_group_results, experiment_folders
 
 ROOT = Path('exp_dec_final_wss_tol')
-MIXED_ROOT = Path('exp_dec_final_mixed')
 ARCHIVE = Path('exp_dec_final_effect_heterogeneity')
 BASE = Path('exp_dec_final')
 VARIANTS = list(DAS_ACTIONS)
@@ -47,7 +46,7 @@ def collect(folder, *, include_all=False, split_rule="wss"):
         p, old = load(base)
         q, new = load(path, partial=True)
         keys = ('dataset','criteo_source','criteo_csv_path','data_split','cohort_size','sample_frac','pilot_frac','target_col','mu_model_type',
-                'ope_mu_hparams','mu_crossfit_folds','min_leaf_size','value_type','treatment_cost',
+                'ope_mu_hparams','mu_preprocessing','lightgbm_clf_scale_pos_weight','mu_crossfit_folds','dams_mu_protocol','dams_inner_crossfit_folds','min_leaf_size','value_type','treatment_cost',
                 'logistic_action_c','n_folds_dams','M_candidates','dast_action_methods','dams_tie_break')
         mismatch = [k for k in keys if p.get(k) != q.get(k)]
         if (mismatch or p.get('only_non_negative_split')
@@ -168,15 +167,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Compare conversion with the original split rule.')
     parser.add_argument('--dataset', choices=['criteo', 'hillstrom'], help='Default: both datasets.')
     parser.add_argument('--root', type=Path, help='Comparison directory relative to the repository root.')
-    parser.add_argument('--split-tie-break', choices=['wss', 'mixed'], help='Rule used by the comparison run.')
+    parser.add_argument('--baseline-root', type=Path, default=BASE, help='Directory holding the original runs.')
     parser.add_argument('--include-all', action='store_true', help='Include the full cohort with tuning rows.')
     parser.add_argument('models', nargs='*', help='Model names under the comparison sweep. Default: all.')
     args = parser.parse_args()
+    BASE = args.baseline_root
     if args.root is not None:
         ROOT = args.root.resolve().relative_to(Path.cwd())
-    elif args.split_tie_break == 'mixed':
-        ROOT = MIXED_ROOT
-    split_rule = args.split_tie_break or ('mixed' if ROOT.name.endswith('_mixed') else 'wss')
+    split_rule = ('mixed' if ROOT.name.endswith('_mixed') else 'wss')
     datasets = [args.dataset] if args.dataset else ['criteo', 'hillstrom']
     roots = [directory for dataset in datasets
              for directory in sorted((ROOT / dataset / 'conversion').glob('*'))

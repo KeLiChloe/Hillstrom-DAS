@@ -10,7 +10,7 @@ LAZADA_TEST_SHA256 = "1eec5f10b838ca3a43f6ccaf1b7af9260e300be36df452be58ee6678d7
 # (source rows, tuning rows). Criteo's source is already the 10% release.
 PARTITIONS = {
     "hillstrom": (64_000, 12_800),
-    "criteo": (1_397_960, 139_796),
+    "criteo": (1_397_960, 69_898),
     "lazada": (181_669, 36_333),
 }
 
@@ -90,5 +90,5 @@ def validate_tuning_partition(payload, dataset, target):
     if payload.get("data_split") not in allowed or payload.get("target") != target:
         raise ValueError(
             f"Incompatible tuning data for {dataset}/{target}. "
-            "Run finetune_mu.py on the fixed tuning partition first."
+            "Run python scripts/finetune_mu.py on the fixed tuning partition first."
         )

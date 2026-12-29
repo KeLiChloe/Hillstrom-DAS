@@ -1,11 +1,22 @@
 # outcome_model.py
 
 import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.neural_network import MLPClassifier, MLPRegressor
 from lightgbm import LGBMRegressor, LGBMClassifier
 
+LIGHTGBM_CLASSIFIER_POS_WEIGHT = 1.0
+SCALED_MU_TYPES = frozenset({"mlp_reg", "mlp_clf", "logistic"})
 CLASSIFIER_MU_TYPES = frozenset({"logistic", "mlp_clf", "lightgbm_clf", "xgboost_clf"})
+
+
+def mu_preprocessing(model_type, target):
+    return {
+        "standardize": model_type in SCALED_MU_TYPES,
+        "clip_binary_mu": target in {"conversion", "visit", "response"} and not is_classifier_mu_type(model_type),
+    }
 
 
 def is_classifier_mu_type(mu_model_type: str) -> bool:
@@ -36,11 +47,25 @@ def _coerce_hparams(params: dict | None) -> dict:
     return out
 
 
-def make_mu_model(mu_model_type: str, *, random_state: int = 42, y=None, params: dict | None = None):
+def make_mu_model(mu_model_type: str, *, random_state: int = 42, y=None, params: dict | None = None, target=None):
+    """Build an outcome head, or an unbounded effect head when y is omitted."""
+    model = _make_estimator(mu_model_type, random_state=random_state, y=y, params=params)
+    if mu_model_type in SCALED_MU_TYPES:
+        model = make_pipeline(StandardScaler(), model)
+    if y is not None and not is_classifier_mu_type(mu_model_type):
+        # A continuous target can happen to contain only zeros and ones in a small fold.
+        model.clip_binary_mu = (
+            mu_preprocessing(mu_model_type, target)["clip_binary_mu"]
+            if target is not None else bool(np.isin(y, [0, 1]).all())
+        )
+    return model
+
+
+def _make_estimator(mu_model_type, *, random_state, y, params):
     """
     Shared sklearn estimator factory for all mu heads (OPE + meta-learners).
 
-    Pass y when building lightgbm_clf (for scale_pos_weight).
+    Pass y when building lightgbm_clf to check that both classes are present.
     Optional ``params`` overrides constructor defaults (from finetune JSON).
     ``random_state`` always comes from the caller (per-sim seed), not from params.
     """
@@ -123,29 +148,29 @@ def make_mu_model(mu_model_type: str, *, random_state: int = 42, y=None, params:
 
     if mu_model_type == "lightgbm_clf":
         if y is None:
-            raise ValueError("lightgbm_clf requires y to set scale_pos_weight.")
+            raise ValueError("lightgbm_clf requires y to verify both outcome classes.")
         y = np.asarray(y)
         n_pos = int((y == 1).sum())
         n_neg = int((y == 0).sum())
         if n_pos == 0 or n_neg == 0:
             raise ValueError(f"y is degenerate (n_pos={n_pos}, n_neg={n_neg})")
-        pos_weight = n_neg / n_pos
         kwargs = dict(
             objective="binary",
             n_estimators=200,
             learning_rate=0.05,
             num_leaves=15,
             min_child_samples=20,
-            scale_pos_weight=pos_weight,
             verbosity=-1,
             random_state=random_state,
         )
         kwargs.update(p)
         kwargs["random_state"] = random_state
         kwargs.setdefault("verbosity", -1)
-        # Always recompute scale_pos_weight from the fit slice unless explicitly set.
-        if "scale_pos_weight" not in p:
-            kwargs["scale_pos_weight"] = pos_weight
+        # This head estimates a response probability using unweighted log loss.
+        for alias in ("unbalance", "unbalanced_sets"):
+            kwargs.pop(alias, None)
+        kwargs.update(objective="binary", class_weight=None, is_unbalance=False,
+                      scale_pos_weight=LIGHTGBM_CLASSIFIER_POS_WEIGHT)
         return LGBMClassifier(**kwargs)
 
     raise ValueError(f"Unknown mu_model_type: {mu_model_type}")
@@ -156,7 +181,10 @@ def predict_mu_values(model, X) -> np.ndarray:
     X = np.asarray(X)
     if hasattr(model, "predict_proba"):
         return model.predict_proba(X)[:, 1].astype(float)
-    return model.predict(X).astype(float)
+    prediction = model.predict(X).astype(float)
+    if getattr(model, "clip_binary_mu", False):
+        return np.clip(prediction, 0.0, 1.0)
+    return prediction
 
 
 def _safe_fit(model, X, y, min_pos=1):
@@ -178,7 +206,7 @@ def _safe_fit(model, X, y, min_pos=1):
     return model
 
 
-def fit_mu_models(X, D, y, mu_model_type, random_state=42, mu_hparams=None):
+def fit_mu_models(X, D, y, mu_model_type, random_state=42, mu_hparams=None, *, target=None):
     """
     对每个 action a 拟合 μ_a(x) = E[Y|X,D=a].
     Classifiers return P(y=1|x); regressors return E[Y|x].
@@ -199,7 +227,7 @@ def fit_mu_models(X, D, y, mu_model_type, random_state=42, mu_hparams=None):
         model = make_mu_model(
             mu_model_type,
             random_state=random_state,
-            y=ya if mu_model_type == "lightgbm_clf" else None,
+            y=ya, target=target,
             params=mu_hparams,
         )
         model = _safe_fit(model, Xa, ya, min_pos=1)

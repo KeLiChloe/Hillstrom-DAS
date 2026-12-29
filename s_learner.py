@@ -27,6 +27,7 @@ def fit_s_learner(
     model_type: str,
     random_state: int,
     mu_hparams=None,
+    target=None,
 ):
     """
     训练 multi-action S-learner：一个模型拟合 mu(x,a)=E[Y|X,D=a]
@@ -42,8 +43,8 @@ def fit_s_learner(
     model = make_mu_model(
         model_type,
         random_state=random_state,
-        y=y if model_type == "lightgbm_clf" else None,
-        params=mu_hparams,
+        y=y,
+        params=mu_hparams, target=target,
     )
     model.fit(X_s, y)
     return model

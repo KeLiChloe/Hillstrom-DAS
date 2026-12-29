@@ -10,9 +10,7 @@ from unittest.mock import patch
 import numpy as np
 
 from cohort_split import split_metadata
-import finetune_dast
-import finetune_mst
-import finetune_policytree
+from scripts import finetune_dast, finetune_mst, finetune_policytree
 from tuning_parallel import run_folds
 
 
@@ -29,16 +27,18 @@ class ParallelTuningTests(unittest.TestCase):
             script = root / "scripts" / "run_finetune_dast.sh"
             script.parent.mkdir()
             shutil.copy(Path(__file__).resolve().parents[1] / "scripts" / script.name, script)
-            path = root / "hparams_separate" / "criteo" / "conversion.json"
+            for module in ("mu_hparams.py", "cohort_split.py"):
+                shutil.copy(Path(__file__).resolve().parents[1] / module, root / module)
+            path = root / "hparams_jan" / "criteo" / "conversion.json"
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps({"models": {"linear": {}, "logistic": {}}}))
-            (root / "finetune_dast.py").write_text(
+            script.with_name("finetune_dast.py").write_text(
                 "import sys, os\n"
-                "model = sys.argv[sys.argv.index('--mu_model_type') + 1]\n"
+                "models = sys.argv[sys.argv.index('--mu_model_types') + 1:]\n"
                 "jobs = sys.argv[sys.argv.index('--jobs') + 1]\n"
                 "assert '--logistic-action-only' in sys.argv\n"
-                "print('fit', model, jobs)\n"
-                "sys.exit(int(model == os.getenv('FAIL_MODEL')))\n"
+                "print('fit', ','.join(models), jobs)\n"
+                "sys.exit(int(os.getenv('FAIL_MODEL') in models))\n"
             )
             env = dict(os.environ, DATASET="criteo", TARGET="conversion", TUNE="logistic_action",
                        MU_MODEL_TYPE="", MU_MODEL_TYPES="linear logistic linear", JOBS="2", FAIL_MODEL="")
@@ -48,7 +48,7 @@ class ParallelTuningTests(unittest.TestCase):
             batch = launch()
             self.assertEqual(batch.returncode, 0, batch.stderr)
             self.assertCountEqual([row for row in batch.stdout.splitlines() if row.startswith("fit ")],
-                                  ["fit linear 1", "fit logistic 1"])
+                                  ["fit linear,logistic 2"])
             self.assertIn("fit linear 2", launch(MU_MODEL_TYPE="linear").stdout)
             self.assertNotEqual(launch(FAIL_MODEL="linear").returncode, 0)
             self.assertNotEqual(launch(JOBS="0").returncode, 0)
@@ -68,7 +68,7 @@ class ParallelTuningTests(unittest.TestCase):
         D = np.tile([0, 1], 120)
         y = (rng.random(len(D)) < np.where((X[:, 0] < 3) == D, 0.8, 0.2)).astype(float)
         initial = dict(target="conversion", data_split=split_metadata("hillstrom"),
-                       models={"linear": {"params": {}}},
+                       models={"linear": {"params": {}}, "logistic": {"params": {"C": 0.1}}},
                        dast={"linear|dr|dr": {"min_leaf_size": 3, "status": "complete",
                             "protocol": dict(value_type_dast="dr", value_type_dams="dr", mu_model_type="linear")}})
         outputs = []
@@ -95,6 +95,12 @@ class ParallelTuningTests(unittest.TestCase):
         self.compare_runs(finetune_dast, ["--n_folds_dams", "2", "--mu_model_type", "linear",
                                          "--value_type", "dr", "--logistic-action-only",
                                          "--M_candidates", "1,2,3"], "logistic_action")
+
+    def test_dast_multiple_models(self):
+        self.compare_runs(finetune_dast, ["--n_folds_dams", "2", "--mu_model_types",
+                                         "linear", "logistic", "--value_type", "dr",
+                                         "--leaf_grid", "3,5", "--M_candidates", "1,2"],
+                          "dast_selection")
 
     def test_policytree(self):
         self.compare_runs(finetune_policytree, ["--folds", "2"], "policytree")

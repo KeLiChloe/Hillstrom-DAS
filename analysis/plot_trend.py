@@ -58,6 +58,7 @@ from stz import (
     STZ_basic,
     STZ_basic_many,
     STZ_basic_net,
+    matched_action_value,
     net_profit_advantage,
     treatment_rate,
 )
@@ -1496,7 +1497,8 @@ def assert_consistent_experiment_meta(
         if not compatible:
             raise ValueError("Cannot combine different data partitions in one sweep.")
         if ref.get("data_split"):
-            for key in ("mu_model_type", "mu_crossfit_folds", "ALGO_LIST"):
+            for key in ("mu_model_type", "mu_crossfit_folds", "dams_mu_protocol",
+                        "dams_inner_crossfit_folds", "ALGO_LIST"):
                 if p.get(key) != ref.get(key):
                     raise ValueError(f"Inconsistent {key} in {exp['path'].name}; check the sweep folder.")
         if p.get("dataset") != dataset or p.get("target_col") != target_col:
@@ -2262,6 +2264,138 @@ def _run_advantage_plots(
     return summaries
 
 
+def is_uniform_cost_sweep(kind, params):
+    algorithms = params["ALGO_LIST"]
+    return (kind == "treatment_cost"
+            and any(key.startswith("uniform") for key in algorithms)
+            and all(key in DAS_ACTIONS or key == DAST_ALGO or key.startswith("uniform")
+                    for key in algorithms))
+
+
+def plot_cost_policy_values(experiments, fig_dir, trim_per_tail=0):
+    """Compare absolute net values and DAS treatment rates on the same cost grid."""
+    points = sorted(experiments, key=lambda exp: exp["params"]["treatment_cost"])
+    params = points[0]["params"]
+    if params["dataset"] == "hillstrom" and params["target_col"] == "conversion":
+        points = [exp for exp in points if 0 <= exp["params"]["treatment_cost"] <= 0.010]
+        if not points:
+            raise ValueError("No Hillstrom conversion results in [0, 0.010].")
+    algorithms = {key for exp in points for run in exp["results"] for key in run}
+    das = [key for key in (*DAS_ACTIONS, DAST_ALGO) if key in algorithms]
+    uniform = sorted(key for key in algorithms if key.startswith("uniform_"))
+    costs = np.array([exp["params"]["treatment_cost"] for exp in points])
+    if not das or not uniform:
+        raise ValueError("Cost comparison requires DAS and uniform results.")
+
+    methods = {"dr": "AIPW", "ipw": "IPW", "stz_vr": "Matched-Action", "dm": "Direct Method"}
+    series = {}
+    for method, label in methods.items():
+        series[method] = _cost_policy_means(points, costs, das + uniform, method, trim_per_tail)
+    # Each method contributes one mean per policy and cost, after any per-method trimming.
+    series["mean"] = np.mean(list(series.values()), axis=0)
+    for method, data in series.items():
+        label = methods.get(method, "Mean")
+        filename = f"treatment_cost_{label.lower().replace('-', '_').replace(' ', '_')}.pdf"
+        _plot_cost_method(points, costs, das, uniform, data, label, fig_dir / filename)
+
+
+def _cost_policy_means(points, costs, algorithms, method, trim_per_tail):
+    series = []
+    for algo in algorithms:
+        means = []
+        for exp, cost in zip(points, costs):
+            values, rates = [], []
+            for run in exp["results"]:
+                if algo not in run:
+                    continue
+                rate = treatment_rate(run, algo)
+                if not np.isfinite(rate):
+                    continue
+                rates.append(rate)
+                if method == "stz_vr":
+                    value = matched_action_value(run, algo, variance_reduced=True) - cost * rate
+                else:
+                    value = compute_net_ope_value(run, algo, f"{method}_net", cost)
+                if np.isfinite(value):
+                    values.append(value)
+            if not values:
+                raise ValueError(f"Missing {method} values or treatment assignments for {algo} at {cost}")
+            if trim_per_tail and len(values) > 2 * trim_per_tail:
+                values = sorted(values)[trim_per_tail:-trim_per_tail]
+            if trim_per_tail and len(rates) > 2 * trim_per_tail:
+                rates = sorted(rates)[trim_per_tail:-trim_per_tail]
+            means.append((np.mean(values), np.mean(rates)))
+        series.append(means)
+    return np.asarray(series)
+
+
+def _plot_cost_method(points, costs, das, uniform, data, label, output):
+    params = points[0]["params"]
+    fig, (value_ax, rate_ax) = plt.subplots(2, 1, figsize=(10, 8), sharex=True,
+                                           gridspec_kw={"height_ratios": [1.35, 1]})
+    fig.subplots_adjust(left=.12, right=.97, top=.80, bottom=.105, hspace=.29)
+    # Nested markers keep coincident estimates visible at the same cost.
+    das_styles = {
+        "dast-logistic-action": ("#005AC8", "o", 10),
+        "dast-dim-action": ("#D62645", "s", 6),
+        "dast-dr-action": ("#008355", "^", 4),
+        DAST_ALGO: ("#005AC8", "D", 7),
+    }
+    for i, (algo, means) in enumerate(zip(das + uniform, data)):
+        value, rate = means.T
+        if algo in das:
+            color, marker, size = das_styles[algo]
+            style = dict(color=color, marker=marker, markersize=size, linewidth=2.2,
+                         markerfacecolor=color if marker == "^" else "white", markeredgewidth=1.5)
+            rate_ax.plot(costs, rate * 100, **style)
+        else:
+            j = i - len(das)
+            style = dict(color=("#202124", "#D47B00", "#893CBA")[j],
+                         linestyle=("--", ":", "-.")[j], linewidth=2.3, zorder=1)
+        value_ax.plot(costs, value, label=baseline_label(algo), **style)
+
+    dataset, outcome = format_plot_title(params).split(" – ", 1)
+    fig.suptitle(f"Treatment cost and policy performance on {dataset} {outcome.lower()}",
+                 fontsize=19, fontweight="bold", y=.98)
+    fig.text(.5, .925, f"μ = {params['mu_model_type']}     ·     N = {points[0]['n_cohort']:,}",
+             ha="center", fontsize=13)
+    handles, labels = value_ax.get_legend_handles_labels()
+    order = range(len(handles))
+    if len(das) == len(uniform):
+        order = [idx for i in range(len(das)) for idx in (i, i + len(das))]
+    fig.legend([handles[i] for i in order], [labels[i] for i in order],
+               loc="upper center", ncol=3, bbox_to_anchor=(.5, .918),
+               frameon=False, fontsize=13, handlelength=3.4)
+    heading = ("A   Mean net policy value across AIPW, IPW, Matched-Action and Direct Method"
+               if label == "Mean" else f"A   Estimated net policy value ({label})")
+    value_ax.set_title(heading, loc="left", fontweight="bold")
+    value_ax.set_ylabel("Net value per user")
+    value_ax.yaxis.set_major_formatter(ticker.FormatStrFormatter("%.3f"))
+    value_ax.axhline(0, color="#89939F", lw=.9, zorder=0)
+    rate_ax.set_title("B   Treatment rate", loc="left", fontweight="bold")
+    rate_ax.set_ylabel("Users treated (%)")
+    rate_ax.set_ylim(-4, 104)
+    if params["dataset"] == "hillstrom" and params["target_col"] == "conversion":
+        rate_ax.set_xlim(0, 0.010)
+        rate_ax.set_xticks(np.linspace(0, 0.010, 11))
+        rate_ax.xaxis.set_major_formatter(ticker.FormatStrFormatter("%.3f"))
+        for ax in (value_ax, rate_ax):
+            for line in ax.lines:
+                line.set_clip_on(False)
+    else:
+        rate_ax.set_xticks(costs)
+        rate_ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda x, _: f"{x:g}"))
+    rate_ax.set_xlabel("Treatment cost relative to the value of one response", labelpad=9)
+    for ax in (value_ax, rate_ax):
+        ax.grid(False)
+        ax.grid(axis="y", color="#DFE4E9", linewidth=.7)
+        ax.margins(x=.025)
+        ax.tick_params(labelsize=11)
+        sns.despine(ax=ax)
+    fig.savefig(output, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
 def _run_treatment_cost_plots(
     experiments: list[dict],
     baselines: list[str],
@@ -2526,6 +2660,10 @@ def main() -> None:
         n_impl = _ensure_implementation_data(experiments)
     else:
         n_impl = 0
+    if metric == "treatment_cost" and is_uniform_cost_sweep(sweep_kind, params0):
+        fig_dir.mkdir(parents=True, exist_ok=True)
+        plot_cost_policy_values(experiments, fig_dir, args.remove_extreme)
+        return
     if metric in ("improvement", "advantage", "both", "treatment_cost"):
         plot_outcome_rate_ranks(experiments, fig_dir, sweep_kind, trim_per_tail=args.remove_extreme)
     print_incomplete_pkl_warning(incomplete_pkls, experiments, args.min_sims)

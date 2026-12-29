@@ -8,7 +8,7 @@ def _clip_prob(p, eps=1e-6):
 
 
 def _fit_mu_models_by_action(
-    X_train, D_train, y_train, K, model_type, *, random_state: int = 0, mu_hparams=None
+    X_train, D_train, y_train, K, model_type, *, random_state: int = 0, mu_hparams=None, target=None
 ):
     """Fit mu_a(x)=E[Y|X,D=a] on a training split."""
     mu_models = {}
@@ -20,8 +20,8 @@ def _fit_mu_models_by_action(
         m = make_mu_model(
             model_type,
             random_state=random_state,
-            y=ya if model_type == "lightgbm_clf" else None,
-            params=mu_hparams,
+            y=ya,
+            params=mu_hparams, target=target,
         )
         m.fit(X_train[mask], ya)
         mu_models[a] = m
@@ -39,6 +39,7 @@ def fit_dr_learner_binary(
     mu_model_type: str,
     tau_model_type: str,
     mu_hparams=None,
+    target=None,
 ):
     X = np.asarray(X)
     D = np.asarray(D).astype(int).reshape(-1)
@@ -63,7 +64,7 @@ def fit_dr_learner_binary(
 
         # nuisances on TRAIN folds
         mu_models = _fit_mu_models_by_action(
-            X_tr, D_tr, y_tr, K=2, model_type=mu_model_type, mu_hparams=mu_hparams
+            X_tr, D_tr, y_tr, K=2, model_type=mu_model_type, mu_hparams=mu_hparams, target=target
         )
 
         # pseudo on HELD-OUT fold
@@ -79,7 +80,7 @@ def fit_dr_learner_binary(
 
     # optional: fit nuisance on all data for better outcome prediction in policy
     mu_models_full = _fit_mu_models_by_action(
-        X, D, y, K=2, model_type=mu_model_type, mu_hparams=mu_hparams
+        X, D, y, K=2, model_type=mu_model_type, mu_hparams=mu_hparams, target=target
     )
 
     return {
@@ -118,6 +119,7 @@ def fit_dr_learner_k_armed(
     mu_model_type: str,
     tau_model_type: str,
     mu_hparams=None,
+    target=None,
 ):
     X = np.asarray(X)
     D = np.asarray(D).astype(int).reshape(-1)
@@ -150,7 +152,7 @@ def fit_dr_learner_k_armed(
 
         # nuisances on TRAIN folds
         mu_models = _fit_mu_models_by_action(
-            X_tr, D_tr, y_tr, K=K, model_type=mu_model_type, mu_hparams=mu_hparams
+            X_tr, D_tr, y_tr, K=K, model_type=mu_model_type, mu_hparams=mu_hparams, target=target
         )
 
         # pseudo on HELD-OUT fold
@@ -173,7 +175,7 @@ def fit_dr_learner_k_armed(
 
     # optional: fit nuisance on all data for better baseline prediction in policy
     mu_models_full = _fit_mu_models_by_action(
-        X, D, y, K=K, model_type=mu_model_type, mu_hparams=mu_hparams
+        X, D, y, K=K, model_type=mu_model_type, mu_hparams=mu_hparams, target=target
     )
 
     return {
