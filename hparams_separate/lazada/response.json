@@ -1912,7 +1912,7 @@
         "seed": 42,
         "treatment_cost": 0.0
       },
-      "search_depth": 2,
+      "search_depth": 1,
       "split_step": 1
     }
   },

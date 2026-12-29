@@ -55,3 +55,21 @@ class MSTTuningReuseTests(unittest.TestCase):
                         expected[depth, leaf],
                     )
             self.assertLess(fit.call_count, previous_calls)
+
+    @threadpool_limits.wrap(limits=1)
+    def test_scaling_uses_training_rows_and_keeps_raw_thresholds(self):
+        X = np.repeat([10., 50., 100., 500.], 16)[:, None]
+        D = np.arange(len(X)) % 2
+        y = ((np.arange(len(X)) % 8) < np.where(X[:, 0] > 80, 7, 1)).astype(float)
+        val = X + 100
+        tree, labels = fit_mst_fixed(X, D, y, max_depth=1, min_leaf_size=2,
+                                     standardize_logistic=True)
+        np.testing.assert_allclose(tree.logistic_x, (X - X.mean()) / X.std())
+        np.testing.assert_array_equal(tree.x, X)
+        self.assertIn(tree.root.split_threshold, X[:, 0])
+        np.testing.assert_array_equal(labels, tree.assign(X))
+        with patch.object(tree.scaler, "transform", wraps=tree.scaler.transform) as transform:
+            score = tree.at_depth(1).validation_log_loss_sum(val, D, y)
+            self.assertTrue(np.isfinite(score))
+            transform.assert_called_once_with(val)
+        np.testing.assert_allclose(tree.scaler.mean_, X.mean(axis=0))

@@ -214,7 +214,7 @@ def evaluate_policy_ipw_net(
         treatment_cost: float = 0.0,
         reference_action: int = 0,
     ):
-    """IPW on net outcome: 1{D=a_i}/p_{a_i} · (y_i - c·𝟙[a_i≠ref])."""
+    """Gross IPW minus the known cost of each recommended action."""
     D_impl = np.asarray(D_impl).astype(int)
     y_impl = np.asarray(y_impl, dtype=float)
     seg_labels_impl = np.asarray(seg_labels_impl, dtype=int)
@@ -235,8 +235,7 @@ def evaluate_policy_ipw_net(
     a_i = action[seg_labels_impl].astype(int)
     p_a = e[a_i]
     indicator = (D_impl == a_i).astype(float)
-    net_y = y_impl - (np.where(a_i != ref, c, 0.0) if c > 0 else 0.0)
-    contrib = indicator / p_a * net_y
+    contrib = indicator / p_a * y_impl - c * (a_i != ref)
     value_mean = float(contrib.mean())
 
     return {
@@ -286,8 +285,7 @@ def evaluate_ipw_net_from_impl(
     e = _get_propensity_per_action(D, action_levels, propensities)
     p_a = e[a_i]
     indicator = (D == a_i).astype(float)
-    net_y = y - (np.where(a_i != ref, c, 0.0) if c > 0 else 0.0)
-    contrib = indicator / p_a * net_y
+    contrib = indicator / p_a * y - c * (a_i != ref)
     return {
         "value_mean": float(contrib.mean()),
         "value_sum": float(contrib.sum()),

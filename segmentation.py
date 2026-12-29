@@ -410,6 +410,9 @@ def select_dast_M_via_dams(
     treatment_cost: float = 0.0,
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
+    standardize_logistic: bool = False,
+    split_tie_break: str = "original",
+    fold_tie_stats: list | None = None,
 ):
     """
     Pick M by K-fold DAMS on the full pilot set.
@@ -461,13 +464,15 @@ def select_dast_M_via_dams(
             action_method=action_method,
             treatment_cost=treatment_cost,
             logistic_action_c=logistic_action_c,
+            standardize_logistic=standardize_logistic,
+            split_tie_break=split_tie_break,
         )
         for M in tree.iter_leaf_counts(M_candidates):
             leaves_by_M[M].append(len(tree.leaf_nodes))
 
             labels_train = tree.assign(X_tr)
             action_M = estimate_segment_policy(
-                X_tr,
+                tree.action_x,
                 y_tr,
                 D_tr,
                 labels_train,
@@ -487,6 +492,8 @@ def select_dast_M_via_dams(
                 treatment_cost=treatment_cost,
             )
             scores_by_M[M].append(float(score_fold))
+        if fold_tie_stats is not None:
+            fold_tie_stats.append(tree.tie_stats())
 
     for M in M_candidates:
         fold_scores = scores_by_M[M]
@@ -521,6 +528,8 @@ def fit_dast_pilot_tree_at_M(
     treatment_cost: float = 0.0,
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
+    standardize_logistic: bool = False,
+    split_tie_break: str = "original",
 ):
     tree = DASTree(
         x=X_pilot,
@@ -533,11 +542,13 @@ def fit_dast_pilot_tree_at_M(
         action_method=action_method,
         treatment_cost=treatment_cost,
         logistic_action_c=logistic_action_c,
+        standardize_logistic=standardize_logistic,
+        split_tie_break=split_tie_break,
     )
     tree.build(M)
     seg_labels_pilot = tree.assign(X_pilot)
     action_pilot = estimate_segment_policy(
-        X_pilot,
+        tree.action_x,
         y_pilot,
         D_pilot,
         seg_labels_pilot,
@@ -565,6 +576,7 @@ def run_dast_all_M_curves(
     treatment_cost: float = 0.0,
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
+    standardize_logistic: bool = False,
 ):
     """
     K-fold DAMS-select best_M, then fit one pilot tree per candidate M for OPE curves.
@@ -584,6 +596,7 @@ def run_dast_all_M_curves(
         n_folds=n_folds,
         cv_random_state=cv_random_state,
         treatment_cost=treatment_cost,
+        standardize_logistic=standardize_logistic,
         logistic_action_c=logistic_action_c,
     )
     pilot_by_M = {}
@@ -599,6 +612,7 @@ def run_dast_all_M_curves(
             value_type_dast,
             action_method,
             treatment_cost=treatment_cost,
+            standardize_logistic=standardize_logistic,
             logistic_action_c=logistic_action_c,
         )
         seg_labels_impl = tree.assign(X_impl)
@@ -625,7 +639,10 @@ def run_dast_dams(
     treatment_cost: float = 0.0,
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
+    standardize_logistic: bool = False,
+    split_tie_break: str = "original",
 ):
+    fold_tie_stats = []
     best_M, _, H_full = select_dast_M_via_dams(
         X_pilot,
         D_pilot,
@@ -640,6 +657,9 @@ def run_dast_dams(
         cv_random_state=cv_random_state,
         treatment_cost=treatment_cost,
         logistic_action_c=logistic_action_c,
+        standardize_logistic=standardize_logistic,
+        split_tie_break=split_tie_break,
+        fold_tie_stats=fold_tie_stats,
     )
     tree_final, seg_labels_pilot, action_full_pilot = fit_dast_pilot_tree_at_M(
         X_pilot,
@@ -653,7 +673,10 @@ def run_dast_dams(
         action_method,
         treatment_cost=treatment_cost,
         logistic_action_c=logistic_action_c,
+        standardize_logistic=standardize_logistic,
+        split_tie_break=split_tie_break,
     )
+    tree_final.dams_fold_tie_stats = fold_tie_stats
     return tree_final, seg_labels_pilot, best_M, action_full_pilot
 
 
@@ -665,7 +688,7 @@ def run_clr_segmentation(
     y_pilot,
     M_candidates,
     random_state,
-    *, full_fits=None,
+    *, full_fits=None, standardize_logistic=False,
 ):
     best_M = None
     best_score = np.inf
@@ -677,7 +700,8 @@ def run_clr_segmentation(
             n_segments=M,
             random_state=random_state,
         )
-        seg.fit(X_pilot, D_pilot, y_pilot, fit_classifier=full_fits is None, seeded=full_fits is not None)
+        seg.fit(X_pilot, D_pilot, y_pilot, fit_classifier=full_fits is None,
+                seeded=full_fits is not None, standardize_logistic=standardize_logistic)
         if full_fits is not None:
             full_fits[M] = seg
         bic = clr_bic_score(seg, X_pilot, D_pilot, y_pilot)
@@ -708,7 +732,7 @@ def run_clr_dams_segmentation(
     n_folds: int,
     cv_random_state: int = 0,
     treatment_cost: float = 0.0,
-    *, full_fits=None,
+    *, full_fits=None, standardize_logistic=False,
 ):
     print("\n" + "=" * 60)
     print("CLR_DAMS - selecting optimal K via K-fold DAMS")
@@ -741,9 +765,10 @@ def run_clr_dams_segmentation(
                 n_segments=M,
                 random_state=random_state,
             )
-            seg.fit(X_tr, D_tr, y_tr, seeded=full_fits is not None)
+            seg.fit(X_tr, D_tr, y_tr, seeded=full_fits is not None,
+                    standardize_logistic=standardize_logistic)
             action = estimate_segment_policy(
-                X_tr,
+                seg.logistic_features(X_tr) if action_method == "logistic" else X_tr,
                 y_tr,
                 D_tr,
                 seg.assign(X_tr),
@@ -781,7 +806,8 @@ def run_clr_dams_segmentation(
     final_seg = full_fits.get(best_M) if full_fits is not None else None
     if final_seg is None:
         final_seg = CLRSeg(n_segments=best_M, random_state=random_state)
-        final_seg.fit(X_pilot, D_pilot, y_pilot, seeded=full_fits is not None)
+        final_seg.fit(X_pilot, D_pilot, y_pilot, seeded=full_fits is not None,
+                      standardize_logistic=standardize_logistic)
     elif not hasattr(final_seg._core.clf, "classes_"):
         final_seg.fit_classifier(X_pilot)
     seg_labels_pilot = final_seg.assign(X_pilot)
@@ -800,10 +826,10 @@ def _mst_candidate_thresholds(X):
     return thresholds
 
 
-def fit_mst_fixed(X, D, y, *, max_depth, min_leaf_size):
+def fit_mst_fixed(X, D, y, *, max_depth, min_leaf_size, standardize_logistic=False):
     """Fit one MST with the chosen depth and leaf constraint."""
     tree = MSTree(X, y, D, _mst_candidate_thresholds(X), min_leaf_size,
-                  max_depth=max_depth, epsilon=0.0)
+                  max_depth=max_depth, epsilon=0.0, standardize_logistic=standardize_logistic)
     tree.build()
     for segment_id, leaf in enumerate(tree.leaf_nodes):
         leaf.segment_id = segment_id
@@ -822,6 +848,7 @@ def run_mst_dams(
     n_folds: int = 5,
     cv_random_state: int = 0,
     treatment_cost: float = 0.0,
+    standardize_logistic: bool = False,
 ):
     X_pilot, D_pilot, y_pilot, Gamma_pilot, fold_splits = _prepare_dams_kfold(
         X_pilot,
@@ -850,6 +877,7 @@ def run_mst_dams(
         Gamma_tr, Gamma_val = Gamma_pilot[tr_idx], Gamma_pilot[va_idx]
         full_tree = MSTree(
             X_tr, y_tr, D_tr, H_full, min_leaf_size, max_depth=max_depth,
+            standardize_logistic=standardize_logistic,
         )
         full_tree.build()
         for M, depth in depths.items():
@@ -857,7 +885,7 @@ def run_mst_dams(
             tree = full_tree.at_depth(depth)
             tree.prune_to_M(M)
             action_M = estimate_segment_policy(
-                X_tr, y_tr, D_tr, tree.assign(X_tr), method=action_method,
+                tree.logistic_x, y_tr, D_tr, tree.assign(X_tr), method=action_method,
                 Gamma=Gamma_tr, treatment_cost=treatment_cost,
             )
             scores[M].append(float(dams_score(
@@ -892,6 +920,7 @@ def run_mst_dams(
         min_leaf_size=min_leaf_size,
         max_depth=depths[best_M],
         epsilon=0.0,
+        standardize_logistic=standardize_logistic,
     )
     tree_final.build()
     tree_final.prune_to_M(best_M)

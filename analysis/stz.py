@@ -177,7 +177,7 @@ def STZ_basic_net(
     *,
     reference_action: int = REFERENCE_ACTION,
 ) -> float:
-    """STZ_basic on factual net outcome (y - c·𝟙[treat])."""
+    """Difference between matched net outcome means, in outcome units."""
     arrays = _impl_arrays(run, algo_dast, algo_comp)
     if arrays is None:
         return np.nan
@@ -187,7 +187,7 @@ def STZ_basic_net(
     v_comp = _factual_net_mean(y, a_comp, D, treatment_cost, reference_action)
     if not np.isfinite(v_dast) or not np.isfinite(v_comp):
         return np.nan
-    return percent_of_comparator(v_dast - v_comp, abs(v_comp))
+    return v_dast - v_comp
 
 
 def STZ_VR_net(
@@ -198,13 +198,13 @@ def STZ_VR_net(
     *,
     reference_action: int = REFERENCE_ACTION,
 ) -> float:
-    """Apply the same post-stratified comparison to logged net outcomes."""
+    """Post-stratified net outcome difference in outcome units."""
     arrays = _impl_arrays(run, algo_dast, algo_comp)
     if arrays is None:
         return np.nan
     D, y, a_dast, a_comp = arrays
     net_y = y - float(treatment_cost) * (D != reference_action)
-    return _stz_vr_advantage(D, net_y, a_dast, a_comp)
+    return _disagreement_delta(D, net_y, a_dast, a_comp)
 
 
 def _impl_action_array(run: dict, algo: str):

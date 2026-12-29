@@ -9,18 +9,38 @@ import run_sims as sims
 
 
 class GroupSchedulerTests(unittest.TestCase):
-    def test_baselines_share_groups_with_their_dams_variants(self):
+    def test_mst_runs_independently_of_dams(self):
         names = [
             "mst-dams", "mst", "kmeans", "kmeans-dams", "dast-dr-action",
             "gmm", "gmm-dams", "clr", "clr-dams", "policytree",
         ]
         algorithms = [sims.DAMS_CLI_ALIASES.get(name, name) for name in names]
         self.assertEqual(sims._algorithm_groups(algorithms), [
-            ["mst-dams", "mst"], ["kmeans", "kmeans_dams"], ["dast-dr-action"],
+            ["mst-dams"], ["mst"], ["kmeans", "kmeans_dams"], ["dast-dr-action"],
             ["gmm", "gmm_dams"], ["clr", "clr_dams"], ["policytree"],
         ])
         self.assertEqual(sims._algorithm_groups(["mst-dams", "kmeans_dams"]),
                          [["mst-dams"], ["kmeans_dams"]])
+
+    def test_upgrade_unused_mst_preserves_other_parts(self):
+        algorithms = ["mst-dams", "mst", "policytree"]
+        with TemporaryDirectory() as directory, patch.object(sims, "ALGO_LIST", algorithms):
+            output = Path(directory) / "sample.pkl"
+            cache = output.parent / ".sample.old.groups"
+            cache.mkdir()
+            (cache / "1.1.part").touch()
+            saved = dict(N_sim=2, dataset="lazada", group_cache_id="old",
+                         algorithm_groups=[["mst-dams", "mst"], ["policytree"]])
+            sims._pkl_dump(output, {"params": saved, "results": []})
+            expected = dict(saved, algorithm_groups=sims._algorithm_groups(algorithms),
+                            mst_standardize_logistic=True, mst_fixed_config={"max_depth": 2})
+            data, _ = sims._load_experiment_checkpoint(str(output), expected.copy())
+            self.assertEqual(data["params"]["algorithm_groups"],
+                             [["mst-dams"], ["policytree"], ["mst"]])
+            self.assertTrue((cache / "1.1.part").exists())
+            (cache / "1.0.part").touch()
+            with self.assertRaisesRegex(ValueError, "Cannot mix"):
+                sims._load_experiment_checkpoint(str(output), expected.copy())
 
     def test_resume_keeps_saved_group_indices(self):
         algorithms = ["kmeans", "kmeans_dams", "policytree"]

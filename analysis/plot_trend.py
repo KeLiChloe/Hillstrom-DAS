@@ -120,6 +120,9 @@ STZ_VARIANTS = (
     ("stz", STZ_basic),
     ("stz_vr", STZ_VR),
 )
+NET_GAP_LABEL = "DAS net value gain per user"
+NET_GAP_SUFFIX = "_net_gain_per_user"
+
 STZ_NET_VARIANTS = (
     ("stz", STZ_basic_net),
     ("stz_vr", STZ_VR_net),
@@ -931,14 +934,14 @@ def compute_net_ope_value(
     return float("nan")
 
 
-def compute_net_lift_records(
+def compute_net_gain_records(
     results_list: list[dict],
     baselines: list[str],
     eval_method: str,
     treatment_cost: float,
     das_algo: str = DAST_ALGO,
 ) -> pd.DataFrame:
-    """Per-run net-OPE lift records (offline from gross dm + *_stz.pkl)."""
+    """Per-run DAS net value gain per user, computed offline."""
     records = []
     for i, run in enumerate(results_list):
         vt = compute_net_ope_value(run, das_algo, eval_method, treatment_cost)
@@ -948,7 +951,7 @@ def compute_net_lift_records(
             vb = compute_net_ope_value(run, b, eval_method, treatment_cost)
             if not np.isfinite(vb):
                 continue
-            lift = das_improvement_ratio(vt, vb)
+            lift = vt - vb
             if not np.isfinite(lift):
                 continue
             records.append(
@@ -978,7 +981,7 @@ def summarize_net_ope_by_sweep(
     parts: list[pd.DataFrame] = []
     for exp in experiments:
         cost = float(exp["params"]["treatment_cost"])
-        df = compute_net_lift_records(
+        df = compute_net_gain_records(
             exp["results"],
             baselines,
             eval_method,
@@ -1354,12 +1357,19 @@ _CSV_NAMES = {
 }
 
 
+_NET_CSV_NAMES = {
+    "Mean": "mean_net_gain_per_user", "CI": "ci_half_width_net_gain_per_user",
+    "CI_low": "ci_lower_net_gain_per_user", "CI_high": "ci_upper_net_gain_per_user",
+}
+
+
 def read_plot_csv(path):
     """Read both the readable archive schema and legacy plot CSVs."""
     frame = pd.read_csv(path, float_precision="round_trip")
     if "evaluation_method" not in frame:
         return frame
-    frame = frame.rename(columns={v: k for k, v in _CSV_NAMES.items()})
+    column_names = {v: k for names in (_CSV_NAMES, _NET_CSV_NAMES) for k, v in names.items()}
+    frame = frame.rename(columns=column_names)
     kind = str(frame["sweep_kind"].iloc[0])
     frame["x_value"] = frame[kind]
     if kind == "treatment_cost":
@@ -1371,10 +1381,11 @@ def read_plot_csv(path):
     return frame
 
 
-def _readable_plot_data(frame):
+def _readable_plot_data(frame, *, net_gap=False):
     """Use explicit names and actual customer counts instead of axis scaling."""
     kind = str(frame["sweep_kind"].iloc[0])
-    output = frame.rename(columns=_CSV_NAMES).copy()
+    names = _CSV_NAMES | (_NET_CSV_NAMES if net_gap else {})
+    output = frame.rename(columns=names).copy()
     output[kind] = frame["x_value"].round(12)
     dimensions = [kind]
     if kind != "treatment_cost":
@@ -1386,13 +1397,13 @@ def _readable_plot_data(frame):
                          ("comparator", "comparator_label", "algorithm", "algorithm_label")
                          if name in output]
     columns = (["evaluation_method"] + algorithm_columns + dimensions
-               + ["mean_pct", "ci_half_width_pct", "ci_lower_pct", "ci_upper_pct",
-                  "n_simulations", "sweep_parameter", "fixed_pilot_frac", "dataset",
+               + [names[key] for key in ("Mean", "CI", "CI_low", "CI_high")]
+               + ["n_simulations", "sweep_parameter", "fixed_pilot_frac", "dataset",
                   "plot_title", "figure_stem"])
     return output[columns]
 
 
-def _save_plot_csv(stats_df, fig_dir, out_stem, sweep, title, n_sims, metric):
+def _save_plot_csv(stats_df, fig_dir, out_stem, sweep, title, n_sims, metric, *, net_gap=False):
     """Keep all figures' readable plotted summaries in one CSV per directory."""
     fig_dir.mkdir(parents=True, exist_ok=True)
     summary = stats_df.copy()
@@ -1409,8 +1420,10 @@ def _save_plot_csv(stats_df, fig_dir, out_stem, sweep, title, n_sims, metric):
     if path.exists():
         previous = read_plot_csv(path)
         previous = previous.loc[previous["figure_stem"] != out_stem]
+        if net_gap:
+            previous = previous.loc[previous["metric"].str.endswith(NET_GAP_SUFFIX, na=False)]
         summary = pd.concat([previous, summary], ignore_index=True)
-    summary = _readable_plot_data(summary)
+    summary = _readable_plot_data(summary, net_gap=net_gap)
     temporary = path.with_suffix(".csv.tmp")
     # Python's shortest float representation preserves precision without padded tails.
     summary.to_csv(temporary, index=False, float_format=lambda value: str(value))
@@ -2068,7 +2081,7 @@ def plot_evaluation_panels(
 
     labels = ordered_labels(list(legend_handles))
     fig.suptitle(plot_title, fontsize=24, fontweight="bold")
-    fig.supylabel("DAS improvement ratio (%)", fontsize=19, fontweight="bold",
+    fig.supylabel(NET_GAP_LABEL if net else "DAS improvement ratio (%)", fontsize=19, fontweight="bold",
                   x=0.035 if large_legend else 0.012)
     legend_cols = max(1, (len(labels) + 2) // 3) if large_legend else 5
     legend = fig.legend(
@@ -2173,7 +2186,9 @@ def _run_improvement_plots(
                 eval_method=ev,
             )
         else:
-            _save_plot_csv(stats_df, fig_dir, out_stem, sweep, plot_title, n_sims, ev)
+            metric = file_ev + NET_GAP_SUFFIX if offline_net else ev
+            _save_plot_csv(stats_df, fig_dir, out_stem, sweep, plot_title, n_sims,
+                           metric, net_gap=offline_net)
         summaries[ev] = stats_df
     return summaries
 
@@ -2233,7 +2248,9 @@ def _run_advantage_plots(
                 eval_method=stz_key,
             )
         else:
-            _save_plot_csv(stz_df, fig_dir, out_stem, sweep, plot_title, n_sims, stz_key)
+            metric = stz_key + NET_GAP_SUFFIX if net_stz else stz_key
+            _save_plot_csv(stz_df, fig_dir, out_stem, sweep, plot_title, n_sims,
+                           metric, net_gap=net_stz)
         summaries[stz_key] = stz_df
     return summaries
 

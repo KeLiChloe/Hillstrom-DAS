@@ -3,6 +3,7 @@
 import copy
 
 import numpy as np
+from sklearn.preprocessing import StandardScaler
 
 from segmentation_fit import fit_node_logistic, node_impurity, per_sample_loss
 
@@ -131,6 +132,7 @@ class MSTree:
         min_leaf_size: int,
         max_depth: int,
         epsilon: float = 0.0,
+        *, standardize_logistic: bool = False,
     ):
         """
         x : (N, d)
@@ -138,7 +140,11 @@ class MSTree:
         D : (N,), 整数编码 0,1,...,K-1（多 action 友好）
         candidate_thresholds: dict[int -> 1D array] 或 list，和 DAST 一致
         """
+        # Keep thresholds, assignment and pruning in the original feature space.
+        # Fit once per training fold (or final pilot), never on validation rows.
         self.x = x
+        self.scaler = StandardScaler().fit(x) if standardize_logistic else None
+        self.logistic_x = self.scaler.transform(x) if self.scaler is not None else x
         self.y = y
         self.D = D.astype(int)
         self.H = candidate_thresholds
@@ -268,6 +274,7 @@ class MSTree:
     def validation_log_loss_sum(self, X, D, y) -> float:
         """Score held-out observations using logistic models fitted in training leaves."""
         labels = self.assign(X)
+        X_logistic = self.scaler.transform(X) if self.scaler is not None else X
         probabilities = np.full(len(y), 0.5)
         for leaf in self.leaf_nodes:
             mask = labels == leaf.segment_id
@@ -276,8 +283,8 @@ class MSTree:
             if not np.any(mask) or np.unique(y_train).size < 2:
                 # The split criterion also uses the loss at p=0.5 for pure leaves.
                 continue
-            train_design = _build_design_matrix(self.x[train], self.D[train], self.actions)
-            val_design = _build_design_matrix(X[mask], D[mask], self.actions)
+            train_design = _build_design_matrix(self.logistic_x[train], self.D[train], self.actions)
+            val_design = _build_design_matrix(X_logistic[mask], D[mask], self.actions)
             try:
                 model = fit_node_logistic(train_design, y_train)
                 probabilities[mask] = model.predict_proba(val_design)[:, 1]
@@ -293,7 +300,7 @@ class MSTree:
         node = MSTNode(indices=indices, depth=depth)
 
         node.value = value if value is not None else -compute_residual_value(
-            self.x, self.y, self.D, indices, actions=self.actions,
+            self.logistic_x, self.y, self.D, indices, actions=self.actions,
         )
 
         if depth == self.max_depth:
@@ -322,8 +329,8 @@ class MSTree:
                 losses = split_losses.get(key) if split_losses is not None else None
                 if losses is None:
                     losses = (
-                        compute_residual_value(self.x, self.y, self.D, left_idx, actions=self.actions),
-                        compute_residual_value(self.x, self.y, self.D, right_idx, actions=self.actions),
+                        compute_residual_value(self.logistic_x, self.y, self.D, left_idx, actions=self.actions),
+                        compute_residual_value(self.logistic_x, self.y, self.D, right_idx, actions=self.actions),
                     )
                     if split_losses is not None:
                         split_losses[key] = losses

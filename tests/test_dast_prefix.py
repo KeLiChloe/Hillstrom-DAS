@@ -14,6 +14,20 @@ class ReferenceTree(DASTree):
 
 
 class PrefixTests(unittest.TestCase):
+    def test_positive_zero_and_negative_gains_are_allowed(self):
+        x = np.arange(4, dtype=float)[:, None]
+        d = np.array([0, 1, 0, 1])
+        y = np.array([1., 0., 0., 1.])
+        # DiM selects arm 0 at the root and left, arm 1 on the right.
+        for cls, right_value in product((DASTree, ReferenceTree), (0., 1., 2.)):
+            gamma = np.tile([1., right_value], (4, 1))
+            args = (x, y, d, gamma, {0: [1.5]}, 1, "dr", "diff_in_means")
+            tree = cls(*args)
+            tree.build(2)
+            self.assertEqual(len(tree.leaf_nodes), 2)
+            counts = [len(tree.leaf_nodes) for _ in tree.iter_leaf_counts([1, 2])]
+            self.assertEqual(counts, [1, 2])
+
     def compare_trees(self, *args):
         fast, ref = DASTree(*args), ReferenceTree(*args)
         targets = [5, 1, 2, 3, 5]

@@ -10,7 +10,7 @@ Two figures:
   (B) mean_rank_by_sample_size — average ranks over eval methods; x = sample size
 
 Saves a PDF for each heatmap and a shared rank_data.csv. Conversion and visit
-sweeps also get a heatmap with the absolute rate and rank in each cell.
+sweeps also get a table with the absolute rate and rank in each cell.
 """
 
 from __future__ import annotations
@@ -269,21 +269,27 @@ def _plot_outcome_rank_grid(panels, points, labels, xlabel, title, output, *,
                 ranks_by_algo.setdefault(algo, []).append(rank)
     if not ranks_by_algo:
         return
-    algos = sorted(ranks_by_algo, key=lambda algo: (np.mean(ranks_by_algo[algo]), algo_display(algo)))
+    if single_panel and output.name == "estimated_conversion_rank.pdf" and "dr" in points:
+        aipw_scores = ranked_panels[""].get("dr", {})
+        algos = sorted(ranks_by_algo,
+                       key=lambda algo: (-aipw_scores.get(algo, (-np.inf,))[0], algo_display(algo)))
+    else:
+        algos = sorted(ranks_by_algo,
+                       key=lambda algo: (np.mean(ranks_by_algo[algo]), algo_display(algo)))
     configure_style()
     layout = (1, 1) if single_panel else ((len(panel_titles) + 1) // 2, 2)
     if single_panel:
         width = max(6.5, 1.3 * len(points) + 3)
-        height = max(5, 0.37 * len(algos) + 1.6)
+        height = max(5, 0.44 * len(algos) + 1.6)
     else:
         width = max(9, 1.65 * len(points) + 4)
-        height = layout[0] * max(2.5, 0.315 * len(algos) + 1.2)
+        height = layout[0] * max(2.5, 0.44 * len(algos) + 1.2)
     fig, axes = plt.subplots(
         *layout, figsize=(width, height), squeeze=False,
         layout="constrained",
     )
     _draw_rank_heading(fig, title)
-    cmap = plt.get_cmap("RdYlGn_r")
+    das_rows = {i for i, algo in enumerate(algos) if algo == DAST_KEY or algo.startswith("dast-")}
     panel_titles = {"": ""} if single_panel else panel_titles
     for ax, (method, title) in zip(axes.flat, panel_titles.items()):
         ax.set_title(title, fontweight="bold")
@@ -291,25 +297,29 @@ def _plot_outcome_rank_grid(panels, points, labels, xlabel, title, output, *,
             ax.text(0.5, 0.5, "No data", transform=ax.transAxes, ha="center", va="center")
             ax.set_axis_off()
             continue
-        rank_matrix = np.full((len(algos), len(points)), np.nan)
-        for col, point in enumerate(points):
-            scores = ranked_panels[method].get(point, {})
-            for row, algo in enumerate(algos):
+        ax.set(xlim=(-.5, len(points) - .5), ylim=(len(algos) - .5, -.5))
+        for row, algo in enumerate(algos):
+            is_das = row in das_rows
+            background = "#FFF1DE" if is_das else ("#F2F5F8" if row % 2 == 0 else "white")
+            ax.axhspan(row - .5, row + .5, facecolor=background, edgecolor="none")
+            for col, point in enumerate(points):
+                scores = ranked_panels[method].get(point, {})
                 if algo not in scores:
                     continue
                 rate, rank = scores[algo]
-                rank_matrix[row, col] = rank
-                color = cmap((rank - 1) / max(1, len(algos) - 1))
-                luminance = np.dot(color[:3], (0.299, 0.587, 0.114))
                 ax.text(col, row, f"{rate:.4f}%\n#{rank:g}", ha="center", va="center",
-                        fontsize=8, color="black" if luminance >= 0.55 else "white")
-        ax.imshow(rank_matrix, aspect="auto", cmap=cmap, vmin=1, vmax=max(2, len(algos)))
+                        fontsize=12, linespacing=1.0, color="#974500" if is_das else "#233445",
+                        fontweight="bold" if is_das else "normal")
+        for spine in ax.spines.values():
+            spine.set_color("#C8D3DB")
         ax.set_xticks(np.arange(len(points)), labels)
+        ax.tick_params(axis="x", labelsize=15, pad=6)
         ax.set_yticks(np.arange(len(algos)), [algo_display(algo) for algo in algos])
-        for label, algo in zip(ax.get_yticklabels(), algos):
-            if algo == DAST_KEY:
-                label.set_fontweight("bold")
-        ax.set_xlabel(xlabel)
+        for row in das_rows:
+            label = ax.get_yticklabels()[row]
+            label.set_fontweight("bold")
+            label.set_color("#974500")
+        ax.set_xlabel(xlabel, fontsize=17, labelpad=8)
         ax.grid(False, which="both", axis="both")
     for ax in list(axes.flat)[len(panel_titles):]:
         ax.set_visible(False)

@@ -3,12 +3,12 @@ set -euo pipefail
 
 # Percentages use the experiment pool (Hillstrom 51,200, Criteo 1,258,164, Lazada 145,336).
 EXP_ROOT="${EXP_ROOT:-exp_dec_final}"
-DEFAULT_DATASET=lazada  # hillstrom, criteo or lazada
-DEFAULT_TARGET=response  # conversion or visit. Lazada defaults to response.
+DEFAULT_DATASET=criteo  # hillstrom, criteo or lazada
+DEFAULT_TARGET=conversion  # conversion or visit. Lazada defaults to response.
 CRITEO_SAMPLE_PCTS=(5 10 15 20)
 HILLSTROM_SAMPLE_PCTS=(50 75 100 all)  # all includes the 12,800 tuning rows
 LAZADA_SAMPLE_PCTS=(25 50 75 100)
-MU_MODEL_TYPE="${MU_MODEL_TYPE:-xgboost_reg}" 
+MU_MODEL_TYPE="${MU_MODEL_TYPE:-lightgbm_clf}" # e.g. lightgbm_reg, xgboost, logistic
 N_SIM="${N_SIM:-50}"
 MAX_JOBS="${MAX_JOBS:-4}"      # Sample sizes in parallel.
 ALGO_JOBS="${ALGO_JOBS:-10}"    # Total concurrent tasks per sample size.
@@ -20,22 +20,22 @@ SEED_SEQUENCE="${SEED_SEQUENCE:-1088}"
 N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
 MU_CROSSFIT_FOLDS="${MU_CROSSFIT_FOLDS:-}"
 ALGORITHMS=(
-    # DAS variants run separately. Each baseline shares a group with its DAMS variant.
+    # DAS variants run separately. MST and MST-DAMS also run in separate groups.
     dast-logistic-action
     dast-dim-action
     dast-dr-action
     
-    mst-dams
+    # mst-dams
     mst
 
     kmeans
-    kmeans-dams
+    # kmeans-dams
 
     gmm
-    gmm-dams
+    # gmm-dams
 
     clr
-    clr-dams
+    # clr-dams
 
     policytree
 
@@ -48,10 +48,25 @@ ALGORITHMS=(
     uniform
 )
 seed_dir=""
+comparison=false
+report_only=false
+split_tie_break=""
 gmm_covariance_arg=()
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 while (( $# > 0 )); do
     case "$1" in
+        --dast-comparison|--dast-report)
+            comparison=true
+            if [[ "$1" == --dast-report ]]; then report_only=true; fi
+            shift
+            continue
+            ;;
+        --split-tie-break)
+            case "${2:-}" in
+                original|wss) split_tie_break="$2" ;;
+                *) echo '[ERROR] --split-tie-break requires original or wss.' >&2; exit 2 ;;
+            esac
+            ;;
         --reuse-seeds-dir)
             if [[ -z "${2:-}" || "$2" == --* || -n "$seed_dir" ]]; then
                 echo '[ERROR] --reuse-seeds-dir requires one directory.' >&2
@@ -67,7 +82,7 @@ while (( $# > 0 )); do
             gmm_covariance_arg=(--gmm-covariance-type "$2")
             ;;
         *)
-            echo "Usage: bash scripts/run_sample_frac.sh [--reuse-seeds-dir DIR] [--gmm-covariance-type full|diag]" >&2
+            echo "Usage: bash scripts/run_sample_frac.sh [--reuse-seeds-dir DIR] [--gmm-covariance-type full|diag] [--split-tie-break original|wss]" >&2
             exit 2
             ;;
     esac
@@ -145,6 +160,19 @@ if [[ -n "$MU_CROSSFIT_FOLDS" ]]; then
     output_dir+="_mu_crossfit_${MU_CROSSFIT_FOLDS}"
 fi
 output_dir+="/$sweep_dir"
+if $comparison; then
+    ALGORITHMS=(dast-logistic-action dast-dim-action dast-dr-action)
+    seed_dir="${seed_dir:-$output_dir}"
+    split_tie_break="${split_tie_break:-wss}"
+fi
+split_tie_break="${split_tie_break:-original}"
+if $comparison || [[ "$split_tie_break" == wss ]]; then
+    comparison_suffix="$split_tie_break"
+    if [[ "$split_tie_break" == wss ]]; then
+        comparison_suffix=wss_tol
+    fi
+    output_dir="${COMPARISON_ROOT:-${EXP_ROOT%/}_${comparison_suffix}}/${output_dir#"$EXP_ROOT"/}"
+fi
 
 if [[ -n "$seed_dir" && ! -d "$seed_dir" ]]; then
     echo "[ERROR] Seed directory not found: $seed_dir" >&2
@@ -175,6 +203,7 @@ common_args=(
     --group-jobs "$GROUP_JOBS"
     --r-group-jobs "$R_GROUP_JOBS"
     "${gmm_covariance_arg[@]}"
+    --split-tie-break "$split_tie_break"
     --algo_list "${ALGORITHMS[@]}"
 )
 if [[ -n "$MU_CROSSFIT_FOLDS" ]]; then
@@ -198,6 +227,7 @@ echo "[INFO] sample percentages: ${sample_pcts[*]} ($N_SIM runs per size)"
 echo "[INFO] parallel sample sizes: $MAX_JOBS | tasks per size: $ALGO_JOBS | per group: $GROUP_JOBS | R group cap: $R_GROUP_JOBS"
 echo "[INFO] seeds: ${seed_dir:-sequence $SEED_SEQUENCE}"
 echo "[INFO] output: $output_dir"
+echo "[INFO] DAST split tie-break: $split_tie_break"
 
 sample_fractions=()
 checkpoints=()
@@ -231,7 +261,7 @@ for sample_pct in "${sample_pcts[@]}"; do
         }')
     fi
     checkpoint="sample_frac_${sample_tag}.pkl"
-    check_output_pkls "$checkpoint"
+    if ! $report_only; then check_output_pkls "$checkpoint"; fi
     if [[ "$seen_checkpoints" == *" $checkpoint "* ]]; then
         echo "[ERROR] Multiple sample percentages resolve to $checkpoint." >&2
         exit 2
@@ -245,6 +275,13 @@ for sample_pct in "${sample_pcts[@]}"; do
     fi
 done
 
+report_comparison() {
+    "$PYTHON_BIN" -m scripts.compare_dast_splits --split-tie-break "$split_tie_break" "$seed_dir" "$output_dir" "${checkpoints[@]}"
+}
+if $report_only; then
+    report_comparison
+    exit 0
+fi
 mkdir -p -- "$output_dir" "$repo_root/logs/sample_frac_locks"
 absolute_output_dir="$(cd "$output_dir" && pwd -P)"
 # Hold a lock per destination PKL across this launch so different tiers can share a directory.
@@ -286,6 +323,7 @@ if (( MAX_JOBS == 1 )); then
         sample_args "$index"
         "$PYTHON_BIN" -u run_sims.py "${run_args[@]}"
     done
+    if $comparison; then report_comparison; fi
     exit 0
 fi
 
@@ -333,4 +371,5 @@ done
 while (( running_count > 0 )); do
     wait_for_sample
 done
+if $comparison && (( failed == 0 )); then report_comparison; fi
 exit "$failed"

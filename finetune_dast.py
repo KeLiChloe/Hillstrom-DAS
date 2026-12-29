@@ -102,6 +102,7 @@ def _dast_fold(fold, data, X, D, y, args, M_candidates, value_type, L, c, *, pro
         action_method=args.action_method, n_folds=args.n_folds_dams,
         cv_random_state=args.seed + fold, treatment_cost=args.treatment_cost,
         logistic_action_c=c,
+        standardize_logistic=args.dataset == "lazada",
     )
     action = np.asarray(actions)[tree.assign(X[val])]
     return float(policy_values(gamma_val, action, args.treatment_cost).sum()), int(M)
@@ -241,6 +242,7 @@ def main():
         "dataset": args.dataset,
         "n_samples": len(y),
         "action_method": args.action_method,
+        "standardize_logistic": args.dataset == "lazada" and args.action_method == "logistic",
         "outer_folds": args.n_folds_dams,
         "target": args.target,
         "n_folds_dams": int(args.n_folds_dams),

@@ -5,7 +5,7 @@ DAST (Decision-Aware Segmentation Tree)
 
 Best-first tree growth: starting from a single root leaf, greedily expand
 the leaf whose best admissible split gives the largest DR-value gain, until
-exactly M leaves are reached or no positive-gain split exists.
+M leaves are reached or no admissible split exists.
 
 - 输入：X, y, D, Gamma
 - Gamma: doubly robust score matrix, shape (N, K), 第 a 列对应 action a ∈ {0,...,K-1}
@@ -15,6 +15,7 @@ exactly M leaves are reached or no positive-gain split exists.
 import copy
 import warnings
 import numpy as np
+from sklearn.preprocessing import StandardScaler
 from dast_prefix import SplitStats, variance_finalists
 from estimation import DEFAULT_LOGISTIC_ACTION_C, _action_for_subset, gamma_with_action_cost
 
@@ -36,6 +37,8 @@ class DASTNode:
 
         # segment id assigned after build
         self.segment_id = None
+        self.best_candidate_count = 0
+        self.best_wss = None
 
 
 class DASTree:
@@ -60,6 +63,8 @@ class DASTree:
         treatment_cost: float = 0.0,
         *,
         logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
+        split_tie_break: str = "original",
+        standardize_logistic: bool = False,
     ):
         """
         Parameters
@@ -79,6 +84,9 @@ class DASTree:
             action for each node (decoupled from value evaluation)
         """
         self.x = x
+        # Only the action model sees scaled covariates. Cuts and WSS use self.x.
+        self.action_x = (StandardScaler().fit_transform(x)
+                         if standardize_logistic and action_method == "logistic" else x)
         self.y = y
         self.D = D.astype(int)
         self.gamma = gamma
@@ -87,6 +95,9 @@ class DASTree:
         self.value_type_dast = value_type_dast
         self.action_method = action_method
         self.logistic_action_c = logistic_action_c
+        if split_tie_break not in ("original", "wss"):
+            raise ValueError(f"Unknown split tie-break: {split_tie_break}")
+        self.split_tie_break = split_tie_break
         self.treatment_cost = float(treatment_cost)
 
         self.actions = np.unique(self.D)
@@ -112,8 +123,7 @@ class DASTree:
         Starting from a single root leaf, greedily expand the leaf whose
         best admissible split gives the largest DR-value gain, until
         exactly M leaves are reached or no admissible split exists
-        (min_leaf_size constraint). Non-positive-gain splits are allowed
-        in order to reach the target M.
+        (min_leaf_size constraint). Positive, zero and negative gains are allowed.
 
         Parameters
         ----------
@@ -152,31 +162,52 @@ class DASTree:
             self._bins = None
 
     def _reset_tree(self):
+        self._searched_ties = []
+        self._applied_ties = []
+        self._leaf_ties = []
         self._bins = {}
         self.root = DASTNode(np.arange(self.x.shape[0]), depth=0)
         self.leaf_nodes = [self.root]
 
+    def tie_stats(self):
+        """One event per leaf with multiple best cuts, never per cache read."""
+        def summarize(events):
+            return {
+                "tie_count": len(events),
+                "candidate_counts": [count for count, _ in events],
+                "zero_gain_tie_count": sum(abs(gain) <= 1e-9 for _, gain in events),
+            }
+        return {
+            "n_leaves": len(self.leaf_nodes),
+            "searched": summarize(self._searched_ties),
+            "applied": summarize(self._applied_ties),
+            "across_leaves": {
+                "multi_candidate_steps": len(self._leaf_ties),
+                "exact": summarize([(e, gain) for e, _, gain, _ in self._leaf_ties if e > 1]),
+                "within_1e_9": summarize([(n, gain) for _, n, gain, _ in self._leaf_ties if n > 1]),
+                "first_wss_disagreements": sum(d for _, _, _, d in self._leaf_ties),
+            },
+        }
+
     def _grow_to(self, M: int, split_cache: dict) -> bool:
         while len(self.leaf_nodes) < M:
-            best_global_gain = -np.inf
-            best_leaf = None
-            best_split = None  # (feature, threshold, left_idx, right_idx)
+            candidates = []
 
             for leaf in self.leaf_nodes:
                 # The leaf's training rows and candidate thresholds are fixed
                 # until the leaf is split. Cache failed searches as well.
                 if leaf not in split_cache:
                     split, gain, leaf.value = self._find_best_split(leaf)
+                    if leaf.best_candidate_count > 1:
+                        self._searched_ties.append((leaf.best_candidate_count, float(gain)))
                     split_cache[leaf] = (split, gain)
                 split, gain = split_cache[leaf]
 
-                if gain > best_global_gain:
-                    best_global_gain = gain
-                    best_leaf = leaf
-                    best_split = split
+                if split is not None and gain > -np.inf:
+                    candidates.append((leaf, gain))
             
             # Hard stop: no admissible split exists anywhere in the tree
-            if best_leaf is None or best_split is None:
+            if not candidates:
                 warnings.warn(
                     f"DAST terminates early with {len(self.leaf_nodes)} leaves "
                     f"(target M={M}): no admissible split satisfies min_leaf_size constraints.",
@@ -184,8 +215,25 @@ class DASTree:
                 )
                 return False
 
+            best_global_gain = max(gain for _, gain in candidates)
+            exact = [leaf for leaf, gain in candidates if gain == best_global_gain]
+            near = [leaf for leaf, gain in candidates
+                    if gain == best_global_gain or best_global_gain - gain <= 1e-9]
+            best_leaf = exact[0]
+            if len(near) > 1 and self.split_tie_break == "wss":
+                # All contenders are compared against the same best gain.
+                for leaf in near:
+                    if leaf.best_wss is None:
+                        leaf.best_wss = self._wss_drop(*split_cache[leaf][0][2:])
+                best_leaf = max(near, key=lambda leaf: leaf.best_wss)
+            if len(candidates) > 1:
+                self._leaf_ties.append((len(exact), len(near), float(best_global_gain),
+                                        best_leaf is not exact[0]))
+            best_split, selected_gain = split_cache[best_leaf]
             # Apply the best split
             feat, thresh, left_idx, right_idx = best_split
+            if best_leaf.best_candidate_count > 1:
+                self._applied_ties.append((best_leaf.best_candidate_count, float(selected_gain)))
             left_node = DASTNode(left_idx, depth=best_leaf.depth + 1)
             right_node = DASTNode(right_idx, depth=best_leaf.depth + 1)
 
@@ -275,7 +323,7 @@ class DASTree:
             left, right = partition(candidate)
             return self._compute_node_value(left) + self._compute_node_value(right) - parent
 
-        # Preserve the sequential tolerance rule: a variance tie-break changes
+        # Preserve the sequential tolerance rule: a secondary tie-break changes
         # the chosen cut, but NOT the gain used to compare subsequent cuts.
         best = -np.inf
         ties = []
@@ -294,13 +342,14 @@ class DASTree:
         if not ties:
             return None, -np.inf, parent
 
-        finalists = variance_finalists(self.x, indices, ties, stats.bins)
+        node.best_candidate_count = len(ties)
+        finalists = variance_finalists(self.x, indices, ties, stats.bins, wss=self.split_tie_break == "wss")
 
-        def reduction(candidate):
-            return self._compute_variance_reduction(indices, *partition(candidate))
+        def secondary_score(candidate):
+            return self._tie_score(indices, *partition(candidate))
 
-        winner = finalists[0] if len(finalists) == 1 else max(finalists, key=reduction)
-        # Global best-first growth compares gains strictly (no tolerance).
+        winner = finalists[0] if len(finalists) == 1 else max(finalists, key=secondary_score)
+        # Recompute the gain used for cross-leaf comparisons.
         # Re-evaluate the gain in input order to preserve even last-bit ties.
         return (*winner, *partition(winner)), exact_gain(ties[0]), parent
 
@@ -318,7 +367,7 @@ class DASTree:
         best_j, best_t = None, None
         best_left = None
         best_right = None
-        best_var_reduction = -np.inf   # tie-breaker
+        best_score = -np.inf
 
         for j in range(self.x.shape[1]):
             for t in self.H[j]:
@@ -332,22 +381,21 @@ class DASTree:
                 V_left = self._compute_node_value(left_idx)
                 V_right = self._compute_node_value(right_idx)
                 gain = V_left + V_right - V_node
-
                 if gain > best_gain + 1e-9:
                     # Strictly better gain
                     best_gain = gain
                     best_j, best_t = j, t
                     best_left, best_right = left_idx, right_idx
-                    best_var_reduction = self._compute_variance_reduction(
-                        indices, left_idx, right_idx)
+                    node.best_candidate_count = 1
+                    best_score = self._tie_score(indices, left_idx, right_idx)
 
                 elif abs(gain - best_gain) <= 1e-9:
-                    # Tied gain: prefer larger covariate variance reduction
-                    var_red = self._compute_variance_reduction(indices, left_idx, right_idx)
-                    if var_red > best_var_reduction:
+                    node.best_candidate_count += 1
+                    score = self._tie_score(indices, left_idx, right_idx)
+                    if score > best_score:
                         best_j, best_t = j, t
                         best_left, best_right = left_idx, right_idx
-                        best_var_reduction = var_red
+                        best_score = score
 
         if best_j is None:
             return None, -np.inf, V_node
@@ -368,7 +416,7 @@ class DASTree:
         so grow-phase and post-grow segment policy share a single implementation.
         """
         return _action_for_subset(
-            self.x, self.y, self.D, self.gamma,
+            self.action_x, self.y, self.D, self.gamma,
             indices, self.action_method, self.actions,
             self.treatment_cost, logistic_action_c=self.logistic_action_c,
         )
@@ -420,7 +468,17 @@ class DASTree:
     # Variance utilities (tie-breaking)
     # ======================================================================
 
-    def _compute_variance_reduction(self, parent_idx, left_idx, right_idx) -> float:
+    def _wss_drop(self, left_idx, right_idx) -> float:
+        """Parent WSS minus child WSS, in the input covariate space."""
+        n_l, n_r = len(left_idx), len(right_idx)
+        delta = (self.x[left_idx].mean(axis=0, dtype=np.float64)
+                 - self.x[right_idx].mean(axis=0, dtype=np.float64))
+        return float((n_l * n_r / (n_l + n_r)) * (delta @ delta))
+
+    def _tie_score(self, parent_idx, left_idx, right_idx) -> float:
+        if self.split_tie_break == "wss":
+            return self._wss_drop(left_idx, right_idx)
+
         parent_var = self._compute_covariate_variance(parent_idx)
         left_var = self._compute_covariate_variance(left_idx)
         right_var = self._compute_covariate_variance(right_idx)

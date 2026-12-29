@@ -537,6 +537,7 @@ def run_single_all_M_experiment(
         n_folds=n_folds_dams,
         treatment_cost=treatment_cost,
         logistic_action_c=logistic_action_c,
+        standardize_logistic=dataset == "lazada",
     )
     sim_result["dast"]["best_M"] = int(best_M)
     sim_result["dast"]["n_leaves"] = len(pilot_by_M[best_M][1])
@@ -701,6 +702,7 @@ def run_multiple_all_M_experiments(
         "cohort_size": cohort_size(dataset, sample_frac),
         "value_type": value_type_dast,
         "experiment_type": "all_M",
+        "standardize_logistic": dataset == "lazada" and action_method == "logistic",
         "action_method": action_method,
         "logistic_action_c": logistic_action_c,
         "seed_sequence": seed_sequence,

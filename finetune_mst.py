@@ -35,7 +35,8 @@ def _mst_fold(fold, split, X, D, y, args, *, progress):
     for leaf in args.leaf_grid:
         if progress is not None:
             progress(done, f"第 {fold}/{args.n_folds_dams} 折 · 建树到 depth={max_depth} · 叶子下限 {leaf}")
-        full_tree = MSTree(X_tr, y_tr, D_tr, thresholds, min_leaf_size=leaf, max_depth=max_depth)
+        full_tree = MSTree(X_tr, y_tr, D_tr, thresholds, min_leaf_size=leaf, max_depth=max_depth,
+                           standardize_logistic=args.dataset == "lazada")
         full_tree.build(split_loss_cache=split_loss_cache)
         for depth in args.depth_grid:
             tree = full_tree.at_depth(depth)
@@ -102,7 +103,7 @@ def main():
         payload.setdefault("mst", {})[MST_TUNING_METRIC] = {
             **best, "metric": MST_TUNING_METRIC, "grid_results": results,
             "protocol": {"seed": args.seed, "outer_folds": args.n_folds_dams,
-                         "n_samples": len(y)},
+                         "n_samples": len(y), "standardize_logistic": args.dataset == "lazada"},
         }
     update(work, f"选中 depth={best['max_depth']} · 叶子下限 {best['min_leaf_size']}", complete=True)
     print(f"[finetune_mst] selected {best} → {path}")

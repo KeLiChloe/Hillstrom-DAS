@@ -122,14 +122,15 @@ class SplitStats:
                 yield threshold, totals[pos]
 
 
-def variance_finalists(x, indices, ties, bins):
+def variance_finalists(x, indices, ties, bins, *, wss=False):
     """Shortlist large gain ties using additive moments, preserving scan order.
 
     Many cuts prescribe the same action on both sides. Computing np.var for
     every such cut would reintroduce a full matrix scan per threshold. For a
     child of size m, the trace of its sample covariance is
     (sum ||z||² - ||sum z||² / m) / (m - 1), with z centered at the parent.
-    The caller compares close finalists using the original np.var calculation.
+    For WSS, use the child mean difference directly. The caller scores close
+    finalists again on their raw rows.
     """
     if len(ties) <= 8:
         return ties
@@ -159,12 +160,17 @@ def variance_finalists(x, indices, ties, bins):
         by_bin = np.zeros((feature.size, z.shape[1]))
         np.add.at(by_bin, ids, z)
         sums = by_bin.cumsum(axis=0)[cuts]
-        ss = np.bincount(ids.astype(np.intp), weights=squared, minlength=feature.size).cumsum()[cuts]
-        penalty = np.zeros(len(sizes))
-        for m, s, q in ((sizes, sums, ss), (n - sizes, total - sums, total_sq - ss)):
-            residual = q - np.einsum("ij,ij->i", s, s) / m
-            penalty += np.where(m > 1, residual * m / np.maximum(m - 1, 1), 0.)
-        penalties[start:end] = penalty
+        if wss:
+            other = n - sizes
+            delta = sums / sizes[:, None] - (total - sums) / other[:, None]
+            penalties[start:end] = -(sizes * other / n) * np.einsum("ij,ij->i", delta, delta)
+        else:
+            ss = np.bincount(ids.astype(np.intp), weights=squared, minlength=feature.size).cumsum()[cuts]
+            penalty = np.zeros(len(sizes))
+            for m, s, q in ((sizes, sums, ss), (n - sizes, total - sums, total_sq - ss)):
+                residual = q - np.einsum("ij,ij->i", s, s) / m
+                penalty += np.where(m > 1, residual * m / np.maximum(m - 1, 1), 0.)
+            penalties[start:end] = penalty
         start = end
     # Include near-equal reductions so roundoff cannot arbitrarily reorder ties.
     tolerance = 64 * np.finfo(float).eps * n * total_sq
