@@ -4,7 +4,7 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-INTERVAL=1800
+INTERVAL=18000
 EXPIRES="${EXPIRES:-2027-02-01}"
 
 if [[ ${1:-} == --dry-run ]]; then

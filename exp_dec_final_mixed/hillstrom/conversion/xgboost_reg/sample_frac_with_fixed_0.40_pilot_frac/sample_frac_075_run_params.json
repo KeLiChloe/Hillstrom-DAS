@@ -227,7 +227,8 @@
     297368,
     805178,
     114294,
-    399101
+    399101,
+    35511
   ],
   "split_tie_break": "mixed",
   "stz_path": "exp_dec_final_mixed/hillstrom/conversion/xgboost_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_075_stz.pkl",
