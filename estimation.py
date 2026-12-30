@@ -6,8 +6,6 @@ import numpy as np
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
 
-# Minimum observed outcomes of each class, per action within the segment.
-LOGISTIC_MIN_PER_ARM_CLASS = 5
 DEFAULT_LOGISTIC_ACTION_C = 1.0
 
 
@@ -94,6 +92,11 @@ def gamma_with_action_cost(
     return gamma - deduct
 
 
+def _logistic_design(X, D, K):
+    """Append one indicator per non-reference treatment."""
+    return np.hstack([X, (D[:, None] == np.arange(1, K)).astype(float)])
+
+
 def _fit_logistic_or_fallback(
     X_sub: np.ndarray,
     y_sub: np.ndarray,
@@ -101,29 +104,16 @@ def _fit_logistic_or_fallback(
     actions: np.ndarray,
     K: int,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
+    *, design=None,
 ):
-    """Fit a regularized binary model when each action has enough of both outcomes.
-
-    Return None to use observed action means when support or fit quality is insufficient.
-    """
-    n_sub = len(y_sub)
-    if not np.isin(y_sub, (0, 1)).all():
+    """Require both outcomes across the segment and observations for each action."""
+    if not np.isin(y_sub, (0, 1)).all() or not y_sub.any() or y_sub.all():
+        return None
+    if np.any(np.bincount(D_sub, minlength=K)[actions] == 0):
         return None
     y_int = y_sub.astype(int)
-    arm_sizes = np.bincount(D_sub, minlength=K)[actions]
-    events = np.bincount(D_sub[y_int == 1], minlength=K)[actions]
-    if (np.any(events < LOGISTIC_MIN_PER_ARM_CLASS)
-            or np.any(arm_sizes - events < LOGISTIC_MIN_PER_ARM_CLASS)):
-        return None
 
-    if K == 2:
-        D_dummy = (D_sub == 1).astype(float).reshape(-1, 1)
-    else:
-        D_dummy = np.zeros((n_sub, K - 1), dtype=float)
-        for j, a in enumerate(range(1, K)):
-            D_dummy[:, j] = (D_sub == a).astype(float)
-
-    XD = np.hstack([X_sub, D_dummy])
+    XD = _logistic_design(X_sub, D_sub, K) if design is None else design
     clf = LogisticRegression(max_iter=500, solver="lbfgs", C=logistic_action_c)
     try:
         with warnings.catch_warnings():
@@ -218,6 +208,7 @@ def _action_for_subset(
     treatment_cost: float = 0.0,
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
+    logistic_design=None,
 ) -> int:
     """
     Return the best action for the subset of samples selected by `indices`.
@@ -268,7 +259,10 @@ def _action_for_subset(
     elif method == "logistic":
         K = int(actions.max()) + 1
         X_sub = X[indices]
-        fit = _fit_logistic_or_fallback(X_sub, y_sub, D_sub, actions, K, logistic_action_c)
+        fit = _fit_logistic_or_fallback(
+            X_sub, y_sub, D_sub, actions, K, logistic_action_c,
+            design=None if logistic_design is None else logistic_design[indices],
+        )
         if fit is None:
             mean_by_action = {}
             for a in actions:

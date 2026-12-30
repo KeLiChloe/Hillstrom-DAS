@@ -1498,7 +1498,7 @@ def assert_consistent_experiment_meta(
             raise ValueError("Cannot combine different data partitions in one sweep.")
         if ref.get("data_split"):
             for key in ("mu_model_type", "mu_crossfit_folds", "dams_mu_protocol",
-                        "dams_inner_crossfit_folds", "ALGO_LIST"):
+                        "dams_inner_crossfit_folds", "standardize_clusters", "ALGO_LIST"):
                 if p.get(key) != ref.get(key):
                     raise ValueError(f"Inconsistent {key} in {exp['path'].name}; check the sweep folder.")
         if p.get("dataset") != dataset or p.get("target_col") != target_col:

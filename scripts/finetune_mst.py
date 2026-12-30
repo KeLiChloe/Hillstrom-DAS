@@ -15,7 +15,7 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 
 from cohort_split import split_metadata, validate_tuning_partition
-from data_utils import DATASET_LOADERS
+from data_utils import DATASET_LOADERS, mu_loader_options
 from experiment_progress import report
 from tuning_parallel import add_jobs_argument, run_folds
 from scripts.finetune_dast import _policy_splits
@@ -41,7 +41,7 @@ def _mst_fold(fold, split, X, D, y, args, *, progress):
         if progress is not None:
             progress(done, f"第 {fold}/{args.n_folds_dams} 折 · 建树到 depth={max_depth} · 叶子下限 {leaf}")
         full_tree = MSTree(X_tr, y_tr, D_tr, thresholds, min_leaf_size=leaf, max_depth=max_depth,
-                           standardize_logistic=args.dataset == "lazada")
+                           standardize_logistic=True)
         full_tree.build(split_loss_cache=split_loss_cache)
         for depth in args.depth_grid:
             tree = full_tree.at_depth(depth)
@@ -84,6 +84,7 @@ def main():
     update(0, "加载调参集")
     X, y, D = DATASET_LOADERS[args.dataset](
         sample_frac=1.0, seed=args.seed, target_col=args.target, tuning=True,
+        **mu_loader_options(args.dataset),
     )
     X, y, D = np.asarray(X), np.asarray(y, dtype=float), np.asarray(D, dtype=int)
     if not np.isin(y, [0, 1]).all():
@@ -108,7 +109,7 @@ def main():
         payload.setdefault("mst", {})[MST_TUNING_METRIC] = {
             **best, "metric": MST_TUNING_METRIC, "grid_results": results,
             "protocol": {"seed": args.seed, "outer_folds": args.n_folds_dams,
-                         "n_samples": len(y), "standardize_logistic": args.dataset == "lazada"},
+                         "n_samples": len(y), "standardize_logistic": True, "training_only_scaling": True},
         }
     update(work, f"选中 depth={best['max_depth']} · 叶子下限 {best['min_leaf_size']}", complete=True)
     print(f"[finetune_mst] selected {best} → {path}")

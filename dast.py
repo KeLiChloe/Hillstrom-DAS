@@ -17,7 +17,7 @@ import warnings
 import numpy as np
 from sklearn.preprocessing import StandardScaler
 from dast_prefix import SplitStats, variance_finalists
-from estimation import DEFAULT_LOGISTIC_ACTION_C, _action_for_subset, gamma_with_action_cost
+from estimation import DEFAULT_LOGISTIC_ACTION_C, _action_for_subset, _logistic_design, gamma_with_action_cost
 
 
 class DASTNode:
@@ -38,6 +38,8 @@ class DASTNode:
         # segment id assigned after build
         self.segment_id = None
         self.best_candidate_count = 0
+        self.action = None
+        self.split_actions = None
 
 
 class DASTree:
@@ -63,6 +65,7 @@ class DASTree:
         *,
         logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
         standardize_logistic: bool = False,
+        standardize_variance: bool = False,
     ):
         """
         Parameters
@@ -82,9 +85,11 @@ class DASTree:
             action for each node (decoupled from value evaluation)
         """
         self.x = x
-        # Only the action model sees scaled covariates. Cuts and WSS use self.x.
-        self.action_x = (StandardScaler().fit_transform(x)
-                         if standardize_logistic and action_method == "logistic" else x)
+        # Thresholds and assignment always use x. Fit once per training fold/tree.
+        scale_action = standardize_logistic and action_method == "logistic"
+        scaled = StandardScaler().fit_transform(x) if scale_action or standardize_variance else x
+        self.action_x = scaled if scale_action else x
+        self.variance_x = scaled if standardize_variance else x
         self.y = y
         self.D = D.astype(int)
         self.gamma = gamma
@@ -106,6 +111,7 @@ class DASTree:
         self.root: DASTNode | None = None
         self.leaf_nodes: list[DASTNode] = []
         self._bins = None
+        self._design = None
 
     # ======================================================================
     # Public API
@@ -137,6 +143,7 @@ class DASTree:
             self._finalize_leaves()
         finally:
             self._bins = None
+            self._design = None
 
     def iter_leaf_counts(self, candidates):
         """Grow one tree and yield each target in increasing order.
@@ -155,12 +162,15 @@ class DASTree:
                 yield M
         finally:
             self._bins = None
+            self._design = None
 
     def _reset_tree(self):
         self._searched_ties = []
         self._applied_ties = []
         self._leaf_ties = []
         self._bins = {}
+        if self.action_method == "logistic":
+            self._design = _logistic_design(self.action_x, self.D, self.K)
         self.root = DASTNode(np.arange(self.x.shape[0]), depth=0)
         self.leaf_nodes = [self.root]
 
@@ -224,6 +234,8 @@ class DASTree:
             left_node = DASTNode(left_idx, depth=best_leaf.depth + 1)
             right_node = DASTNode(right_idx, depth=best_leaf.depth + 1)
 
+            if best_leaf.split_actions is not None:
+                left_node.action, right_node.action = best_leaf.split_actions
             best_leaf.is_leaf = False
             best_leaf.segment_id = None
             best_leaf.split_feature = feat
@@ -238,12 +250,35 @@ class DASTree:
 
         return True
 
+    def _leaf_value(self, leaf):
+        if leaf.value is not None:
+            return leaf.value
+        if self.action_method == "logistic" and leaf.action is None:
+            leaf.action = self._get_node_action(leaf.indices)
+        return self._compute_node_value(leaf.indices, leaf.action)
+
+    def can_reuse_logistic_actions(self):
+        # The reference search may omit NaNs from both children, while assign()
+        # routes them right. Keep the original policy refit in that case.
+        return (self.action_method == "logistic"
+                and sum(len(leaf.indices) for leaf in self.leaf_nodes) == len(self.x)
+                and self.action_x.dtype == np.float64)
+
+    def logistic_leaf_actions(self):
+        """Return actions in current segment-ID order, even after a leaf is replaced."""
+        actions = np.empty(len(self.leaf_nodes), dtype=int)
+        for leaf in self.leaf_nodes:
+            if leaf.action is None:
+                raise RuntimeError("Logistic actions require a finalized Logistic tree.")
+            actions[leaf.segment_id] = leaf.action
+        return actions
+
     def _finalize_leaves(self):
         # The two newly-created leaves from the last split have value=None
         # (they were appended after the inner loop ran). Also handles M=1.
         for leaf in self.leaf_nodes:
             if leaf.value is None:
-                leaf.value = self._compute_node_value(leaf.indices)
+                leaf.value = self._leaf_value(leaf)
 
         # Assign segment IDs
         for seg_id, node in enumerate(self.leaf_nodes):
@@ -296,7 +331,7 @@ class DASTree:
                 or not all(np.isfinite(a[indices]).all() for a in (self.x, self.y, self.gamma))):
             return self._find_best_split_reference(node)
 
-        parent = node.value if node.value is not None else self._compute_node_value(indices)
+        parent = self._leaf_value(node)
         if len(indices) < 2 * self.K * self.min_leaf_size:
             return None, -np.inf, parent
         stats = SplitStats(self, indices, self._bins)
@@ -308,7 +343,9 @@ class DASTree:
 
         def exact_gain(candidate):
             left, right = partition(candidate)
-            return self._compute_node_value(left) + self._compute_node_value(right) - parent
+            a_left, a_right = stats.split_actions.get(candidate, (None, None))
+            return (self._compute_node_value(left, a_left)
+                    + self._compute_node_value(right, a_right) - parent)
 
         # Preserve the sequential tolerance rule: a secondary tie-break changes
         # the chosen cut, but NOT the gain used to compare subsequent cuts.
@@ -330,7 +367,7 @@ class DASTree:
             return None, -np.inf, parent
 
         node.best_candidate_count = len(ties)
-        finalists = variance_finalists(self.x, indices, ties, stats.bins)
+        finalists = variance_finalists(self.variance_x, indices, ties, stats.bins)
 
         def secondary_score(candidate):
             return self._tie_score(indices, *partition(candidate))
@@ -338,6 +375,8 @@ class DASTree:
         winner = finalists[0] if len(finalists) == 1 else max(finalists, key=secondary_score)
         # Recompute the gain used for cross-leaf comparisons.
         # Re-evaluate the gain in input order to preserve even last-bit ties.
+        # The variance winner can differ from the cut used for gain comparisons.
+        node.split_actions = stats.split_actions.get(winner)
         return (*winner, *partition(winner)), exact_gain(ties[0]), parent
 
     def _find_best_split_reference(self, node: DASTNode):
@@ -345,10 +384,7 @@ class DASTree:
         indices = node.indices
 
         # Reuse cached value if available (avoids redundant computation)
-        if node.value is not None:
-            V_node = node.value
-        else:
-            V_node = self._compute_node_value(indices)
+        V_node = self._leaf_value(node)
 
         best_gain = -np.inf
         best_j, best_t = None, None
@@ -406,13 +442,14 @@ class DASTree:
             self.action_x, self.y, self.D, self.gamma,
             indices, self.action_method, self.actions,
             self.treatment_cost, logistic_action_c=self.logistic_action_c,
+            logistic_design=self._design,
         )
 
     # ======================================================================
     # Node value computation  (step 2 — given the chosen action)
     # ======================================================================
 
-    def _compute_node_value(self, indices: np.ndarray) -> float:
+    def _compute_node_value(self, indices: np.ndarray, action=None) -> float:
         """
         ComputeNodeValue(L):
 
@@ -429,7 +466,7 @@ class DASTree:
         if len(indices) == 0:
             return 0.0
 
-        best_a = self._get_node_action(indices)
+        best_a = self._get_node_action(indices) if action is None else action
 
         y_L = self.y[indices]
         D_L = self.D[indices]
@@ -471,7 +508,7 @@ class DASTree:
     def _compute_covariate_variance(self, indices) -> float:
         if len(indices) < 2:
             return 0.0
-        return np.var(self.x[indices], axis=0, ddof=1).sum()
+        return np.var(self.variance_x[indices], axis=0, ddof=1).sum()
 
     # ======================================================================
     # Leaf constraints

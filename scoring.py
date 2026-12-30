@@ -1,5 +1,12 @@
 import numpy as np
 from sklearn.metrics import silhouette_score
+from sklearn.metrics import pairwise_distances_chunked
+from sklearn.preprocessing import LabelEncoder
+
+try:
+    from sklearn.metrics.cluster._unsupervised import _silhouette_reduce
+except ImportError:  # Older sklearn versions can still score candidates independently.
+    _silhouette_reduce = None
 
 from estimation import _reference_action, gamma_with_action_cost
 
@@ -23,7 +30,44 @@ def kmeans_silhouette_score(seg_model, X_pilot):
     labels = seg_model.assign(X_pilot)
     if not 2 <= len(np.unique(labels)) < len(labels):
         return -np.inf
-    return silhouette_score(X_pilot, labels)
+    return silhouette_score(seg_model.transform(X_pilot), labels)
+
+
+def kmeans_silhouette_scores(X, labelings):
+    """Score multiple partitions of the same transformed pilot in one distance pass."""
+    scores = [-np.inf] * len(labelings)
+    partitions = []
+    for i, labels in enumerate(labelings):
+        codes = LabelEncoder().fit_transform(labels)
+        counts = np.bincount(codes)
+        if 2 <= len(counts) < len(codes):
+            partitions.append((i, codes, counts, []))
+
+    if _silhouette_reduce is None or len(partitions) < 2:
+        for i, codes, _, _ in partitions:
+            scores[i] = silhouette_score(X, codes)
+        return scores
+
+    def reduce_chunk(distances, start):
+        for _, codes, counts, chunks in partitions:
+            chunks.append(_silhouette_reduce(
+                distances, start, labels=codes, label_freqs=counts,
+            ))
+
+    # Keep sklearn's original chunk boundaries. Only the two reduced vectors
+    # per partition survive each chunk, never the pairwise distance matrix.
+    for _ in pairwise_distances_chunked(X, reduce_func=reduce_chunk):
+        pass
+
+    for i, codes, counts, chunks in partitions:
+        # Match silhouette_samples: in-place division preserves float32 rounding.
+        intra, inter = (np.concatenate(parts) for parts in zip(*chunks))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            intra /= (counts - 1).take(codes, mode="clip")
+            samples = inter - intra
+            samples /= np.maximum(intra, inter)
+        scores[i] = float(np.mean(np.nan_to_num(samples)))
+    return scores
 
 
 def dams_score(

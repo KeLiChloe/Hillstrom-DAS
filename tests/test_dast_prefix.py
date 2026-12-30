@@ -7,6 +7,7 @@ import numpy as np
 
 from dast import DASTNode, DASTree
 from dast_prefix import SplitStats
+from estimation import estimate_segment_policy
 
 
 class ReferenceTree(DASTree):
@@ -115,6 +116,38 @@ class PrefixTests(unittest.TestCase):
         d = np.arange(144) % 2
         h = {0: [-.5, 0., .5], 1: [0.]}
         self.compare_trees(x, y, d, rng.normal(size=(144, 2)), h, 2, "hybrid", "logistic", .03)
+
+    def test_logistic_duplicate_cuts_reuse_actions_without_losing_ties(self):
+        x = np.repeat([0., 5.], 16)[:, None]
+        d = np.arange(32) % 2
+        y = np.r_[d[:16], 1 - d[16:]].astype(float)
+        gamma = np.zeros((32, 2))
+        tree = DASTree(x, y, d, gamma, {0: [3., 1., 2., 1.]}, 2, "dr", "logistic")
+        with patch.object(tree, "_get_node_action", wraps=tree._get_node_action) as fit:
+            tree.build(2)
+            self.assertEqual(tree.root.best_candidate_count, 4)
+            self.assertEqual(tree.root.split_threshold, 3.)
+            np.testing.assert_array_equal(tree.logistic_leaf_actions(), [1, 0])
+            self.assertEqual(fit.call_count, 3)  # root and two distinct children
+        self.assertIsNone(tree._design)
+
+    def test_logistic_actions_match_refit_after_segment_renumbering(self):
+        rng = np.random.default_rng(77)
+        x = rng.normal(size=(144, 2))
+        y = rng.integers(2, size=len(x)).astype(float)
+        d = np.arange(len(x)) % 3
+        gamma = rng.normal(size=(len(x), 3))
+        h = {0: [0., -.4, .4], 1: [-.5, 0., .5]}
+        tree = DASTree(x, y, d, gamma, h, 1, "hybrid", "logistic", .01,
+                       logistic_action_c=.1, standardize_logistic=True)
+        for _ in tree.iter_leaf_counts([1, 2, 3, 4]):
+            expected = estimate_segment_policy(
+                tree.action_x, y, d, tree.assign(x), method="logistic",
+                Gamma=gamma, treatment_cost=.01, logistic_action_c=.1,
+            )
+            self.assertTrue(tree.can_reuse_logistic_actions())
+            np.testing.assert_array_equal(tree.logistic_leaf_actions(), expected)
+        self.assertIsNone(tree._design)
 
     def test_bin_cache_lifetime(self):
         x = np.arange(64.)[:, None]

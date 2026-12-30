@@ -36,6 +36,7 @@ class SplitStats:
 
     def __init__(self, tree, indices, bins=None):
         self.tree = tree
+        self.split_actions = {}
         self.bins = bins if bins is not None else {}
         self.indices = indices
         y = tree.y[indices]
@@ -63,11 +64,6 @@ class SplitStats:
         def original_action(cut):
             mask = ids <= cut if left else ids > cut
             return tree._get_node_action(self.indices[mask])
-
-        if tree.action_method == "logistic":
-            # Never fit on bin averages. Preserve input order for the solver.
-            actions = [original_action(cut) for cut in cuts]
-            return values[np.arange(len(actions)), actions]
 
         denom = counts if self.dim else counts.sum(axis=1, keepdims=True)
         means = sums.astype(float) / denom
@@ -109,16 +105,32 @@ class SplitStats:
             return
         lv = bins.prefix(ids, self.values)[cuts]
         if tree.action_method == "logistic":
-            ls = rs = None
+            # For one feature these left sets are nested. Equal sizes imply
+            # identical rows in identical input order, including on the right.
+            sizes = lc[cuts].sum(axis=1)
+            first = np.r_[True, sizes[1:] != sizes[:-1]]
+            group = first.cumsum() - 1
+            pairs = [
+                (tree._get_node_action(self.indices[ids <= cut]),
+                 tree._get_node_action(self.indices[ids > cut]))
+                for cut in cuts[first]
+            ]
+            actions = np.asarray(pairs)[group]
+            rows = np.arange(len(cuts))
+            left = lv[rows, actions[:, 0]]
+            right = (self.total_values - lv)[rows, actions[:, 1]]
+            by_cut = {cut: pairs[g] for cut, g in zip(cuts, group)}
         else:
             ls = bins.prefix(ids, self.outcomes)[cuts]
             rs = self.total_outcomes - ls
-        left = self._values_at(ls, lc[cuts], lv, ids, cuts, True)
-        right = self._values_at(rs, rc[cuts], self.total_values - lv, ids, cuts, False)
+            left = self._values_at(ls, lc[cuts], lv, ids, cuts, True)
+            right = self._values_at(rs, rc[cuts], self.total_values - lv, ids, cuts, False)
         totals = np.empty(len(valid))
         totals[cuts] = left + right
         for threshold, pos in zip(bins.thresholds, bins.positions):
             if valid[pos]:
+                if tree.action_method == "logistic":
+                    self.split_actions[j, threshold] = by_cut[pos]
                 yield threshold, totals[pos]
 
 

@@ -15,7 +15,7 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 
 from cohort_split import validate_tuning_partition
-from data_utils import DATASET_LOADERS
+from data_utils import DATASET_LOADERS, mu_loader_options
 from experiment_progress import report
 from tuning_parallel import add_jobs_argument, run_folds
 from scripts.finetune_dast import _policy_splits, policy_values
@@ -43,8 +43,9 @@ def _policytree_fold(fold, split, X, D, y, args, configs, *, progress):
     start = (fold - 1) * len(configs)
     if progress is not None:
         progress(start, f"第 {fold}/{args.n_folds_dams} 折 · 拟合 GRF")
+    X_train, X_val = X[train], X[val]
     prepared, gamma_val = prepare_policytree(
-        X[train], y[train], D[train], X[val], seed=seed,
+        X_train, y[train], D[train], X_val, seed=seed,
         validation_outcomes=(D[val], y[val]),
         binary_outcome=args.target in {"conversion", "visit", "response"},
     )
@@ -99,6 +100,7 @@ def main():
     update(0, "加载调参集")
     X, y, D = DATASET_LOADERS[args.dataset](
         sample_frac=1.0, seed=args.seed, target_col=args.target, tuning=True,
+        **mu_loader_options(args.dataset),
     )
     X, y, D = np.asarray(X), np.asarray(y, dtype=float), np.asarray(D, dtype=int)
     totals = np.zeros(len(configs))
@@ -118,7 +120,7 @@ def main():
             **best,
             "metric": "aipw_net_policy_value",
             "grid_results": results,
-            "protocol": {"evaluation_mu": "grf", "seed": args.seed, "folds": args.n_folds_dams,
+            "protocol": {"evaluation_mu": "grf", "raw_forest_inputs": True, "seed": args.seed, "folds": args.n_folds_dams,
                          "n_samples": len(y), "treatment_cost": 0.0},
         }
     update(work, f"选中 depth={best['depth']} · split_step={best['split_step']} · "

@@ -20,7 +20,7 @@ N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
 MU_CROSSFIT_FOLDS="${MU_CROSSFIT_FOLDS:-}"
 ALGORITHMS=(
     # Each DAS variant runs in its own group.
-    # dast-logistic-action
+    dast-logistic-action
     dast-dim-action
     dast-dr-action
 

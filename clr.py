@@ -140,7 +140,7 @@ def clr(X_D, y, k, kmeans_coef, lr=None, max_iter=10, cluster_labels=None, rng=N
     Core CLR: alternate plane fitting and cluster reassignment.
     Binary y: logistic planes + deviance.
     """
-    # The distance penalty and assignment forest stay in the original space.
+    # Legacy Lazada checkpoints scaled only the logistic design.
     design = X_D if logistic_design is None else logistic_design
     N, _ = X_D.shape
     y = np.asarray(y, dtype=float)
@@ -152,30 +152,32 @@ def clr(X_D, y, k, kmeans_coef, lr=None, max_iter=10, cluster_labels=None, rng=N
     models = [make_clr_plane_model(clr_lr=lr) for _ in range(k)]
     scores = np.empty((N, k))
 
+    distance_work = None
     for _ in range(max_iter):
-        # 1) rebuild models
-        for cl_idx in range(k):
+        # Labels stay fixed until every plane has been scored.
+        for cl_idx, model in enumerate(models):
             mask = cluster_labels == cl_idx
-            if mask.sum() == 0:
-                continue
-            if not fit_plane_model(models[cl_idx], design[mask], y[mask]):
-                models[cl_idx] = make_clr_plane_model(clr_lr=lr)
-
-        # 2) reassign points
-        for cl_idx in range(k):
-            mask = cluster_labels == cl_idx
-            if mask.sum() == 0 or not hasattr(models[cl_idx], "coef_"):
+            if not mask.any():
                 scores[:, cl_idx] = np.inf
                 continue
-
-            scores[:, cl_idx] = plane_predict_loss(models[cl_idx], design, y)
-
+            rows = design[mask]
+            if not fit_plane_model(model, rows, y[mask]):
+                models[cl_idx] = make_clr_plane_model(clr_lr=lr)
+                scores[:, cl_idx] = np.inf
+                continue
+            if not hasattr(model, "coef_"):
+                scores[:, cl_idx] = np.inf
+                continue
+            scores[:, cl_idx] = plane_predict_loss(model, design, y)
             if kmeans_coef > 0:
-                center = np.mean(X_D[mask], axis=0)
-                dist2 = np.sum((X_D - center) ** 2, axis=1)
-                scores[:, cl_idx] += kmeans_coef * dist2
+                center = np.mean(rows if design is X_D and lr is None else X_D[mask], axis=0)
+                if distance_work is None:
+                    distance_work = np.empty(X_D.shape, dtype=np.result_type(X_D, center))
+                np.subtract(X_D, center, out=distance_work)
+                np.square(distance_work, out=distance_work)
+                scores[:, cl_idx] += kmeans_coef * np.sum(distance_work, axis=1)
 
-        cluster_labels_prev = cluster_labels.copy()
+        cluster_labels_prev = cluster_labels
         cluster_labels = np.argmin(scores, axis=1)
 
         if np.allclose(cluster_labels, cluster_labels_prev):
@@ -184,7 +186,7 @@ def clr(X_D, y, k, kmeans_coef, lr=None, max_iter=10, cluster_labels=None, rng=N
     obj = np.mean(scores[np.arange(N), cluster_labels])
 
     # cluster weights
-    weights = (cluster_labels == np.arange(k)[:, np.newaxis]).sum(axis=1).astype(float)
+    weights = np.bincount(cluster_labels, minlength=k).astype(float)
     weights /= weights.sum()
 
     return cluster_labels, models, weights, obj
@@ -239,10 +241,13 @@ class CLRSeg:
         self.cluster_labels = None
         self.models = None
 
+    def transform(self, X):
+        return self.logistic_features(X) if self.standardize else X
+
     def logistic_features(self, X):
         return self.scaler.transform(X) if self.scaler is not None else X
 
-    def fit(self, X, D, y, *, fit_classifier=True, seeded=False, standardize_logistic=False):
+    def fit(self, X, D, y, *, fit_classifier=True, seeded=False, standardize_logistic=False, standardize=True):
         """
         X: (N, d) covariates
         D: (N,) treatment indicator
@@ -252,7 +257,10 @@ class CLRSeg:
         D = np.asarray(D).reshape(-1, 1)
         y = np.asarray(y).ravel()
 
-        X_D = np.column_stack([X, D])
+        # Transform X before appending the original treatment indicator.
+        self.standardize = standardize
+        self.scaler = StandardScaler().fit(X) if standardize or standardize_logistic else None
+        X_D = np.column_stack([self.transform(X), D])
 
         core = CLRpRegressor(
             num_planes=self.k,
@@ -264,8 +272,9 @@ class CLRSeg:
             random_state=self.random_state,
         )
         rng = np.random.default_rng(self.random_state) if seeded else None
-        self.scaler = StandardScaler().fit(X) if standardize_logistic else None
-        design = np.column_stack([self.logistic_features(X), D]) if standardize_logistic else None
+        design = None
+        if standardize_logistic and not standardize:
+            design = np.column_stack([self.logistic_features(X), D])
         core.fit(X_D, y, fit_classifier=fit_classifier, rng=rng, logistic_design=design)
 
         self._core = core
@@ -274,7 +283,7 @@ class CLRSeg:
         return self
 
     def fit_classifier(self, X):
-        self._core.fit_classifier(np.asarray(X))
+        self._core.fit_classifier(self.transform(np.asarray(X)))
 
     def assign(self, X):
         """
@@ -284,7 +293,7 @@ class CLRSeg:
         if self._core is None:
             raise RuntimeError("CLRSeg: call fit(X, D, y) before assign().")
         X = np.asarray(X)
-        return self._core.predict(X)
+        return self._core.predict(self.transform(X))
 
 
 def clr_bic_score(seg_model: CLRSeg, X, D, y):

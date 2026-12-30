@@ -1,9 +1,12 @@
 # segmentation.py
+from time import perf_counter
+
 import numpy as np
 from sklearn.cluster import KMeans
+from sklearn.preprocessing import StandardScaler
 from sklearn.mixture import GaussianMixture
 from sklearn.model_selection import KFold, train_test_split
-from scoring import dams_score, kmeans_silhouette_score
+from scoring import dams_score, kmeans_silhouette_scores
 from dast import DASTree
 from estimation import DEFAULT_LOGISTIC_ACTION_C, estimate_segment_policy
 from clr import CLRSeg, clr_bic_score
@@ -35,14 +38,26 @@ class BaseSegmentation:
         raise NotImplementedError
 
 
-class KMeansSeg(BaseSegmentation):
+class _ScaledCluster(BaseSegmentation):
+    """Fit on pilot rows or one DAMS training fold. Callers pass raw X."""
+
+    def _fit_features(self, X, standardize):
+        self.scaler = StandardScaler().fit(X) if standardize else None
+        return self.transform(X)
+
+    def transform(self, X):
+        return self.scaler.transform(X) if self.scaler is not None else X
+
+
+class KMeansSeg(_ScaledCluster):
     """K-Means based segmentation."""
     def __init__(self, n_segments, random_state=0):
         self.k = n_segments
         self.random_state = random_state
         self.model = None
 
-    def fit(self, X, *args, **kwargs):
+    def fit(self, X, *args, standardize=True, **kwargs):
+        X = self._fit_features(X, standardize)
         self.model = KMeans(
             n_clusters=self.k,
             n_init=5,
@@ -53,10 +68,10 @@ class KMeansSeg(BaseSegmentation):
     def assign(self, X):
         if self.model is None:
             raise RuntimeError("KMeansSeg: call fit() first")
-        return self.model.predict(X)
+        return self.model.predict(self.transform(X))
 
 
-class GMMSeg(BaseSegmentation):
+class GMMSeg(_ScaledCluster):
     """Gaussian Mixture Model based segmentation."""
     def __init__(self, n_segments, covariance_type="full", random_state=0):
         self.k = n_segments
@@ -64,7 +79,8 @@ class GMMSeg(BaseSegmentation):
         self.random_state = random_state
         self.model = None
 
-    def fit(self, X, *args, **kwargs):
+    def fit(self, X, *args, standardize=True, **kwargs):
+        X = self._fit_features(X, standardize)
         self.model = GaussianMixture(
             n_components=self.k,
             covariance_type=self.covariance_type,
@@ -77,13 +93,13 @@ class GMMSeg(BaseSegmentation):
     def assign(self, X):
         if self.model is None:
             raise RuntimeError("GMMSeg: call fit() first")
-        return self.model.predict(X)
+        return self.model.predict(self.transform(X))
 
     def bic(self, X):
         """Convenience wrapper for BIC on given data."""
         if self.model is None:
             raise RuntimeError("GMMSeg: call fit() before bic()")
-        return self.model.bic(X)
+        return self.model.bic(self.transform(X))
 
 
 
@@ -92,28 +108,36 @@ class GMMSeg(BaseSegmentation):
 # =========================================================
 # 2. KMeans segmentation + K 选择
 # =========================================================
-def run_kmeans_segmentation(X_pilot, M_candidates, random_state):
+def _pilot_features(X, standardize):
+    if not standardize:
+        return X, None, 0.0
+    started = perf_counter()
+    scaler = StandardScaler().fit(X)
+    transformed = scaler.transform(X)
+    return transformed, scaler, perf_counter() - started
+
+
+def run_kmeans_segmentation(X_pilot, M_candidates, random_state, *, standardize=True, full_fits=None):
     print("\n" + "=" * 60)
     print("KMeans - selecting optimal K")
     print("=" * 60)
 
-    best_M = None
-    best_score = -np.inf
-    best_seg = None
-
+    features, scaler, scale_seconds = _pilot_features(X_pilot, standardize)
+    models, labelings = [], []
     for M in M_candidates:
         seg = KMeansSeg(M, random_state=random_state)
-        seg.fit(X_pilot)
-
-        score = kmeans_silhouette_score(seg_model=seg, X_pilot=X_pilot)
-
-        if best_seg is None or score > best_score:
-            best_score = score
-            best_M = M
-            best_seg = seg
-
-    seg_labels_pilot = best_seg.assign(X_pilot)
-    return best_seg, seg_labels_pilot, best_M
+        fit_started = perf_counter()
+        seg.fit(features, standardize=False)
+        fit_seconds = perf_counter() - fit_started
+        labelings.append(seg.assign(features))
+        seg.scaler = scaler  # Future assignments, including DAMS, receive raw rows.
+        models.append(seg)
+        if full_fits is not None:
+            seg.pilot_fit_seconds = fit_seconds + scale_seconds
+            full_fits[M] = seg
+    scores = kmeans_silhouette_scores(features, labelings)
+    best = max(range(len(models)), key=scores.__getitem__)  # First candidate wins ties.
+    return models[best], labelings[best], models[best].k
 
 def _prepare_dams_kfold(
     X_pilot,
@@ -208,6 +232,62 @@ def _is_better_dams_candidate(M, score, best_M, best_score):
     )
 
 
+def _select_cluster_M(
+    kind, X, D, y, folds, candidates, random_state, action_method, value_type, cost,
+    *, standardize, covariance_type="full", seeded=True, standardize_logistic=False,
+):
+    """Reuse fold data only when each fit has an independent, reproducible seed."""
+    candidates = tuple(candidates)
+    scores = [[] for _ in candidates]
+    indices = range(len(candidates))
+    if seeded and isinstance(random_state, (int, np.integer)):
+        batches = ((fold, indices) for fold in folds)
+    else:
+        # Legacy CLR and mutable RNGs consume random draws in candidate-major order.
+        batches = ((fold, (i,)) for i in indices for fold in folds)
+
+    for (tr, va, gamma_tr, gamma_va), batch in batches:
+        X_tr, D_tr, y_tr = X[tr], D[tr], y[tr]
+        X_va, D_va, y_va = X[va], D[va], y[va]
+        if standardize:
+            scaler = StandardScaler().fit(X_tr)
+            X_tr = scaler.transform(X_tr)
+            X_va = scaler.transform(X_va)
+        for i in batch:
+            M = candidates[i]
+            if kind == "clr":
+                seg = CLRSeg(M, random_state=random_state)
+                seg.fit(X_tr, D_tr, y_tr, seeded=seeded, standardize=False,
+                        standardize_logistic=standardize_logistic and not standardize)
+            elif kind == "gmm":
+                seg = GMMSeg(M, covariance_type=covariance_type, random_state=random_state)
+                seg.fit(X_tr, standardize=False)
+            elif kind == "kmeans":
+                seg = KMeansSeg(M, random_state=random_state)
+                seg.fit(X_tr, standardize=False)
+            else:
+                raise ValueError(f"Unknown cluster model: {kind}")
+            action_X = X_tr
+            if kind == "clr" and action_method == "logistic" and not standardize:
+                action_X = seg.logistic_features(X_tr)
+            action = estimate_segment_policy(
+                action_X, y_tr, D_tr, seg.assign(X_tr), method=action_method,
+                Gamma=gamma_tr, treatment_cost=cost,
+            )
+            scores[i].append(dams_score(
+                seg_model=seg, X_val=X_va, D_val=D_va, y_val=y_va, Gamma_val=gamma_va,
+                action=action, value_type_dams=value_type, treatment_cost=cost,
+            ))
+
+    best_M, best_score = None, -np.inf
+    for M, fold_scores in zip(candidates, scores):
+        score = float(np.mean(fold_scores))
+        print(f"  M={M}: mean DAMS={score:.6f} (folds={[f'{s:.6f}' for s in fold_scores]})")
+        if _is_better_dams_candidate(M, score, best_M, best_score):
+            best_M, best_score = M, score
+    return best_M, best_score
+
+
 def run_kmeans_dams_segmentation(
     X_pilot,
     D_pilot,
@@ -219,7 +299,7 @@ def run_kmeans_dams_segmentation(
     action_method,
     n_folds: int,
     treatment_cost: float = 0.0,
-    *, dams_folds,
+    *, dams_folds, standardize=True, full_fits=None,
 ):
     print("\n" + "=" * 60)
     print("KMeans_DAMS - selecting optimal K via K-fold DAMS")
@@ -235,58 +315,20 @@ def run_kmeans_dams_segmentation(
         dams_folds=dams_folds,
     )
 
-    best_M = None
-    best_score = -np.inf
-
-    print(f"\nTesting M candidates with {n_folds}-fold DAMS: {list(M_candidates)}")
-    for M in M_candidates:
-        fold_scores = []
-        for tr_idx, va_idx, Gamma_tr, Gamma_val in fold_splits:
-            X_tr, D_tr, y_tr = (
-                X_pilot[tr_idx],
-                D_pilot[tr_idx],
-                y_pilot[tr_idx],
-            )
-            seg = KMeansSeg(M, random_state=random_state)
-            seg.fit(X_tr)
-            action = estimate_segment_policy(
-                X_tr,
-                y_tr,
-                D_tr,
-                seg.assign(X_tr),
-                method=action_method,
-                Gamma=Gamma_tr,
-                treatment_cost=treatment_cost,
-            )
-            fold_scores.append(
-                dams_score(
-                    seg_model=seg,
-                    X_val=X_pilot[va_idx],
-                    D_val=D_pilot[va_idx],
-                    y_val=y_pilot[va_idx],
-                    Gamma_val=Gamma_val,
-                    action=action,
-                    value_type_dams=value_type_dams,
-                    treatment_cost=treatment_cost,
-                )
-            )
-
-        score_M = float(np.mean(fold_scores))
-        print(
-            f"  M={M}: mean DAMS={score_M:.6f} "
-            f"(folds={[f'{s:.6f}' for s in fold_scores]})"
-        )
-        if _is_better_dams_candidate(M, score_M, best_M, best_score):
-            best_score = score_M
-            best_M = M
+    best_M, best_score = _select_cluster_M(
+        "kmeans", X_pilot, D_pilot, y_pilot, fold_splits, M_candidates, random_state,
+        action_method, value_type_dams, treatment_cost, standardize=standardize,
+    )
 
     print(
         f"\n✓ KMeans_DAMS: selected M = {best_M} with "
         f"{n_folds}-fold mean DAMS-score = {best_score:.6f}\n"
     )
 
-    final_seg = KMeansSeg(best_M, random_state=random_state)
-    final_seg.fit(X_pilot)
+    final_seg = full_fits.get(best_M) if full_fits is not None else None
+    if final_seg is None:
+        final_seg = KMeansSeg(best_M, random_state=random_state)
+        final_seg.fit(X_pilot, standardize=standardize)
     seg_labels_pilot = final_seg.assign(X_pilot)
 
     return final_seg, seg_labels_pilot, best_M
@@ -295,7 +337,7 @@ def run_kmeans_dams_segmentation(
 # =========================================================
 # 3. GMM segmentation + BIC 选 K
 # =========================================================
-def run_gmm_segmentation(X_pilot, M_candidates, random_state, *, covariance_type="full", full_fits=None):
+def run_gmm_segmentation(X_pilot, M_candidates, random_state, *, covariance_type="full", full_fits=None, standardize=True):
     print("\n" + "=" * 60)
     print("GMM - selecting optimal M via BIC")
     print("=" * 60)
@@ -303,21 +345,25 @@ def run_gmm_segmentation(X_pilot, M_candidates, random_state, *, covariance_type
     best_M = None
     best_bic = np.inf
     best_seg = None
+    features, scaler, scale_seconds = _pilot_features(X_pilot, standardize)
 
     for M in M_candidates:
         seg = GMMSeg(M, covariance_type=covariance_type, random_state=random_state)
-        seg.fit(X_pilot)
+        fit_started = perf_counter()
+        seg.fit(features, standardize=False)
+        fit_seconds = perf_counter() - fit_started
+        bic = seg.bic(features)
+        seg.scaler = scaler
         if full_fits is not None:
+            seg.pilot_fit_seconds = fit_seconds + scale_seconds
             full_fits[M] = seg
-
-        bic = seg.model.bic(X_pilot)
 
         if bic < best_bic:
             best_bic = bic
             best_M = M
             best_seg = seg
 
-    seg_labels_pilot = best_seg.assign(X_pilot)
+    seg_labels_pilot = best_seg.model.predict(features)
     return best_seg, seg_labels_pilot, best_M
 
 
@@ -333,7 +379,7 @@ def run_gmm_dams_segmentation(
     n_folds: int,
     treatment_cost: float = 0.0,
     *, covariance_type="full", full_fits=None,
-    dams_folds,
+    dams_folds, standardize=True,
 ):
     print("\n" + "=" * 60)
     print("GMM_DAMS - selecting optimal K via K-fold DAMS")
@@ -349,50 +395,10 @@ def run_gmm_dams_segmentation(
         dams_folds=dams_folds,
     )
 
-    best_M = None
-    best_score = -np.inf
-
-    print(f"\nTesting M candidates with {n_folds}-fold DAMS: {list(M_candidates)}")
-    for M in M_candidates:
-        fold_scores = []
-        for tr_idx, va_idx, Gamma_tr, Gamma_val in fold_splits:
-            X_tr, D_tr, y_tr = (
-                X_pilot[tr_idx],
-                D_pilot[tr_idx],
-                y_pilot[tr_idx],
-            )
-            seg = GMMSeg(M, covariance_type=covariance_type, random_state=random_state)
-            seg.fit(X_tr)
-            action = estimate_segment_policy(
-                X_tr,
-                y_tr,
-                D_tr,
-                seg.assign(X_tr),
-                method=action_method,
-                Gamma=Gamma_tr,
-                treatment_cost=treatment_cost,
-            )
-            fold_scores.append(
-                dams_score(
-                    seg_model=seg,
-                    X_val=X_pilot[va_idx],
-                    D_val=D_pilot[va_idx],
-                    y_val=y_pilot[va_idx],
-                    Gamma_val=Gamma_val,
-                    action=action,
-                    value_type_dams=value_type_dams,
-                    treatment_cost=treatment_cost,
-                )
-            )
-
-        score_M = float(np.mean(fold_scores))
-        print(
-            f"  M={M}: mean DAMS={score_M:.6f} "
-            f"(folds={[f'{s:.6f}' for s in fold_scores]})"
-        )
-        if _is_better_dams_candidate(M, score_M, best_M, best_score):
-            best_score = score_M
-            best_M = M
+    best_M, best_score = _select_cluster_M(
+        "gmm", X_pilot, D_pilot, y_pilot, fold_splits, M_candidates, random_state,
+        action_method, value_type_dams, treatment_cost, standardize=standardize, covariance_type=covariance_type,
+    )
 
     print(
         f"\n✓ GMM_DAMS: selected M = {best_M} with "
@@ -402,7 +408,7 @@ def run_gmm_dams_segmentation(
     final_seg = full_fits.get(best_M) if full_fits is not None else None
     if final_seg is None:
         final_seg = GMMSeg(best_M, covariance_type=covariance_type, random_state=random_state)
-        final_seg.fit(X_pilot)
+        final_seg.fit(X_pilot, standardize=standardize)
     seg_labels_pilot = final_seg.assign(X_pilot)
 
     return final_seg, seg_labels_pilot, best_M
@@ -446,6 +452,7 @@ def select_dast_M_via_dams(
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     standardize_logistic: bool = False,
+    standardize_variance: bool = False,
     fold_tie_stats: list | None = None,
     dams_folds,
 ):
@@ -498,21 +505,25 @@ def select_dast_M_via_dams(
             treatment_cost=treatment_cost,
             logistic_action_c=logistic_action_c,
             standardize_logistic=standardize_logistic,
+            standardize_variance=standardize_variance,
         )
         for M in tree.iter_leaf_counts(M_candidates):
             leaves_by_M[M].append(len(tree.leaf_nodes))
 
-            labels_train = tree.assign(X_tr)
-            action_M = estimate_segment_policy(
-                tree.action_x,
-                y_tr,
-                D_tr,
-                labels_train,
-                method=action_method,
-                Gamma=Gamma_tr,
-                treatment_cost=treatment_cost,
-                logistic_action_c=logistic_action_c,
-            )
+            if action_method == "logistic" and tree.can_reuse_logistic_actions():
+                action_M = tree.logistic_leaf_actions()
+            else:
+                labels_train = tree.assign(X_tr)
+                action_M = estimate_segment_policy(
+                    tree.action_x,
+                    y_tr,
+                    D_tr,
+                    labels_train,
+                    method=action_method,
+                    Gamma=Gamma_tr,
+                    treatment_cost=treatment_cost,
+                    logistic_action_c=logistic_action_c,
+                )
             score_fold = dams_score(
                 seg_model=tree,
                 X_val=X_va,
@@ -561,6 +572,7 @@ def fit_dast_pilot_tree_at_M(
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     standardize_logistic: bool = False,
+    standardize_variance: bool = False,
 ):
     tree = DASTree(
         x=X_pilot,
@@ -574,19 +586,23 @@ def fit_dast_pilot_tree_at_M(
         treatment_cost=treatment_cost,
         logistic_action_c=logistic_action_c,
         standardize_logistic=standardize_logistic,
+        standardize_variance=standardize_variance,
     )
     tree.build(M)
     seg_labels_pilot = tree.assign(X_pilot)
-    action_pilot = estimate_segment_policy(
-        tree.action_x,
-        y_pilot,
-        D_pilot,
-        seg_labels_pilot,
-        method=action_method,
-        Gamma=Gamma_pilot,
-        treatment_cost=treatment_cost,
-        logistic_action_c=logistic_action_c,
-    )
+    if action_method == "logistic" and tree.can_reuse_logistic_actions():
+        action_pilot = tree.logistic_leaf_actions()
+    else:
+        action_pilot = estimate_segment_policy(
+            tree.action_x,
+            y_pilot,
+            D_pilot,
+            seg_labels_pilot,
+            method=action_method,
+            Gamma=Gamma_pilot,
+            treatment_cost=treatment_cost,
+            logistic_action_c=logistic_action_c,
+        )
     return tree, seg_labels_pilot, action_pilot
 
 
@@ -606,6 +622,7 @@ def run_dast_all_M_curves(
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     standardize_logistic: bool = False,
+    standardize_variance: bool = False,
     dams_folds,
 ):
     """
@@ -626,6 +643,7 @@ def run_dast_all_M_curves(
         n_folds=n_folds,
         treatment_cost=treatment_cost,
         standardize_logistic=standardize_logistic,
+        standardize_variance=standardize_variance,
         dams_folds=dams_folds,
         logistic_action_c=logistic_action_c,
     )
@@ -643,6 +661,7 @@ def run_dast_all_M_curves(
             action_method,
             treatment_cost=treatment_cost,
             standardize_logistic=standardize_logistic,
+            standardize_variance=standardize_variance,
             logistic_action_c=logistic_action_c,
         )
         seg_labels_impl = tree.assign(X_impl)
@@ -669,6 +688,7 @@ def run_dast_dams(
     *,
     logistic_action_c: float = DEFAULT_LOGISTIC_ACTION_C,
     standardize_logistic: bool = False,
+    standardize_variance: bool = False,
     dams_folds,
 ):
     fold_tie_stats = []
@@ -686,6 +706,7 @@ def run_dast_dams(
         treatment_cost=treatment_cost,
         logistic_action_c=logistic_action_c,
         standardize_logistic=standardize_logistic,
+        standardize_variance=standardize_variance,
         dams_folds=dams_folds,
         fold_tie_stats=fold_tie_stats,
     )
@@ -702,6 +723,7 @@ def run_dast_dams(
         treatment_cost=treatment_cost,
         logistic_action_c=logistic_action_c,
         standardize_logistic=standardize_logistic,
+        standardize_variance=standardize_variance,
     )
     tree_final.dams_fold_tie_stats = fold_tie_stats
     return tree_final, seg_labels_pilot, best_M, action_full_pilot
@@ -715,7 +737,7 @@ def run_clr_segmentation(
     y_pilot,
     M_candidates,
     random_state,
-    *, full_fits=None, standardize_logistic=False,
+    *, full_fits=None, standardize_logistic=False, standardize=True,
 ):
     best_M = None
     best_score = np.inf
@@ -727,9 +749,11 @@ def run_clr_segmentation(
             n_segments=M,
             random_state=random_state,
         )
+        fit_started = perf_counter()
         seg.fit(X_pilot, D_pilot, y_pilot, fit_classifier=full_fits is None,
-                seeded=full_fits is not None, standardize_logistic=standardize_logistic)
+                seeded=full_fits is not None, standardize_logistic=standardize_logistic, standardize=standardize)
         if full_fits is not None:
+            seg.pilot_fit_seconds = perf_counter() - fit_started
             full_fits[M] = seg
         bic = clr_bic_score(seg, X_pilot, D_pilot, y_pilot)
         print(f"CLR M={M} BIC={bic:.3f}")
@@ -742,7 +766,10 @@ def run_clr_segmentation(
                 best_labels = seg.assign(X_pilot)
 
     if full_fits is not None and best_seg is not None:
+        classifier_started = perf_counter()
         best_seg.fit_classifier(X_pilot)
+        # Only the BIC winner already has a classifier when DAMS starts.
+        best_seg.pilot_fit_seconds += perf_counter() - classifier_started
         best_labels = best_seg.assign(X_pilot)
 
     return best_seg, best_labels, best_M
@@ -759,7 +786,7 @@ def run_clr_dams_segmentation(
     n_folds: int,
     treatment_cost: float = 0.0,
     *, full_fits=None, standardize_logistic=False,
-    dams_folds,
+    dams_folds, standardize=True,
 ):
     print("\n" + "=" * 60)
     print("CLR_DAMS - selecting optimal K via K-fold DAMS")
@@ -775,54 +802,11 @@ def run_clr_dams_segmentation(
         dams_folds=dams_folds,
     )
 
-    best_M = None
-    best_score = -np.inf
-
-    print(f"\nTesting M candidates with {n_folds}-fold DAMS: {list(M_candidates)}")
-    for M in M_candidates:
-        fold_scores = []
-        for tr_idx, va_idx, Gamma_tr, Gamma_val in fold_splits:
-            X_tr, D_tr, y_tr = (
-                X_pilot[tr_idx],
-                D_pilot[tr_idx],
-                y_pilot[tr_idx],
-            )
-            seg = CLRSeg(
-                n_segments=M,
-                random_state=random_state,
-            )
-            seg.fit(X_tr, D_tr, y_tr, seeded=full_fits is not None,
-                    standardize_logistic=standardize_logistic)
-            action = estimate_segment_policy(
-                seg.logistic_features(X_tr) if action_method == "logistic" else X_tr,
-                y_tr,
-                D_tr,
-                seg.assign(X_tr),
-                method=action_method,
-                Gamma=Gamma_tr,
-                treatment_cost=treatment_cost,
-            )
-            fold_scores.append(
-                dams_score(
-                    seg_model=seg,
-                    X_val=X_pilot[va_idx],
-                    D_val=D_pilot[va_idx],
-                    y_val=y_pilot[va_idx],
-                    Gamma_val=Gamma_val,
-                    action=action,
-                    value_type_dams=value_type_dams,
-                    treatment_cost=treatment_cost,
-                )
-            )
-
-        score_M = float(np.mean(fold_scores))
-        print(
-            f"  M={M}: mean DAMS={score_M:.6f} "
-            f"(folds={[f'{s:.6f}' for s in fold_scores]})"
-        )
-        if _is_better_dams_candidate(M, score_M, best_M, best_score):
-            best_score = score_M
-            best_M = M
+    best_M, best_score = _select_cluster_M(
+        "clr", X_pilot, D_pilot, y_pilot, fold_splits, M_candidates, random_state,
+        action_method, value_type_dams, treatment_cost, standardize=standardize, seeded=full_fits is not None,
+        standardize_logistic=standardize_logistic,
+    )
 
     print(
         f"\n✓ CLR_DAMS: selected M = {best_M} with "
@@ -833,7 +817,7 @@ def run_clr_dams_segmentation(
     if final_seg is None:
         final_seg = CLRSeg(n_segments=best_M, random_state=random_state)
         final_seg.fit(X_pilot, D_pilot, y_pilot, seeded=full_fits is not None,
-                      standardize_logistic=standardize_logistic)
+                      standardize_logistic=standardize_logistic, standardize=standardize)
     elif not hasattr(final_seg._core.clf, "classes_"):
         final_seg.fit_classifier(X_pilot)
     seg_labels_pilot = final_seg.assign(X_pilot)
@@ -874,7 +858,7 @@ def run_mst_dams(
     n_folds: int = 5,
     treatment_cost: float = 0.0,
     standardize_logistic: bool = False,
-    *, dams_folds,
+    *, dams_folds, legacy_variance_ties=False,
 ):
     X_pilot, D_pilot, y_pilot, Gamma_pilot, fold_splits = _prepare_dams_kfold(
         X_pilot,
@@ -909,7 +893,7 @@ def run_mst_dams(
         for M, depth in depths.items():
             # Depth truncation retains the original candidate definition for M.
             tree = full_tree.at_depth(depth)
-            tree.prune_to_M(M)
+            tree.prune_to_M(M, legacy_variance_ties=legacy_variance_ties)
             action_M = estimate_segment_policy(
                 tree.logistic_x, y_tr, D_tr, tree.assign(X_tr), method=action_method,
                 Gamma=Gamma_tr, treatment_cost=treatment_cost,
@@ -949,7 +933,7 @@ def run_mst_dams(
         standardize_logistic=standardize_logistic,
     )
     tree_final.build()
-    tree_final.prune_to_M(best_M)
+    tree_final.prune_to_M(best_M, legacy_variance_ties=legacy_variance_ties)
     seg_labels_pilot = tree_final.assign(X_pilot)
 
     return tree_final, seg_labels_pilot, best_M

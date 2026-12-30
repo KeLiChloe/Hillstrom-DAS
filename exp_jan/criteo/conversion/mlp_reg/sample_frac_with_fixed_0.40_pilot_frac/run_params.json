@@ -56,7 +56,7 @@
       "clr"
     ]
   ],
-  "attempts_used": 42,
+  "attempts_used": 50,
   "cohort_size": 265612,
   "criteo_source": "sklift",
   "dams_inner_crossfit_folds": null,
@@ -175,7 +175,22 @@
     436708,
     850409,
     146965,
-    330606
+    330606,
+    264968,
+    698890,
+    843530,
+    368317,
+    365314,
+    573425,
+    273015,
+    978228,
+    92718,
+    381427,
+    199280,
+    670762,
+    150662,
+    822280,
+    66345
   ],
   "split_tie_break": "original",
   "stz_path": "exp_jan/criteo/conversion/mlp_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_020_stz.pkl",

@@ -196,11 +196,8 @@ class MSTree:
         tree.root = truncate(self.root)
         return tree
 
-    def prune_to_M(self, M: int):
-        """
-        和 DAST 的 prune_to_M 完全同构，只是 node.value 换成了 -SSE。
-        也就是：我们优先保留“减小 SSE 最多”的 split。
-        """
+    def prune_to_M(self, M: int, *, legacy_variance_ties=False):
+        """Keep the first eligible sibling pair on gain ties, in left-to-right order."""
         if self.root is None:
             raise RuntimeError("Call build() before prune_to_M().")
 
@@ -223,23 +220,17 @@ class MSTree:
                 break
 
             best_node = None
-            # 注意：这里 gain 越大说明 split 越差（因为 value=-SSE）
-            # gain = parent_value - (left + right)
             best_gain = -np.inf
-            best_variance_increase = np.inf   # tie-breaking 用 covariate variance
-
             for node in prunable_nodes:
                 gain = self._compute_pruning_gain(node)
                 if gain > best_gain + self.tolerance_pruning:
                     best_gain = gain
                     best_node = node
-                    best_variance_increase = self._compute_variance_after_pruning(node)
-                elif abs(gain - best_gain) <= self.tolerance_pruning:
-                    # tie-breaking: variance increase 较小者优先
-                    var_inc = self._compute_variance_after_pruning(node)
-                    if var_inc < best_variance_increase:
-                        best_variance_increase = var_inc
-                        best_node = node
+                elif (legacy_variance_ties and best_node is not None
+                      and abs(gain - best_gain) <= self.tolerance_pruning
+                      and self._compute_variance_after_pruning(node)
+                      < self._compute_variance_after_pruning(best_node)):
+                    best_node = node
 
             if best_node is None:
                 break

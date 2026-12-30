@@ -19,7 +19,7 @@ from joblib import Parallel, delayed, parallel_config
 
 from experiment_progress import report
 from cohort_split import validate_tuning_partition
-from data_utils import DATASET_LOADERS, mu_loader_options, segmentation_scaler
+from data_utils import DATASET_LOADERS, mu_loader_options
 from evaluation import compute_dr_gamma_matrix
 from estimation import DEFAULT_LOGISTIC_ACTION_C
 from mu_hparams import (
@@ -101,14 +101,15 @@ def _dast_fold(fold, data, X, D, y, args, M_candidates, value_type, L, c, *, pro
         action_method=args.action_method, n_folds=args.n_folds_dams,
         treatment_cost=args.treatment_cost,
         logistic_action_c=c,
-        standardize_logistic=args.dataset == "lazada",
+        standardize_logistic=True,
+        standardize_variance=True,
         dams_folds=dams_folds,
     )
     action = np.asarray(actions)[tree.assign(X[val])]
     return float(policy_values(gamma_val, action, args.treatment_cost).sum()), int(M)
 
 
-def _score_grid_fold(X, segment_X, D, y, args, mu_params, M_candidates, grid, fold, split):
+def _score_grid_fold(X, D, y, args, mu_params, M_candidates, grid, fold, split):
     """Fit nuisance models once, then evaluate the whole grid on this outer fold."""
     train, val = split
     models, gamma_val = _fit_policy_mu(
@@ -122,7 +123,7 @@ def _score_grid_fold(X, segment_X, D, y, args, mu_params, M_candidates, grid, fo
     )
     data = (train, val, gamma_train, gamma_val, dams_folds)
     scores = [
-        _dast_fold(fold, data, segment_X, D, y, args, M_candidates, value_type, L, c, progress=None)
+        _dast_fold(fold, data, X, D, y, args, M_candidates, value_type, L, c, progress=None)
         for value_type, L, c in grid
     ]
     return args.mu_model_type, fold, scores
@@ -154,7 +155,8 @@ def _save_grid_results(args, out_path, n_samples, M_candidates, grid, fold_score
         "dataset": args.dataset,
         "n_samples": n_samples,
         "action_method": args.action_method,
-        "standardize_logistic": args.dataset == "lazada" and args.action_method == "logistic",
+        "training_only_scaling": True,
+        "standardize_logistic": args.action_method == "logistic",
         "outer_folds": args.n_folds_dams,
         "target": args.target,
         "n_folds_dams": int(args.n_folds_dams),
@@ -196,6 +198,7 @@ def _save_grid_results(args, out_path, n_samples, M_candidates, grid, fold_score
             payload.setdefault("dast_selection", {})[key] = {
                 **min(results, key=ranking), "status": "complete", "metric": "aipw_net_policy_value",
                 "mu_preprocessing": protocol["mu_preprocessing"],
+                "training_only_scaling": True,
                 "dams_mu_protocol": DAMS_MU_PROTOCOL,
                 "dams_inner_crossfit_folds": args.dams_inner_crossfit_folds,
             }
@@ -311,6 +314,7 @@ def main():
             key = selection_key(model, args.treatment_cost)
             saved = existing.get("dast_selection", {}).get(key, {})
             if (saved.get("status") == "complete" and args.value_type == "auto"
+                    and saved.get("training_only_scaling")
                     and saved.get("mu_preprocessing") == mu_preprocessing(model, args.target)
                     and saved.get("dams_mu_protocol") == DAMS_MU_PROTOCOL
                     and saved.get("dams_inner_crossfit_folds") == args.dams_inner_crossfit_folds):
@@ -347,8 +351,6 @@ def main():
     if args.logistic_action_only and not np.isin(y, [0, 1]).all():
         parser.error("--logistic-action-only requires a binary outcome")
     splits = list(_policy_splits(X, D, y, args))
-    scaler = segmentation_scaler(args.dataset, X)
-    segment_X = scaler.transform(X) if scaler else X
 
     tasks = [
         (settings, params, grid, fold, split)
@@ -363,13 +365,13 @@ def main():
         if workers == 1:
             for settings, params, grid, fold, split in tasks:
                 yield _score_grid_fold(
-                    X, segment_X, D, y, settings, params, M_candidates, grid, fold, split,
+                    X, D, y, settings, params, M_candidates, grid, fold, split,
                 )
             return
         with parallel_config(backend="loky", inner_max_num_threads=1):
             yield from Parallel(n_jobs=workers, return_as="generator_unordered", batch_size=1)(
                 delayed(_score_grid_fold)(
-                    X, segment_X, D, y, settings, params, M_candidates, grid, fold, split,
+                    X, D, y, settings, params, M_candidates, grid, fold, split,
                 )
                 for settings, params, grid, fold, split in tasks
             )

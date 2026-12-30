@@ -37,7 +37,6 @@ from cohort_split import cohort_size, split_metadata
 from data_utils import (
     DATASET_LOADERS,
     mu_loader_options,
-    segmentation_scaler,
     prepare_pilot_impl,
     verify_impl_customer_alignment,
 )
@@ -328,13 +327,12 @@ def _evaluate_baseline(
     meta_mu_hparams=None,
     treatment_cost: float = 0.0,
     mu_pilot_oof: np.ndarray | None = None,
-    target=None, segment_scaler=None,
+    target=None,
 ) -> dict:
     """Fit one meta-learner baseline and return OPE metrics + runtime."""
     mu_model_type = meta_learner_mu_model_type
     t0 = time.perf_counter()
     actions_all = np.arange(action_K, dtype=int)
-    action_identity = actions_all.copy()
 
     if algo == "t_learner":
         models = fit_t_learner(
@@ -405,12 +403,10 @@ def _evaluate_baseline(
 
     elif algo in CAUSAL_FOREST_VARIANTS:
         cf_model = fit_multiarm_causal_forest(
-            segment_scaler.transform(X_pilot) if segment_scaler else X_pilot, y_pilot, D_pilot,
+            X_pilot, y_pilot, D_pilot,
             action_levels=actions_all, num_trees=CAUSAL_FOREST_VARIANTS[algo], seed=int(seed),
         )
-        seg_labels_impl, mu_hat_cf = predict_best_action_multiarm(
-            cf_model, segment_scaler.transform(X_impl) if segment_scaler else X_impl
-        )
+        seg_labels_impl, mu_hat_cf = predict_best_action_multiarm(cf_model, X_impl)
         seg_labels_impl = cost_adjusted_argmax_rows(
             mu_hat_cf, treatment_cost=treatment_cost,
         )
@@ -418,19 +414,18 @@ def _evaluate_baseline(
     else:
         raise ValueError(f"Unknown baseline algorithm: {algo}")
 
-    out = {}
+    out = {"time": time.perf_counter() - t0, "time_scope": "policy_excluding_ope"}
     for ev in eval_methods:
         value = eval_classes[ev](
             X_impl, D_impl, y_impl,
             seg_labels_impl,
             mu_pilot_models,
-            action_identity,
+            actions_all,
             propensities=None,
         )
         out[ev] = float(value["value_mean"])
     if algo in CAUSAL_FOREST_VARIANTS:
         out["num_trees"] = CAUSAL_FOREST_VARIANTS[algo]
-    out["time"] = float(time.perf_counter() - t0)
     return out, seg_labels_impl.astype(int)
 
 
@@ -492,7 +487,6 @@ def run_single_all_M_experiment(
         impl_customer_id,
     ) = prep_out
     cohort_size = len(X)
-    scores_started = time.perf_counter()
     gamma_impl = compute_dr_gamma_matrix(
         X_impl,
         D_impl,
@@ -504,16 +498,14 @@ def run_single_all_M_experiment(
         mu_pilot_models, X_impl, Gamma_pilot.shape[1]
     ).astype(np.float32)
 
-    common_time = timings["common_time"] + (time.perf_counter() - scores_started)
     action_K = Gamma_pilot.shape[1]
     impl_actions: dict[str, np.ndarray] = {}
 
-    sim_result: dict = {"seed": int(seed), "common_time": common_time}
+    sim_result: dict = {"seed": int(seed), "common_time": timings["common_time"]}
     for algo in ALGO_LIST:
         sim_result[algo] = {}
     sim_result["dast"] = {}
 
-    scaler = segmentation_scaler(dataset, X)
     for algo in ALGO_LIST:
         metrics, seg_labels_impl = _evaluate_baseline(
             algo,
@@ -523,7 +515,7 @@ def run_single_all_M_experiment(
             action_K,
             seed,
             meta_learner_mu_model_type=meta_learner_mu_model_type,
-            meta_mu_hparams=meta_mu_hparams, target=target_col, segment_scaler=scaler,
+            meta_mu_hparams=meta_mu_hparams, target=target_col,
             treatment_cost=treatment_cost,
             mu_pilot_oof=mu_pilot_oof,
         )
@@ -538,9 +530,11 @@ def run_single_all_M_experiment(
         X_pilot, D_pilot, y_pilot, mu_model_type, ope_mu_hparams,
         n_folds=n_folds_dams, inner_crossfit_folds=dams_inner_crossfit_folds, target=target_col,
     )
+    sim_result["common_time"] += time.perf_counter() - t0
+    t0 = time.perf_counter()
     best_M, pilot_by_M = run_dast_all_M_curves(
-        scaler.transform(X_pilot) if scaler else X_pilot, D_pilot, y_pilot,
-        scaler.transform(X_impl) if scaler else X_impl,
+        X_pilot, D_pilot, y_pilot,
+        X_impl,
         Gamma_pilot,
         M_candidates,
         min_leaf_size=min_leaf_size,
@@ -550,9 +544,12 @@ def run_single_all_M_experiment(
         n_folds=n_folds_dams,
         treatment_cost=treatment_cost,
         logistic_action_c=logistic_action_c,
-        standardize_logistic=dataset == "lazada",
+        standardize_logistic=True,
+        standardize_variance=True,
         dams_folds=dams_folds,
     )
+    sim_result["dast"]["time"] = time.perf_counter() - t0
+    sim_result["dast"]["time_scope"] = "policy_excluding_ope"
     sim_result["dast"]["best_M"] = int(best_M)
     sim_result["dast"]["n_leaves"] = len(pilot_by_M[best_M][1])
     for ev in eval_methods:
@@ -569,7 +566,6 @@ def run_single_all_M_experiment(
             _record_impl_action(
                 impl_actions, _dast_impl_key(M), seg_labels_impl, action_pilot
             )
-    sim_result["dast"]["time"] = float(time.perf_counter() - t0)
 
     _attach_sim_implementation(
         sim_result,
@@ -720,7 +716,9 @@ def run_multiple_all_M_experiments(
         "experiment_type": "all_M",
         "dams_mu_protocol": DAMS_MU_PROTOCOL,
         "dams_inner_crossfit_folds": dams_inner_crossfit_folds,
-        "standardize_logistic": dataset == "lazada" and action_method == "logistic",
+        "training_only_scaling": True,
+        "raw_forest_inputs": True,
+        "standardize_logistic": action_method == "logistic",
         "action_method": action_method,
         "logistic_action_c": logistic_action_c,
         "seed_sequence": seed_sequence,

@@ -90,7 +90,7 @@ from data_utils import (
 )
 
 from estimation import (
-    DEFAULT_LOGISTIC_ACTION_C, LOGISTIC_MIN_PER_ARM_CLASS, estimate_segment_policy, cost_adjusted_argmax_rows,
+    DEFAULT_LOGISTIC_ACTION_C, estimate_segment_policy, cost_adjusted_argmax_rows,
 )
 from evaluation import (  # 已改成多 action 版
     evaluate_policy_dr,
@@ -168,6 +168,7 @@ DAMS_ALGORITHM_PAIRS = (
     ("gmm", "gmm_dams"),
     ("clr", "clr_dams"),
 )
+CLUSTER_ALGORITHMS = {name for pair in DAMS_ALGORITHM_PAIRS for name in pair}
 DAMS_CLI_ALIASES = {
     "kmeans-dams": "kmeans_dams",
     "gmm-dams": "gmm_dams",
@@ -220,6 +221,19 @@ def _record_impl_action(impl_actions, algo, seg_labels_impl, action_per_segment=
         impl_actions[algo] = _impl_actions_from_segments(
             seg_labels_impl, action_per_segment
         )
+
+
+def _finish_policy_timer(metrics, started):
+    """Stop after policy assignment. Keep the scope on each resumable result."""
+    metrics["time"] = time.perf_counter() - started
+    metrics["time_scope"] = "policy_excluding_ope"
+
+
+def _finish_cluster_dams_timer(metrics, started, full_fits, model):
+    """Include just the selected pilot fit if the baseline already performed it."""
+    _finish_policy_timer(metrics, started)
+    if full_fits is not None and full_fits.get(metrics["best_M"]) is model:
+        metrics["time"] += model.pilot_fit_seconds
 
 
 def _record_ope_scores(
@@ -469,6 +483,9 @@ def _prepare_simulation(
     criteo_source: str = "sklift",
     criteo_csv_path: str | None = None,
     full_cohort: bool = False,
+    standardize_clusters: bool = True,
+    training_only_scaling: bool = True,
+    raw_forest_inputs: bool = True,
 ):
     if _requires_leaf():
         min_leaf_size = int(min_leaf_size)
@@ -521,7 +538,6 @@ def _prepare_simulation(
             impl_customer_id,
         ) = prep_out
         cohort_size = len(X)
-        scores_started = time.perf_counter()
         gamma_impl = compute_dr_gamma_matrix(
             X_impl,
             D_impl,
@@ -532,7 +548,6 @@ def _prepare_simulation(
         mu_impl = _build_mu_matrix(
             mu_pilot_models, X_impl, Gamma_pilot.shape[1]
         ).astype(np.float32)
-        timings["common_time"] += time.perf_counter() - scores_started
     else:
         (
             X_pilot,
@@ -568,7 +583,11 @@ def _prepare_simulation(
         X_pilot=X_pilot, D_pilot=D_pilot, y_pilot=y_pilot, Gamma_pilot=Gamma_pilot,
         X_impl=X_impl, D_impl=D_impl, y_impl=y_impl, mu_pilot_models=mu_pilot_models,
         dams_folds=dams_folds, mst_dams_folds=mst_dams_folds,
-        segment_scaler=segmentation_scaler(dataset, X), target=target_col,
+        # Only legacy checkpoints need the original Hillstrom feature transform.
+        segment_scaler=(None if raw_forest_inputs else
+                        segmentation_scaler(dataset, X_pilot if training_only_scaling else X)),
+        training_only_scaling=training_only_scaling, target=target_col,
+        standardize_clusters=standardize_clusters,
         mu_pilot_oof=mu_pilot_oof, value_type_dast=value_type_dast, value_type_dams=value_type_dams,
         action_method=action_method, min_leaf_size=min_leaf_size, n_folds_dams=n_folds_dams,
         logistic_action_c=logistic_action_c,
@@ -621,6 +640,7 @@ def _evaluate_algorithm_group(
     action_method, min_leaf_size, n_folds_dams, treatment_cost,
     save_offline_data, rng_state=None, logistic_action_c=DEFAULT_LOGISTIC_ACTION_C,
     dams_folds=None, mst_dams_folds=None, segment_scaler=None, target=None,
+    standardize_clusters=True, training_only_scaling=True,
     policytree_config=None, mst_config=None, mst_action_method=DEFAULT_MST_ACTION_METHOD,
 ):
     if rng_state is not None:
@@ -643,12 +663,12 @@ def _evaluate_algorithm_group(
             continue
         t0 = time.perf_counter()
         actions = np.full(len(D_impl), fixed_action, dtype=int)
+        _finish_policy_timer(sim_result[algo], t0)
         _record_ope_scores(
             sim_result, algo, X_impl=X_impl, D_impl=D_impl, y_impl=y_impl,
             seg_labels_impl=np.arange(len(D_impl)), action_per_segment=actions,
             mu_models=mu_pilot_models,
         )
-        sim_result[algo]["time"] = time.perf_counter() - t0
         if save_offline_data:
             _record_impl_action(impl_actions, algo, actions)
     
@@ -680,8 +700,7 @@ def _evaluate_algorithm_group(
             mu_mat_impl_t, treatment_cost=treatment_cost,
         )
         seg_labels_impl_t = a_hat_t
-        action_identity = np.arange(action_K, dtype=int)
-
+        _finish_policy_timer(sim_result["t_learner"], t0)
         _record_ope_scores(
             sim_result,
             "t_learner",
@@ -689,13 +708,10 @@ def _evaluate_algorithm_group(
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_t,
-            action_per_segment=action_identity,
+            action_per_segment=actions_all,
             mu_models=mu_pilot_models,
             
         )
-
-        t1 = time.perf_counter()
-        sim_result["t_learner"]["time"] = float(t1 - t0)
         if save_offline_data:
             _record_impl_action(impl_actions, "t_learner", seg_labels_impl_t)
 
@@ -724,7 +740,7 @@ def _evaluate_algorithm_group(
             mu_mat_impl_s, treatment_cost=treatment_cost,
         )
         seg_labels_impl_s = a_hat_s
-        action_identity = np.arange(action_K, dtype=int)
+        _finish_policy_timer(sim_result["s_learner"], t0)
         _record_ope_scores(
             sim_result,
             "s_learner",
@@ -732,14 +748,10 @@ def _evaluate_algorithm_group(
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_s,
-            action_per_segment=action_identity,
+            action_per_segment=actions_all,
             mu_models=mu_pilot_models,
             
         )
-
-        
-        t1 = time.perf_counter()
-        sim_result["s_learner"]["time"] = float(t1 - t0)
         if save_offline_data:
             _record_impl_action(impl_actions, "s_learner", seg_labels_impl_s)
 
@@ -775,8 +787,7 @@ def _evaluate_algorithm_group(
         # 3) evaluate the individual actions with the shared policy evaluators
         # trick: treat each action as its own "segment id"
         seg_labels_impl_x = a_hat_x
-        action_identity = np.arange(action_K, dtype=int)  # segment m -> action m
-
+        _finish_policy_timer(sim_result["x_learner"], t0)
         _record_ope_scores(
             sim_result,
             "x_learner",
@@ -784,13 +795,10 @@ def _evaluate_algorithm_group(
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_x,
-            action_per_segment=action_identity,
+            action_per_segment=actions_all,
             mu_models=mu_pilot_models,
             
         )
-        
-        t1 = time.perf_counter()
-        sim_result["x_learner"]["time"] = float(t1 - t0)
         if save_offline_data:
             _record_impl_action(impl_actions, "x_learner", seg_labels_impl_x)
 
@@ -841,8 +849,7 @@ def _evaluate_algorithm_group(
             
         # 3) evaluate with your unified OPE interface
         seg_labels_impl_dr = a_hat_dr.astype(int)
-        action_identity = np.arange(action_K, dtype=int)
-
+        _finish_policy_timer(sim_result["dr_learner"], t0)
         _record_ope_scores(
             sim_result,
             "dr_learner",
@@ -850,21 +857,26 @@ def _evaluate_algorithm_group(
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_dr,
-            action_per_segment=action_identity,
+            action_per_segment=actions_all,
             mu_models=mu_pilot_models,
             
         )
-
-        t1 = time.perf_counter()
-        sim_result["dr_learner"]["time"] = float(t1 - t0)
         if save_offline_data:
             _record_impl_action(impl_actions, "dr_learner", seg_labels_impl_dr)
 
-    # Segmentation uses its historical feature scale. OPE uses the original μ inputs.
+    # Clustering fits a separate scaler on each training set, including DAMS folds.
+    cluster_pilot, cluster_impl = X_pilot, X_impl
+    tree_pilot, tree_impl = X_pilot, X_impl
     X_ope = X_impl
-    if segment_scaler is not None:
+    if segment_scaler is not None and (not standardize_clusters or set(algorithms) - CLUSTER_ALGORITHMS):
         X_pilot = segment_scaler.transform(X_pilot)
         X_impl = segment_scaler.transform(X_impl)
+    if not standardize_clusters:
+        cluster_pilot, cluster_impl = X_pilot, X_impl
+
+    if not training_only_scaling:
+        tree_pilot, tree_impl = X_pilot, X_impl
+    scale_logistic = training_only_scaling or dataset == "lazada"
 
     for forest_key, tree_count in CAUSAL_FOREST_VARIANTS.items():
         if forest_key not in algorithms:
@@ -884,7 +896,7 @@ def _evaluate_algorithm_group(
             mu_hat_cf, treatment_cost=treatment_cost,
         )
         seg_labels_impl_cf = a_hat_cf.astype(int)      # (n,)
-        action_identity = np.arange(action_K, dtype=int)      # segment m -> action m
+        _finish_policy_timer(sim_result[forest_key], t0)
         _record_ope_scores(
             sim_result,
             forest_key,
@@ -892,14 +904,10 @@ def _evaluate_algorithm_group(
             D_impl=D_impl,
             y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_cf,
-            action_per_segment=action_identity,
+            action_per_segment=actions_all,
             mu_models=mu_pilot_models,
             
         )
-           
-            
-        t1 = time.perf_counter()
-        sim_result[forest_key]["time"] = float(t1 - t0)
         sim_result[forest_key]["num_trees"] = tree_count
         if save_offline_data:
             _record_impl_action(impl_actions, forest_key, seg_labels_impl_cf)
@@ -908,19 +916,23 @@ def _evaluate_algorithm_group(
     # --------------------------------------------------
     # 4a. KMeans
     # --------------------------------------------------
+    kmeans_full_fits = {} if {"kmeans", "kmeans_dams"}.issubset(algorithms) else None
     if "kmeans" in algorithms:
         t0 = time.perf_counter()
         kmeans_seg, seg_labels_pilot_kmeans, best_M_kmeans = run_kmeans_segmentation(
-            X_pilot, M_candidates=M_candidates, random_state=seed
+            cluster_pilot, M_candidates=M_candidates, random_state=seed,
+            standardize=standardize_clusters, full_fits=kmeans_full_fits,
         )
         sim_result["kmeans"]["best_M"] = best_M_kmeans
         sim_result["kmeans"]["n_segments_pilot"] = len(np.unique(seg_labels_pilot_kmeans))
         action_kmeans = estimate_segment_policy(
-            X_pilot, y_pilot, D_pilot, seg_labels_pilot_kmeans,
+            kmeans_seg.transform(cluster_pilot) if action_method == "logistic" else cluster_pilot,
+            y_pilot, D_pilot, seg_labels_pilot_kmeans,
             method=action_method, Gamma=Gamma_pilot,
             treatment_cost=treatment_cost,
         )  # shape (M_k,), each in {0,...,K-1}
-        seg_labels_impl_kmeans = kmeans_seg.assign(X_impl)
+        seg_labels_impl_kmeans = kmeans_seg.assign(cluster_impl)
+        _finish_policy_timer(sim_result["kmeans"], t0)
         _record_ope_scores(
             sim_result,
             "kmeans",
@@ -932,9 +944,6 @@ def _evaluate_algorithm_group(
             mu_models=mu_pilot_models,
             
         )
-            
-        t1 = time.perf_counter()
-        sim_result["kmeans"]["time"] = float(t1 - t0)
         if save_offline_data:
             _record_impl_action(
                 impl_actions, "kmeans", seg_labels_impl_kmeans, action_kmeans
@@ -948,11 +957,13 @@ def _evaluate_algorithm_group(
         t0 = time.perf_counter()
         kmeans_dams_seg, seg_labels_pilot_kmeans_dams, best_M_kmeans_dams = (
             run_kmeans_dams_segmentation(
-                X_pilot,
+                cluster_pilot,
                 D_pilot,
                 y_pilot,
                 Gamma_pilot,
+                full_fits=kmeans_full_fits,
                 dams_folds=dams_folds,
+                standardize=standardize_clusters,
                 M_candidates=M_candidates,
                 random_state=seed,
                 value_type_dams=value_type_dams,
@@ -965,11 +976,15 @@ def _evaluate_algorithm_group(
         sim_result["kmeans_dams"]["n_segments_pilot"] = len(np.unique(seg_labels_pilot_kmeans_dams))
         
         action_kmeans_dams = estimate_segment_policy(
-            X_pilot, y_pilot, D_pilot, seg_labels_pilot_kmeans_dams,
+            kmeans_dams_seg.transform(cluster_pilot) if action_method == "logistic" else cluster_pilot,
+            y_pilot, D_pilot, seg_labels_pilot_kmeans_dams,
             method=action_method, Gamma=Gamma_pilot,
             treatment_cost=treatment_cost,
         )
-        seg_labels_impl_kmeans_dams = kmeans_dams_seg.assign(X_impl)
+        seg_labels_impl_kmeans_dams = kmeans_dams_seg.assign(cluster_impl)
+        _finish_cluster_dams_timer(
+            sim_result["kmeans_dams"], t0, kmeans_full_fits, kmeans_dams_seg,
+        )
         _record_ope_scores(
             sim_result,
             "kmeans_dams",
@@ -981,9 +996,6 @@ def _evaluate_algorithm_group(
             mu_models=mu_pilot_models,
             
         )
-        
-        t1 = time.perf_counter()
-        sim_result["kmeans_dams"]["time"] = float(t1 - t0)
         if save_offline_data:
             _record_impl_action(
                 impl_actions,
@@ -1006,9 +1018,10 @@ def _evaluate_algorithm_group(
     if "gmm" in algorithms:
         t0 = time.perf_counter()
         gmm_seg, seg_labels_pilot_gmm, best_M_gmm = run_gmm_segmentation(
-            X_pilot,
+            cluster_pilot,
             M_candidates=M_candidates,
             random_state=seed,
+            standardize=standardize_clusters,
             covariance_type=covariance_type,
             full_fits=gmm_full_fits,
         )
@@ -1016,11 +1029,13 @@ def _evaluate_algorithm_group(
         sim_result["gmm"]["n_segments_pilot"] = len(np.unique(seg_labels_pilot_gmm))
         
         action_gmm = estimate_segment_policy(
-            X_pilot, y_pilot, D_pilot, seg_labels_pilot_gmm,
+            gmm_seg.transform(cluster_pilot) if action_method == "logistic" else cluster_pilot,
+            y_pilot, D_pilot, seg_labels_pilot_gmm,
             method=action_method, Gamma=Gamma_pilot,
             treatment_cost=treatment_cost,
         )
-        seg_labels_impl_gmm = gmm_seg.assign(X_impl)
+        seg_labels_impl_gmm = gmm_seg.assign(cluster_impl)
+        _finish_policy_timer(sim_result["gmm"], t0)
         _record_ope_scores(
             sim_result,
             "gmm",
@@ -1032,9 +1047,6 @@ def _evaluate_algorithm_group(
             mu_models=mu_pilot_models,
             
         )
-            
-        t1 = time.perf_counter()
-        sim_result["gmm"]["time"] = float(t1 - t0)
         if save_offline_data:
             _record_impl_action(
                 impl_actions, "gmm", seg_labels_impl_gmm, action_gmm
@@ -1048,12 +1060,13 @@ def _evaluate_algorithm_group(
         t0 = time.perf_counter()
         gmm_dams_seg, seg_labels_pilot_gmm_dams, best_M_gmm_dams = (
             run_gmm_dams_segmentation(
-                X_pilot,
+                cluster_pilot,
                 D_pilot,
                 y_pilot,
                 Gamma_pilot,
                 M_candidates,
                 dams_folds=dams_folds,
+                standardize=standardize_clusters,
                 random_state=seed,
                 value_type_dams=value_type_dams,
                 action_method=action_method,
@@ -1068,11 +1081,15 @@ def _evaluate_algorithm_group(
         sim_result["gmm_dams"]["n_segments_pilot"] = len(np.unique(seg_labels_pilot_gmm_dams))
         
         action_gmm_dams = estimate_segment_policy(
-            X_pilot, y_pilot, D_pilot, seg_labels_pilot_gmm_dams,
+            gmm_dams_seg.transform(cluster_pilot) if action_method == "logistic" else cluster_pilot,
+            y_pilot, D_pilot, seg_labels_pilot_gmm_dams,
             method=action_method, Gamma=Gamma_pilot,
             treatment_cost=treatment_cost,
         )
-        seg_labels_impl_gmm_dams = gmm_dams_seg.assign(X_impl)
+        seg_labels_impl_gmm_dams = gmm_dams_seg.assign(cluster_impl)
+        _finish_cluster_dams_timer(
+            sim_result["gmm_dams"], t0, gmm_full_fits, gmm_dams_seg,
+        )
         _record_ope_scores(
             sim_result,
             "gmm_dams",
@@ -1084,9 +1101,6 @@ def _evaluate_algorithm_group(
             mu_models=mu_pilot_models,
             
         )
-            
-        t1 = time.perf_counter()
-        sim_result["gmm_dams"]["time"] = float(t1 - t0)
         if save_offline_data:
             _record_impl_action(
                 impl_actions,
@@ -1106,25 +1120,27 @@ def _evaluate_algorithm_group(
     if "clr" in algorithms:
         t0 = time.perf_counter()
         clr_seg, seg_labels_pilot_clr, best_M_clr = run_clr_segmentation(
-            X_pilot,
+            cluster_pilot,
             D_pilot,
             y_pilot,
             M_candidates,
             random_state=seed,
+            standardize=standardize_clusters,
             standardize_logistic=dataset == "lazada",
             full_fits=clr_full_fits,
         )
-        sim_result["clr"]["standardize_logistic"] = dataset == "lazada"
+        sim_result["clr"]["standardize_logistic"] = standardize_clusters or dataset == "lazada"
         sim_result["clr"]["best_M"] = best_M_clr
         sim_result["clr"]["n_segments_pilot"] = len(np.unique(seg_labels_pilot_clr))
         
         action_clr = estimate_segment_policy(
-            clr_seg.logistic_features(X_pilot) if action_method == "logistic" else X_pilot,
+            clr_seg.logistic_features(cluster_pilot) if action_method == "logistic" else cluster_pilot,
             y_pilot, D_pilot, seg_labels_pilot_clr,
             method=action_method, Gamma=Gamma_pilot,
             treatment_cost=treatment_cost,
         )
-        seg_labels_impl_clr = clr_seg.assign(X_impl)
+        seg_labels_impl_clr = clr_seg.assign(cluster_impl)
+        _finish_policy_timer(sim_result["clr"], t0)
         _record_ope_scores(
             sim_result,
             "clr",
@@ -1136,9 +1152,6 @@ def _evaluate_algorithm_group(
             mu_models=mu_pilot_models,
             
         )
-            
-        t1 = time.perf_counter()
-        sim_result["clr"]["time"] = float(t1 - t0)
         if save_offline_data:
             _record_impl_action(
                 impl_actions, "clr", seg_labels_impl_clr, action_clr
@@ -1152,12 +1165,13 @@ def _evaluate_algorithm_group(
         t0 = time.perf_counter()
         clr_dams_seg, seg_labels_pilot_clr_dams, best_M_clr_dams = (
             run_clr_dams_segmentation(
-                X_pilot,
+                cluster_pilot,
                 D_pilot,
                 y_pilot,
                 Gamma_pilot,
                 M_candidates,
                 dams_folds=dams_folds,
+                standardize=standardize_clusters,
                 random_state=seed,
                 value_type_dams=value_type_dams,
                 action_method=action_method,
@@ -1167,16 +1181,19 @@ def _evaluate_algorithm_group(
                 treatment_cost=treatment_cost,
             )
         )
-        sim_result["clr_dams"]["standardize_logistic"] = dataset == "lazada"
+        sim_result["clr_dams"]["standardize_logistic"] = standardize_clusters or dataset == "lazada"
         sim_result["clr_dams"]["best_M"] = best_M_clr_dams
         sim_result["clr_dams"]["n_segments_pilot"] = len(np.unique(seg_labels_pilot_clr_dams))
         action_clr_dams = estimate_segment_policy(
-            clr_dams_seg.logistic_features(X_pilot) if action_method == "logistic" else X_pilot,
+            clr_dams_seg.logistic_features(cluster_pilot) if action_method == "logistic" else cluster_pilot,
             y_pilot, D_pilot, seg_labels_pilot_clr_dams,
             method=action_method, Gamma=Gamma_pilot,
             treatment_cost=treatment_cost,
         )
-        seg_labels_impl_clr_dams = clr_dams_seg.assign(X_impl)
+        seg_labels_impl_clr_dams = clr_dams_seg.assign(cluster_impl)
+        _finish_cluster_dams_timer(
+            sim_result["clr_dams"], t0, clr_full_fits, clr_dams_seg,
+        )
         _record_ope_scores(
             sim_result,
             "clr_dams",
@@ -1188,8 +1205,6 @@ def _evaluate_algorithm_group(
             mu_models=mu_pilot_models,
             
         )
-        t1 = time.perf_counter()
-        sim_result["clr_dams"]["time"] = float(t1 - t0)
         if save_offline_data:
             _record_impl_action(
                 impl_actions,
@@ -1213,7 +1228,7 @@ def _evaluate_algorithm_group(
             best_M_dast,
             best_action_dast_pilot,
         ) = run_dast_dams(
-            X_pilot,
+            tree_pilot,
             D_pilot,
             y_pilot,
             Gamma_pilot,
@@ -1226,10 +1241,11 @@ def _evaluate_algorithm_group(
             n_folds=n_folds_dams,
             treatment_cost=treatment_cost,
             logistic_action_c=logistic_action_c,
-            standardize_logistic=dataset == "lazada",
+            standardize_logistic=scale_logistic,
+            standardize_variance=training_only_scaling,
         )
         if method == "logistic":
-            sim_result[das_key]["standardize_logistic"] = dataset == "lazada"
+            sim_result[das_key]["standardize_logistic"] = scale_logistic
         sim_result[das_key]["split_tie_stats"] = {
             "final": tree_final.tie_stats(),
             "dams_folds": tree_final.dams_fold_tie_stats,
@@ -1238,7 +1254,8 @@ def _evaluate_algorithm_group(
         sim_result[das_key]["n_segments_pilot"] = len(np.unique(seg_labels_pilot_dast))
         sim_result[das_key]["n_leaves"] = len(tree_final._get_leaf_nodes())
 
-        seg_labels_impl_dast = tree_final.assign(X_impl)
+        seg_labels_impl_dast = tree_final.assign(tree_impl)
+        _finish_policy_timer(sim_result[das_key], t0)
         _record_ope_scores(
             sim_result,
             das_key,
@@ -1250,9 +1267,6 @@ def _evaluate_algorithm_group(
             mu_models=mu_pilot_models,
             
         )
-            
-        t1 = time.perf_counter()
-        sim_result[das_key]["time"] = float(t1 - t0)
         if save_offline_data:
             _record_impl_action(
                 impl_actions,
@@ -1274,15 +1288,16 @@ def _evaluate_algorithm_group(
                 raise ValueError("Missing MST parameters. Run python scripts/finetune_mst.py first.")
             config = mst_config
             tree_mst, seg_labels_pilot_mst = fit_mst_fixed(
-                X_pilot, D_pilot, y_pilot, standardize_logistic=dataset == "lazada", **config,
+                tree_pilot, D_pilot, y_pilot, standardize_logistic=scale_logistic, **config,
             )
             sim_result[mst_key].update(config, action_method=mst_action_method)
             leaf_action_method = mst_action_method
         else:
             tree_mst, seg_labels_pilot_mst, best_M_mst = run_mst_dams(
-                X_pilot, D_pilot, y_pilot, Gamma_pilot, M_candidates,
+                tree_pilot, D_pilot, y_pilot, Gamma_pilot, M_candidates,
                 dams_folds=mst_dams_folds,
-                standardize_logistic=dataset == "lazada",
+                standardize_logistic=scale_logistic,
+                legacy_variance_ties=not training_only_scaling,
                 min_leaf_size=min_leaf_size, value_type_dams=value_type_dams,
                 action_method=action_method, treatment_cost=treatment_cost,
                 n_folds=len(mst_dams_folds) if mst_dams_folds is not None else n_folds_dams,
@@ -1299,13 +1314,13 @@ def _evaluate_algorithm_group(
         label = "MST" if mst_key == "mst" else "MST-DAMS"
         print(f"{label} - Segments: {n_leaves}, Actions: {action_mst}")
 
-        seg_labels_impl_mst = tree_mst.assign(X_impl)
+        seg_labels_impl_mst = tree_mst.assign(tree_impl)
+        _finish_policy_timer(sim_result[mst_key], t0)
         _record_ope_scores(
             sim_result, mst_key, X_impl=X_ope, D_impl=D_impl, y_impl=y_impl,
             seg_labels_impl=seg_labels_impl_mst, action_per_segment=action_mst,
             mu_models=mu_pilot_models,
         )
-        sim_result[mst_key]["time"] = float(time.perf_counter() - t0)
         if save_offline_data:
             _record_impl_action(impl_actions, mst_key, seg_labels_impl_mst, action_mst)
 
@@ -1328,6 +1343,7 @@ def _evaluate_algorithm_group(
         sim_result["policytree"].update(config)
         sim_result["policytree"].update(diagnostics)
 
+        _finish_policy_timer(sim_result["policytree"], t0)
         # Treat each impl customer as their own "segment" for OPE reuse
         seg_labels_individual = np.arange(len(X_impl))
         _record_ope_scores(
@@ -1342,9 +1358,6 @@ def _evaluate_algorithm_group(
             
         )
 
-        t1 = time.perf_counter()
-        sim_result["policytree"]["time"] = float(t1 - t0)
-
         if save_offline_data:
             _record_impl_action(impl_actions, "policytree", action_impl_policytree)
 
@@ -1352,7 +1365,7 @@ def _evaluate_algorithm_group(
         print(
             f"PolicyTree ({config}) - "
             f"Treated: {n_treated}/{len(action_impl_policytree)}, "
-            f"Time: {t1 - t0:.2f} seconds"
+            f"Time: {sim_result['policytree']['time']:.2f} seconds"
         )
 
     return sim_result, impl_actions
@@ -1497,6 +1510,9 @@ def _evaluate_cached_group(group, path, mst_config=None):
     if mst_config is not None:
         inputs["mst_config"] = mst_config
     inputs.pop("common_time", None)
+    # Inputs from already-running parents predate training-only cluster scaling.
+    inputs.setdefault("standardize_clusters", False)
+    inputs.setdefault("training_only_scaling", False)
     # Older workers stored the tie rule in their cached inputs.
     if (inputs.pop("only_non_negative_split", False)
             or inputs.pop("leaf_tie_break", "first") != "first"):
@@ -1856,6 +1872,22 @@ def run_multiple_experiments(
         raise ValueError("Concurrency limits must be positive")
     if mu_model_type == "lightgbm_clf":
         expected_params["lightgbm_clf_scale_pos_weight"] = LIGHTGBM_CLASSIFIER_POS_WEIGHT
+    if saved_params is None or saved_params.get("raw_forest_inputs"):
+        expected_params["raw_forest_inputs"] = True
+    elif dataset == "hillstrom" and ({"policytree"} | set(CAUSAL_FOREST_VARIANTS)).intersection(ALGO_LIST):
+        print("[RESUME] Preserving the checkpoint's Hillstrom forest scaling.")
+    # Resume old runs with their original feature geometry, including cached seeds.
+    if saved_params is None or saved_params.get("training_only_scaling"):
+        expected_params["training_only_scaling"] = True
+        if "mst-dams" in ALGO_LIST:
+            expected_params["mst_pruning_tie_break"] = "first"
+    else:
+        print("[RESUME] Preserving legacy tree scaling and pruning for this checkpoint.")
+    if CLUSTER_ALGORITHMS.intersection(ALGO_LIST):
+        if saved_params is None or saved_params.get("standardize_clusters"):
+            expected_params["standardize_clusters"] = True
+        else:
+            print("[RESUME] Using the checkpoint's legacy clustering scale.")
     if _uses_dams(ALGO_LIST):
         expected_params["dams_mu_protocol"] = DAMS_MU_PROTOCOL
         expected_params["dams_inner_crossfit_folds"] = dams_inner_crossfit_folds
@@ -1868,7 +1900,7 @@ def run_multiple_experiments(
         if policytree_config is None:
             raise ValueError("Missing Policy Tree parameters. Run python scripts/finetune_policytree.py first.")
         expected_params["policytree_config"] = policytree_config
-    if dataset == "lazada" and {"mst", "mst-dams"}.intersection(ALGO_LIST):
+    if (expected_params.get("training_only_scaling") or dataset == "lazada") and {"mst", "mst-dams"}.intersection(ALGO_LIST):
         expected_params["mst_standardize_logistic"] = True
     if "mst-dams" in ALGO_LIST:
         expected_params["mst_grow_protocol"] = "deterministic_depth_reuse"
@@ -1884,7 +1916,8 @@ def run_multiple_experiments(
             or (action_method == "logistic" and set(ALGO_LIST) & {
                 "mst-dams", "kmeans", "kmeans_dams", "gmm", "gmm_dams", "clr", "clr_dams"
             })):
-        expected_params["logistic_min_per_arm_class"] = LOGISTIC_MIN_PER_ARM_CLASS
+        # Keep the checkpoint key to reject resumes with the previous cutoff.
+        expected_params["logistic_min_per_arm_class"] = 0
     if _requires_leaf():
         expected_params["min_leaf_size"] = min_leaf_size
     if dataset == "criteo":
@@ -1942,6 +1975,9 @@ def run_multiple_experiments(
             seed_rng.randint(0, 1_000_000)
 
     options = dict(
+        standardize_clusters=expected_params.get("standardize_clusters", False),
+        training_only_scaling=expected_params.get("training_only_scaling", False),
+        raw_forest_inputs=expected_params.get("raw_forest_inputs", False),
         sample_frac=sample_frac,
         pilot_frac=pilot_frac,
         train_frac=train_frac,

@@ -395,7 +395,7 @@ def mu_loader_options(dataset):
 
 
 def segmentation_scaler(dataset, X):
-    # Preserve the original Hillstrom feature geometry for segmentation only.
+    """Reproduce the original Hillstrom transform when resuming older checkpoints."""
     return StandardScaler().fit(X) if dataset == "hillstrom" else None
 
 

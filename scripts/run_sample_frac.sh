@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Percentages use the experiment pool (Hillstrom 51,200, Criteo 1,328,062, Lazada 145,336).
-EXP_ROOT="${EXP_ROOT:-exp_jan}"
+EXP_ROOT="${EXP_ROOT:-exp_jan_scale}"
 DEFAULT_DATASET=criteo  # hillstrom, criteo or lazada
 DEFAULT_TARGET=conversion  # conversion or visit. Lazada defaults to response.
 CRITEO_SAMPLE_PCTS=(10 20)
@@ -15,29 +15,29 @@ ALGO_JOBS="${ALGO_JOBS:-10}"    # Total concurrent tasks per sample size.
 GROUP_JOBS="${GROUP_JOBS:-5}"    # Concurrent seeds per algorithm group.
 R_GROUP_JOBS="${R_GROUP_JOBS:-4}" # Additional cap per PolicyTree / Causal Forest group.
 RESUME="${RESUME:-0}"           # Set to 1 to continue matching checkpoints.
-PILOT_FRAC="${PILOT_FRAC:-0.40}"
+PILOT_FRAC="${PILOT_FRAC:-0.50}"
 SEED_SEQUENCE="${SEED_SEQUENCE:-1088}"
 N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
 MU_CROSSFIT_FOLDS="${MU_CROSSFIT_FOLDS:-}"
 ALGORITHMS=(
     # DAS variants run separately. MST and MST-DAMS also run in separate groups.
-    # dast-logistic-action
+    dast-logistic-action
     dast-dim-action
     dast-dr-action
     
-    # mst-dams
+    mst-dams
     mst
 
     kmeans
-    # kmeans-dams
+    kmeans-dams
 
     gmm
-    # gmm-dams
+    gmm-dams
 
     clr
-    # clr-dams
+    clr-dams
 
-    # policytree
+    policytree
 
     causal_forest_1000
     # One shared group for the meta-learners and uniform benchmarks.

@@ -47,22 +47,22 @@
           "value_type": "dr"
         },
         {
-          "cv_score": 0.00326703236399199,
+          "cv_score": 0.003271241906544749,
           "fold_M": [
             5,
             2,
             5,
-            2,
+            7,
             2
           ],
           "min_leaf_size": 50,
           "value_type": "dr"
         },
         {
-          "cv_score": 0.003241653151758186,
+          "cv_score": 0.003238243879386169,
           "fold_M": [
             1,
-            8,
+            5,
             2,
             1,
             2
@@ -107,6 +107,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "dr",
         "value_type_dast": "dr",
@@ -119,7 +120,7 @@
       "value_type": "dr"
     },
     "lightgbm_clf|hybrid|hybrid": {
-      "cv_score": 0.0033068892247239594,
+      "cv_score": 0.0033165575228213226,
       "fold_M": [
         1,
         7,
@@ -129,7 +130,7 @@
       ],
       "grid_results": [
         {
-          "cv_score": 0.0033068892247239594,
+          "cv_score": 0.0033165575228213226,
           "fold_M": [
             1,
             7,
@@ -141,7 +142,7 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.0032730373967723822,
+          "cv_score": 0.003282732246151408,
           "fold_M": [
             1,
             6,
@@ -153,7 +154,7 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.003256031170707003,
+          "cv_score": 0.003265726020086029,
           "fold_M": [
             1,
             3,
@@ -183,7 +184,7 @@
             3,
             2,
             2,
-            8
+            4
           ],
           "min_leaf_size": 100,
           "value_type": "hybrid"
@@ -225,6 +226,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "hybrid",
         "value_type_dast": "hybrid",
@@ -283,9 +285,9 @@
           "value_type": "dr"
         },
         {
-          "cv_score": 0.0031419624380424425,
+          "cv_score": 0.003138323373478083,
           "fold_M": [
-            2,
+            8,
             1,
             3,
             2,
@@ -295,11 +297,11 @@
           "value_type": "dr"
         },
         {
-          "cv_score": 0.003184350717811221,
+          "cv_score": 0.0032037160601262387,
           "fold_M": [
             1,
             1,
-            8,
+            2,
             1,
             1
           ],
@@ -343,6 +345,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "dr",
         "value_type_dast": "dr",
@@ -355,7 +358,7 @@
       "value_type": "dr"
     },
     "lightgbm_reg|hybrid|hybrid": {
-      "cv_score": 0.0032070015106884487,
+      "cv_score": 0.003200788775016953,
       "fold_M": [
         3,
         3,
@@ -365,7 +368,7 @@
       ],
       "grid_results": [
         {
-          "cv_score": 0.0032070015106884487,
+          "cv_score": 0.003200788775016953,
           "fold_M": [
             3,
             3,
@@ -377,7 +380,7 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.003206450665345085,
+          "cv_score": 0.0031937623421247983,
           "fold_M": [
             3,
             3,
@@ -389,9 +392,9 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.0031966514502263176,
+          "cv_score": 0.003102711347141548,
           "fold_M": [
-            3,
+            8,
             7,
             2,
             4,
@@ -401,25 +404,25 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.003196471861837431,
+          "cv_score": 0.0031979431554777496,
           "fold_M": [
             3,
             7,
             2,
-            4,
-            7
+            8,
+            6
           ],
           "min_leaf_size": 50,
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.0031818063860229407,
+          "cv_score": 0.0031794003479823072,
           "fold_M": [
-            3,
-            8,
             6,
-            3,
-            7
+            7,
+            5,
+            7,
+            6
           ],
           "min_leaf_size": 100,
           "value_type": "hybrid"
@@ -461,6 +464,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "hybrid",
         "value_type_dast": "hybrid",
@@ -519,9 +523,9 @@
           "value_type": "dr"
         },
         {
-          "cv_score": 0.0032317002739490203,
+          "cv_score": 0.0032156322975648937,
           "fold_M": [
-            6,
+            8,
             2,
             5,
             2,
@@ -531,10 +535,10 @@
           "value_type": "dr"
         },
         {
-          "cv_score": 0.003225720605401144,
+          "cv_score": 0.0032232835276608963,
           "fold_M": [
             1,
-            7,
+            4,
             2,
             1,
             1
@@ -579,6 +583,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "dr",
         "value_type_dast": "dr",
@@ -591,12 +596,12 @@
       "value_type": "dr"
     },
     "linear|hybrid|hybrid": {
-      "cv_score": 0.0032032903354253287,
+      "cv_score": 0.003207738359687386,
       "fold_M": [
+        7,
+        7,
         3,
-        2,
-        3,
-        3,
+        6,
         8
       ],
       "grid_results": [
@@ -613,9 +618,9 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.003201839347433983,
+          "cv_score": 0.003207738359687386,
           "fold_M": [
-            5,
+            7,
             7,
             3,
             6,
@@ -637,32 +642,32 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.003126041843062074,
+          "cv_score": 0.0031293311085512157,
           "fold_M": [
-            8,
+            6,
             2,
             3,
-            5,
-            8
+            7,
+            6
           ],
           "min_leaf_size": 50,
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.0030572105604626297,
+          "cv_score": 0.003076113290485528,
           "fold_M": [
-            8,
             4,
-            8,
+            4,
             2,
-            7
+            7,
+            8
           ],
           "min_leaf_size": 100,
           "value_type": "hybrid"
         }
       ],
       "metric": "aipw_net_policy_value",
-      "min_leaf_size": 5,
+      "min_leaf_size": 10,
       "protocol": {
         "M_candidates": [
           1,
@@ -697,6 +702,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "hybrid",
         "value_type_dast": "hybrid",
@@ -815,6 +821,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "dr",
         "value_type_dast": "dr",
@@ -861,36 +868,36 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.0036348517387506164,
+          "cv_score": 0.003619521042176278,
           "fold_M": [
             4,
             8,
+            4,
             8,
-            6,
             6
           ],
           "min_leaf_size": 20,
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.003547535637335827,
+          "cv_score": 0.003562250938828423,
           "fold_M": [
             3,
             7,
+            4,
             7,
-            3,
             5
           ],
           "min_leaf_size": 50,
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.0029388615237350207,
+          "cv_score": 0.0029033549792865303,
           "fold_M": [
             2,
-            6,
-            4,
-            2,
+            5,
+            8,
+            8,
             3
           ],
           "min_leaf_size": 100,
@@ -933,6 +940,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "hybrid",
         "value_type_dast": "hybrid",
@@ -1181,13 +1189,13 @@
       "value_type": "hybrid"
     },
     "mlp_reg|dr|dr": {
-      "cv_score": 0.004070661592530917,
+      "cv_score": 0.003967333890446958,
       "fold_M": [
-        5,
+        4,
         2,
         1,
-        8,
-        4
+        7,
+        1
       ],
       "grid_results": [
         {
@@ -1215,44 +1223,44 @@
           "value_type": "dr"
         },
         {
-          "cv_score": 0.004070661592530917,
+          "cv_score": 0.0039162110848046505,
           "fold_M": [
             5,
             2,
             1,
-            8,
-            4
+            3,
+            1
           ],
           "min_leaf_size": 20,
           "value_type": "dr"
         },
         {
-          "cv_score": 0.003976223186709958,
+          "cv_score": 0.003967333890446958,
           "fold_M": [
             4,
             2,
             1,
-            3,
+            7,
             1
           ],
           "min_leaf_size": 50,
           "value_type": "dr"
         },
         {
-          "cv_score": 0.003223850314889167,
+          "cv_score": 0.003324287563032272,
           "fold_M": [
             1,
-            3,
-            4,
             5,
-            2
+            2,
+            5,
+            4
           ],
           "min_leaf_size": 100,
           "value_type": "dr"
         }
       ],
       "metric": "aipw_net_policy_value",
-      "min_leaf_size": 20,
+      "min_leaf_size": 50,
       "protocol": {
         "M_candidates": [
           1,
@@ -1287,6 +1295,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "dr",
         "value_type_dast": "dr",
@@ -1299,13 +1308,13 @@
       "value_type": "dr"
     },
     "mlp_reg|hybrid|hybrid": {
-      "cv_score": 0.004212631345066954,
+      "cv_score": 0.004050125732721629,
       "fold_M": [
-        8,
+        6,
         7,
         8,
-        8,
-        8
+        7,
+        6
       ],
       "grid_results": [
         {
@@ -1321,9 +1330,9 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.004049064986695612,
+          "cv_score": 0.004027255210975458,
           "fold_M": [
-            8,
+            7,
             8,
             8,
             8,
@@ -1333,36 +1342,36 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.004212631345066954,
+          "cv_score": 0.004050125732721629,
           "fold_M": [
-            8,
+            6,
             7,
             8,
-            8,
-            8
+            7,
+            6
           ],
           "min_leaf_size": 20,
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.004033861080500363,
+          "cv_score": 0.0038730695111697405,
           "fold_M": [
             8,
             6,
             8,
             8,
-            8
+            6
           ],
           "min_leaf_size": 50,
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.003926609917761212,
+          "cv_score": 0.003670401619860788,
           "fold_M": [
-            3,
-            8,
-            8,
             7,
+            8,
+            8,
+            4,
             5
           ],
           "min_leaf_size": 100,
@@ -1405,6 +1414,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "hybrid",
         "value_type_dast": "hybrid",
@@ -1523,6 +1533,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "dr",
         "value_type_dast": "dr",
@@ -1535,19 +1546,19 @@
       "value_type": "dr"
     },
     "xgboost_clf|hybrid|hybrid": {
-      "cv_score": 0.003188128974954116,
+      "cv_score": 0.0032331800194297616,
       "fold_M": [
-        1,
+        6,
         5,
-        4,
+        3,
         2,
-        7
+        6
       ],
       "grid_results": [
         {
-          "cv_score": 0.003188128974954116,
+          "cv_score": 0.0031746220573518704,
           "fold_M": [
-            1,
+            7,
             5,
             4,
             2,
@@ -1557,9 +1568,9 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.003161697227708389,
+          "cv_score": 0.0032331800194297616,
           "fold_M": [
-            1,
+            6,
             5,
             3,
             2,
@@ -1569,22 +1580,22 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.003153119893671843,
+          "cv_score": 0.0031268931646132045,
           "fold_M": [
-            5,
+            8,
             5,
             2,
-            2,
+            7,
             8
           ],
           "min_leaf_size": 20,
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.0031388503846073914,
+          "cv_score": 0.003104389515878768,
           "fold_M": [
             3,
-            8,
+            5,
             2,
             2,
             8
@@ -1593,20 +1604,20 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.0030511543952015554,
+          "cv_score": 0.0031802797054939036,
           "fold_M": [
-            7,
-            8,
+            1,
             5,
+            8,
             3,
-            6
+            5
           ],
           "min_leaf_size": 100,
           "value_type": "hybrid"
         }
       ],
       "metric": "aipw_net_policy_value",
-      "min_leaf_size": 5,
+      "min_leaf_size": 10,
       "protocol": {
         "M_candidates": [
           1,
@@ -1641,6 +1652,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "hybrid",
         "value_type_dast": "hybrid",
@@ -1759,6 +1771,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "dr",
         "value_type_dast": "dr",
@@ -1771,12 +1784,12 @@
       "value_type": "dr"
     },
     "xgboost_reg|hybrid|hybrid": {
-      "cv_score": 0.0032792083785654486,
+      "cv_score": 0.0032791848286607556,
       "fold_M": [
         3,
+        7,
+        5,
         6,
-        5,
-        5,
         3
       ],
       "grid_results": [
@@ -1817,23 +1830,23 @@
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.0032792083785654486,
+          "cv_score": 0.0032791848286607556,
           "fold_M": [
             3,
+            7,
+            5,
             6,
-            5,
-            5,
             3
           ],
           "min_leaf_size": 50,
           "value_type": "hybrid"
         },
         {
-          "cv_score": 0.0031142571361783395,
+          "cv_score": 0.0031272979039546666,
           "fold_M": [
-            8,
-            8,
-            8,
+            3,
+            5,
+            5,
             1,
             3
           ],
@@ -1877,6 +1890,7 @@
         "seed": 42,
         "standardize_logistic": false,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_type_dams": "hybrid",
         "value_type_dast": "hybrid",
@@ -1908,6 +1922,7 @@
         "standardize": false
       },
       "status": "complete",
+      "training_only_scaling": true,
       "value_type": "dr"
     },
     "lightgbm_reg|cost=0": {
@@ -1928,6 +1943,7 @@
         "standardize": false
       },
       "status": "complete",
+      "training_only_scaling": true,
       "value_type": "dr"
     },
     "linear|cost=0": {
@@ -1948,6 +1964,7 @@
         "standardize": false
       },
       "status": "complete",
+      "training_only_scaling": true,
       "value_type": "dr"
     },
     "logistic|cost=0": {
@@ -1968,6 +1985,7 @@
         "standardize": true
       },
       "status": "complete",
+      "training_only_scaling": true,
       "value_type": "hybrid"
     },
     "mlp_clf|cost=0": {
@@ -1991,15 +2009,15 @@
       "value_type": "dr"
     },
     "mlp_reg|cost=0": {
-      "cv_score": 0.004212631345066954,
+      "cv_score": 0.004050125732721629,
       "dams_inner_crossfit_folds": null,
       "dams_mu_protocol": "fold_training_only",
       "fold_M": [
-        8,
+        6,
         7,
         8,
-        8,
-        8
+        7,
+        6
       ],
       "metric": "aipw_net_policy_value",
       "min_leaf_size": 20,
@@ -2008,6 +2026,7 @@
         "standardize": true
       },
       "status": "complete",
+      "training_only_scaling": true,
       "value_type": "hybrid"
     },
     "xgboost_clf|cost=0": {
@@ -2028,6 +2047,7 @@
         "standardize": false
       },
       "status": "complete",
+      "training_only_scaling": true,
       "value_type": "dr"
     },
     "xgboost_reg|cost=0": {
@@ -2048,6 +2068,7 @@
         "standardize": false
       },
       "status": "complete",
+      "training_only_scaling": true,
       "value_type": "dr"
     }
   },
@@ -3004,78 +3025,161 @@
   },
   "mst": {
     "log_loss": {
-      "cv_score": 0.012659716989059747,
+      "cv_score": 0.012581507188426688,
       "grid_results": [
         {
-          "cv_score": 0.012678705881969815,
+          "cv_score": 0.012581507188426688,
           "max_depth": 1,
           "min_leaf_size": 5
         },
         {
-          "cv_score": 0.012678705881969815,
+          "cv_score": 0.012581507188426688,
           "max_depth": 1,
           "min_leaf_size": 10
         },
         {
-          "cv_score": 0.012678705881969815,
+          "cv_score": 0.012581507188426688,
           "max_depth": 1,
           "min_leaf_size": 20
         },
         {
-          "cv_score": 0.012678705881969815,
+          "cv_score": 0.012581507188426688,
           "max_depth": 1,
           "min_leaf_size": 50
         },
         {
-          "cv_score": 0.012770222557013194,
+          "cv_score": 0.012873064723946752,
           "max_depth": 2,
           "min_leaf_size": 5
         },
         {
-          "cv_score": 0.012659716989059747,
+          "cv_score": 0.012873064723946752,
           "max_depth": 2,
           "min_leaf_size": 10
         },
         {
-          "cv_score": 0.012659716989059747,
+          "cv_score": 0.012879656470696752,
           "max_depth": 2,
           "min_leaf_size": 20
         },
         {
-          "cv_score": 0.012718842803983303,
+          "cv_score": 0.01286927085257178,
           "max_depth": 2,
           "min_leaf_size": 50
         },
         {
-          "cv_score": 0.013796406236112401,
+          "cv_score": 0.013584568924092788,
           "max_depth": 3,
           "min_leaf_size": 5
         },
         {
-          "cv_score": 0.013786150087591511,
+          "cv_score": 0.013588616178325458,
           "max_depth": 3,
           "min_leaf_size": 10
         },
         {
-          "cv_score": 0.013468281423312784,
+          "cv_score": 0.013561115374363369,
           "max_depth": 3,
           "min_leaf_size": 20
         },
         {
-          "cv_score": 0.013534166038909416,
+          "cv_score": 0.013423127706492984,
           "max_depth": 3,
           "min_leaf_size": 50
         }
       ],
-      "max_depth": 2,
+      "max_depth": 1,
       "metric": "log_loss",
-      "min_leaf_size": 20,
+      "min_leaf_size": 50,
       "protocol": {
         "n_samples": 69898,
         "outer_folds": 5,
         "seed": 42,
-        "standardize_logistic": false
+        "standardize_logistic": true,
+        "training_only_scaling": true
       }
+    }
+  },
+  "policytree": {
+    "shared": {
+      "cv_score": 0.003442971952678333,
+      "depth": 2,
+      "grid_results": [
+        {
+          "cv_score": 0.0032195773498814926,
+          "depth": 1,
+          "min_node_size": 1,
+          "search_depth": null,
+          "split_step": 1
+        },
+        {
+          "cv_score": 0.0032196301056882522,
+          "depth": 1,
+          "min_node_size": 1,
+          "search_depth": null,
+          "split_step": 5
+        },
+        {
+          "cv_score": 0.0032196301056882522,
+          "depth": 1,
+          "min_node_size": 1,
+          "search_depth": null,
+          "split_step": 10
+        },
+        {
+          "cv_score": 0.003442971952678333,
+          "depth": 2,
+          "min_node_size": 1,
+          "search_depth": 1,
+          "split_step": 1
+        },
+        {
+          "cv_score": 0.003442190481805442,
+          "depth": 2,
+          "min_node_size": 1,
+          "search_depth": 1,
+          "split_step": 5
+        },
+        {
+          "cv_score": 0.0034425527818044118,
+          "depth": 2,
+          "min_node_size": 1,
+          "search_depth": 1,
+          "split_step": 10
+        },
+        {
+          "cv_score": 0.0031321627142493025,
+          "depth": 3,
+          "min_node_size": 1,
+          "search_depth": 2,
+          "split_step": 1
+        },
+        {
+          "cv_score": 0.003136158788723105,
+          "depth": 3,
+          "min_node_size": 1,
+          "search_depth": 2,
+          "split_step": 5
+        },
+        {
+          "cv_score": 0.00315896588927539,
+          "depth": 3,
+          "min_node_size": 1,
+          "search_depth": 2,
+          "split_step": 10
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_node_size": 1,
+      "protocol": {
+        "evaluation_mu": "grf",
+        "folds": 5,
+        "n_samples": 69898,
+        "seed": 42,
+        "treatment_cost": 0.0
+      },
+      "search_depth": 1,
+      "split_step": 1
     }
   },
   "protocol": {
