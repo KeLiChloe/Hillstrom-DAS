@@ -56,8 +56,8 @@
       "clr"
     ]
   ],
-  "attempts_used": 12,
-  "cohort_size": 132806,
+  "attempts_used": 11,
+  "cohort_size": 265612,
   "criteo_source": "sklift",
   "dams_inner_crossfit_folds": null,
   "dams_mu_protocol": "fold_training_only",
@@ -82,7 +82,7 @@
   ],
   "fast_clustering": true,
   "gmm_covariance_type": "diag",
-  "group_cache_id": "56102c44c9da4a10bf19ef73f59dca6d",
+  "group_cache_id": "ef2d1c5291d0456594f2c0878ef7c944",
   "logistic_min_per_arm_class": 5,
   "meta_learner_mu_model_type": "xgboost_reg",
   "min_leaf_size": 20,
@@ -105,11 +105,11 @@
     "min_child_weight": 10,
     "n_estimators": 100
   },
-  "out_path": "exp_jan/criteo/conversion/xgboost_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_010.pkl",
+  "out_path": "exp_jan/criteo/conversion/xgboost_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_020.pkl",
   "pilot_frac": 0.4,
   "reuse_seeds": null,
   "reuse_seeds_from": null,
-  "sample_frac": 0.1,
+  "sample_frac": 0.2,
   "seed_draws": 50,
   "seed_failures": {},
   "seed_plan": [
@@ -167,12 +167,10 @@
   "seed_sequence": 1088,
   "seeds": [
     559536,
-    688741,
-    527452,
-    509666
+    688741
   ],
   "split_tie_break": "original",
-  "stz_path": "exp_jan/criteo/conversion/xgboost_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_010_stz.pkl",
+  "stz_path": "exp_jan/criteo/conversion/xgboost_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_020_stz.pkl",
   "target_col": "conversion",
   "train_frac": 0.7,
   "treatment_action_order": null,
