@@ -2200,6 +2200,82 @@
       }
     }
   },
+  "mst": {
+    "log_loss": {
+      "cv_score": 0.13315213637564102,
+      "grid_results": [
+        {
+          "cv_score": 0.13315213637564102,
+          "max_depth": 1,
+          "min_leaf_size": 5
+        },
+        {
+          "cv_score": 0.13315213637564102,
+          "max_depth": 1,
+          "min_leaf_size": 10
+        },
+        {
+          "cv_score": 0.13315213637564102,
+          "max_depth": 1,
+          "min_leaf_size": 20
+        },
+        {
+          "cv_score": 0.13315213637564102,
+          "max_depth": 1,
+          "min_leaf_size": 50
+        },
+        {
+          "cv_score": 0.13722280472958512,
+          "max_depth": 2,
+          "min_leaf_size": 5
+        },
+        {
+          "cv_score": 0.13722280472958512,
+          "max_depth": 2,
+          "min_leaf_size": 10
+        },
+        {
+          "cv_score": 0.13722280472958512,
+          "max_depth": 2,
+          "min_leaf_size": 20
+        },
+        {
+          "cv_score": 0.13722280472958512,
+          "max_depth": 2,
+          "min_leaf_size": 50
+        },
+        {
+          "cv_score": 0.14295141230265893,
+          "max_depth": 3,
+          "min_leaf_size": 5
+        },
+        {
+          "cv_score": 0.14295141230265893,
+          "max_depth": 3,
+          "min_leaf_size": 10
+        },
+        {
+          "cv_score": 0.14295141230265893,
+          "max_depth": 3,
+          "min_leaf_size": 20
+        },
+        {
+          "cv_score": 0.14295141230265893,
+          "max_depth": 3,
+          "min_leaf_size": 50
+        }
+      ],
+      "max_depth": 1,
+      "metric": "log_loss",
+      "min_leaf_size": 50,
+      "protocol": {
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "standardize_logistic": true
+      }
+    }
+  },
   "protocol": {
     "dataset": "lazada",
     "n_folds": 5,

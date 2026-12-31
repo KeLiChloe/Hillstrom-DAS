@@ -70,7 +70,7 @@
       "policytree"
     ]
   ],
-  "attempts_used": 34,
+  "attempts_used": 50,
   "clr_num_tries": 8,
   "clr_warm_start": false,
   "cohort_size": 132806,
@@ -193,7 +193,8 @@
   ],
   "seed_sequence": 1088,
   "seeds": [
-    559536
+    559536,
+    688741
   ],
   "split_tie_break": "original",
   "standardize_clusters": true,

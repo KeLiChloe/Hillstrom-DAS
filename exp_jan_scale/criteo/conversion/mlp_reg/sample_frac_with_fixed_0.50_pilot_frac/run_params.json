@@ -70,7 +70,7 @@
       "policytree"
     ]
   ],
-  "attempts_used": 0,
+  "attempts_used": 30,
   "clr_num_tries": 8,
   "clr_warm_start": false,
   "cohort_size": 132806,
@@ -192,7 +192,9 @@
     35511
   ],
   "seed_sequence": 1088,
-  "seeds": [],
+  "seeds": [
+    559536
+  ],
   "split_tie_break": "original",
   "standardize_clusters": true,
   "stz_path": "exp_jan_scale/criteo/conversion/mlp_reg/sample_frac_with_fixed_0.50_pilot_frac/sample_frac_010_stz.pkl",
