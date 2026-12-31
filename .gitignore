@@ -10,3 +10,6 @@ logs/*
 *.pkl.*.tmp
 .refresh-figures.json
 /data/lazada/full_testset.csv
+
+# Local cross-model fit cache
+.mu_cache/

@@ -301,7 +301,7 @@ def evaluate_policy_dr(
         seg_labels_impl,
         mu_models,
         action,
-        propensities,
+        propensities, *, mu_matrix=None,
     ):
     """
     K-action doubly-robust off-policy evaluation.
@@ -325,7 +325,9 @@ def evaluate_policy_dr(
     e = _get_propensity_per_action(D_impl, actions, propensities)  # (K,)
 
     # 2. μ_a(x_i) 矩阵
-    mu_mat = _build_mu_matrix(mu_models, X_impl, K)
+    mu_mat = _build_mu_matrix(mu_models, X_impl, K) if mu_matrix is None else mu_matrix
+    if mu_mat.shape != (n, K):
+        raise ValueError("Implementation prediction matrix does not match the cohort or action space")
 
     # 边界检查：确保 segment labels 在有效范围内
     if seg_labels_impl.max() >= len(action):
@@ -482,7 +484,7 @@ def evaluate_policy_dm(
         seg_labels_impl,
         mu_models,
         action,
-        propensities,
+        propensities, *, mu_matrix=None,
     ):
     """
     Direct Method (regression) policy evaluation：只用 μ，不用 Y / propensity。
@@ -497,7 +499,9 @@ def evaluate_policy_dm(
 
     n = X_impl.shape[0]
     _, K = _infer_actions(D_impl, mu_models)
-    mu_mat = _build_mu_matrix(mu_models, X_impl, K)
+    mu_mat = _build_mu_matrix(mu_models, X_impl, K) if mu_matrix is None else mu_matrix
+    if mu_mat.shape != (n, K):
+        raise ValueError("Implementation prediction matrix does not match the cohort or action space")
 
     if seg_labels_impl.max() >= len(action):
         raise ValueError(

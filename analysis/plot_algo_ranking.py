@@ -191,9 +191,13 @@ def plot_outcome_rate_ranks(
     for experiment in ranked_experiments:
         runs = experiment["results"]
         point = float(experiment["x_value"])
+        algorithms = discover_algorithms(runs)
+        if target == "conversion":
+            # Exclude uniform policies before matching seeds and computing ranks.
+            algorithms = [a for a in algorithms if a != "uniform" and not a.startswith("uniform_")]
         for method in methods:
             values_by_algo = {}
-            for algo in discover_algorithms(runs):
+            for algo in algorithms:
                 by_seed = {}
                 for run in runs:
                     if method in ("stz", "stz_vr"):
@@ -296,13 +300,7 @@ def _plot_outcome_rank_grid(panels, points, labels, xlabel, title, output, *,
                 ranks_by_algo.setdefault(algo, []).append(rank)
     if not ranks_by_algo:
         return
-    if single_panel and output.name == "estimated_conversion_rank.pdf" and "dr" in points:
-        aipw_scores = ranked_panels[""].get("dr", {})
-        algos = sorted(ranks_by_algo,
-                       key=lambda algo: (-aipw_scores.get(algo, (-np.inf,))[0], algo_display(algo)))
-    else:
-        algos = sorted(ranks_by_algo,
-                       key=lambda algo: (np.mean(ranks_by_algo[algo]), algo_display(algo)))
+    algos = _order_algos_by_mean_rank(list(ranks_by_algo), ranks_by_algo)
     configure_style()
     layout = (1, 1) if single_panel else ((len(panel_titles) + 1) // 2, 2)
     if single_panel:

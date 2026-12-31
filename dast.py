@@ -17,7 +17,11 @@ import warnings
 import numpy as np
 from sklearn.preprocessing import StandardScaler
 from dast_prefix import SplitStats, variance_finalists
-from estimation import DEFAULT_LOGISTIC_ACTION_C, _action_for_subset, _logistic_design, gamma_with_action_cost
+from shared_fits import cached, cost_sweep, digest, enabled
+from estimation import (
+    DEFAULT_LOGISTIC_ACTION_C, _action_for_subset, _logistic_design, gamma_with_action_cost,
+    _logistic_scores, _logistic_action_from_scores,
+)
 
 
 class DASTNode:
@@ -112,6 +116,9 @@ class DASTree:
         self.leaf_nodes: list[DASTNode] = []
         self._bins = None
         self._design = None
+        self._action_cache = None
+        self._share_scores = False
+        self._action_key = None
 
     # ======================================================================
     # Public API
@@ -144,6 +151,8 @@ class DASTree:
         finally:
             self._bins = None
             self._design = None
+            self._action_cache = None
+            self._action_key = None
 
     def iter_leaf_counts(self, candidates):
         """Grow one tree and yield each target in increasing order.
@@ -163,16 +172,32 @@ class DASTree:
         finally:
             self._bins = None
             self._design = None
+            self._action_cache = None
+            self._action_key = None
 
     def _reset_tree(self):
         self._searched_ties = []
         self._applied_ties = []
         self._leaf_ties = []
         self._bins = {}
-        if self.action_method == "logistic":
-            self._design = _logistic_design(self.action_x, self.D, self.K)
         self.root = DASTNode(np.arange(self.x.shape[0]), depth=0)
         self.leaf_nodes = [self.root]
+        if self.action_method == "logistic":
+            self._design = _logistic_design(self.action_x, self.D, self.K)
+            self._action_cache = {}
+            if enabled():
+                # Only unconstrained arm scores are independent of both cost and Gamma.
+                self._share_scores = cost_sweep()
+                root_key = digest(self.x, self.action_x, self.y, self.D, self.K,
+                                  self.logistic_action_c, None if self._share_scores else self.treatment_cost)
+                if self._share_scores:
+                    scores = cached("dast-root-scores", (root_key,),
+                                    lambda: self._node_scores(self.root.indices))
+                    self.root.action = self._choose_action(scores)
+                else:
+                    self.root.action = cached("dast-root", (root_key,),
+                                              lambda: self._get_node_action(self.root.indices))
+                self._action_key = digest(root_key, self.H, self.min_leaf_size)
 
     def tie_stats(self):
         """One event per leaf with multiple best cuts, never per cache read."""
@@ -433,17 +458,36 @@ class DASTree:
     # Node action selection  (step 1 — decoupled from value evaluation)
     # ======================================================================
 
+    def _node_scores(self, indices):
+        key = ("scores", digest(indices))
+        if key not in self._action_cache:
+            self._action_cache[key] = _logistic_scores(
+                self.action_x[indices], self.y[indices], self.D[indices], self.actions,
+                self.logistic_action_c, self._design[indices],
+            )
+        return self._action_cache[key]
+
+    def _choose_action(self, scores):
+        return _logistic_action_from_scores(scores, self.actions, self.treatment_cost)
+
     def _get_node_action(self, indices: np.ndarray) -> int:
         """
         Choose the best action for a node — delegates to _action_for_subset
         so grow-phase and post-grow segment policy share a single implementation.
         """
-        return _action_for_subset(
+        if self._action_cache is not None:
+            key = digest(indices)
+            if key in self._action_cache:
+                return self._action_cache[key]
+        action = _action_for_subset(
             self.action_x, self.y, self.D, self.gamma,
             indices, self.action_method, self.actions,
             self.treatment_cost, logistic_action_c=self.logistic_action_c,
             logistic_design=self._design,
         )
+        if self._action_cache is not None:
+            self._action_cache[key] = action
+        return action
 
     # ======================================================================
     # Node value computation  (step 2 — given the chosen action)

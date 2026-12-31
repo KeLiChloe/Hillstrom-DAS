@@ -2178,8 +2178,9 @@
         "n_samples": 12800,
         "outer_folds": 5,
         "seed": 42,
-        "standardize_logistic": false,
+        "standardize_logistic": true,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_types": [
           "dr"
@@ -2385,8 +2386,9 @@
         "n_samples": 12800,
         "outer_folds": 5,
         "seed": 42,
-        "standardize_logistic": false,
+        "standardize_logistic": true,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_types": [
           "dr"
@@ -2488,8 +2490,9 @@
         "n_samples": 12800,
         "outer_folds": 5,
         "seed": 42,
-        "standardize_logistic": false,
+        "standardize_logistic": true,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_types": [
           "dr"
@@ -2498,19 +2501,19 @@
       "value_type": "dr"
     },
     "mlp_clf|dr|dr|leaf=5|folds=5|M=1,2,3,4,5,6,7,8": {
-      "C": 0.001,
-      "cv_score": 0.01294557674519655,
+      "C": 1.0,
+      "cv_score": 0.013146929791000447,
       "fold_M": [
-        3,
         5,
-        8,
+        7,
+        4,
         5,
-        3
+        4
       ],
       "grid_results": [
         {
           "C": 0.001,
-          "cv_score": 0.01294557674519655,
+          "cv_score": 0.01288518067424337,
           "fold_M": [
             3,
             5,
@@ -2549,10 +2552,10 @@
         },
         {
           "C": 1.0,
-          "cv_score": 0.01247941673133212,
+          "cv_score": 0.013146929791000447,
           "fold_M": [
             5,
-            4,
+            7,
             4,
             5,
             4
@@ -2591,8 +2594,9 @@
         "n_samples": 12800,
         "outer_folds": 5,
         "seed": 42,
-        "standardize_logistic": false,
+        "standardize_logistic": true,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_types": [
           "dr"
@@ -2694,8 +2698,9 @@
         "n_samples": 12800,
         "outer_folds": 5,
         "seed": 42,
-        "standardize_logistic": false,
+        "standardize_logistic": true,
         "target": "conversion",
+        "training_only_scaling": true,
         "treatment_cost": 0.0,
         "value_types": [
           "dr"

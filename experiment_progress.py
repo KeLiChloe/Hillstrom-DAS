@@ -11,7 +11,8 @@ DIRECTORY = ROOT / "logs" / "monitor"
 
 
 
-def report(stage, output, dataset, target, model, done, total, detail, *, complete=False, groups=None):
+def report(stage, output, dataset, target, model, done, total, detail, *, complete=False, groups=None,
+           fold_run=None, fold_count=None):
     """Logging errors should never interrupt a fit or a checkpoint."""
     try:
         path = Path(output).resolve()
@@ -24,13 +25,33 @@ def report(stage, output, dataset, target, model, done, total, detail, *, comple
             stage=stage, output=name, dataset=dataset, target=target, model=model,
             done=int(done), total=int(total), detail=detail, complete=bool(complete),
         )
+        if fold_run:
+            snapshot.update(fold_run=fold_run, fold_count=fold_count)
         if groups is not None:
             snapshot["groups"] = groups
         DIRECTORY.mkdir(parents=True, exist_ok=True)
         tmp = DIRECTORY / f".{key}.{pid}.tmp"
         tmp.write_text(json.dumps(snapshot, ensure_ascii=False), encoding="utf-8")
         tmp.replace(DIRECTORY / f"{key}.json")
+        return key
     except (OSError, ValueError, TypeError, IndexError):
+        pass
+
+
+def report_fold(key, run, fold, done, candidate, phase, inner=0):
+    """One writer per outer fold. Keep the parent snapshot and worker PID separate."""
+    if not isinstance(key, str):
+        return
+    try:
+        folder = DIRECTORY / "folds"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{key}.{fold}.json"
+        tmp = path.with_suffix(f".{os.getpid()}.tmp")
+        snapshot = dict(run=run, fold=fold, pid=os.getpid(), updated=time.time(),
+                        done=done, candidate=candidate, phase=phase, inner=inner)
+        tmp.write_text(json.dumps(snapshot, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(path)
+    except (OSError, ValueError, TypeError):
         pass
 
 

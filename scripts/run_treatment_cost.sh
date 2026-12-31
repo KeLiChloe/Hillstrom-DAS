@@ -2,7 +2,11 @@
 set -euo pipefail
 
 # Percentages use the experiment pool (Hillstrom 51,200, Criteo 1,328,062, Lazada 145,336).
-EXP_ROOT="${EXP_ROOT:-exp_jan}"
+EXP_ROOT="${EXP_ROOT:-exp_jan_scale}"
+# Shared deterministic fits across μ runs. Set MU_CACHE_DIR="" to disable.
+export MU_CACHE_DIR="${MU_CACHE_DIR-.mu_cache}"
+# Reuse cost-independent fits across levels, keeping policy decisions separate.
+export DAS_COST_SWEEP=1
 DEFAULT_DATASET=criteo  # hillstrom, criteo or lazada
 DEFAULT_TARGET=conversion  # conversion or visit. Lazada defaults to response.
 CRITEO_SAMPLE_PCTS=(10)
@@ -14,7 +18,6 @@ MAX_JOBS="${MAX_JOBS:-6}"      # Treatment cost levels in parallel.
 ALGO_JOBS="${ALGO_JOBS:-8}"     # Total concurrent tasks per cost.
 GROUP_JOBS="${GROUP_JOBS:-4}"    # Concurrent seeds per algorithm group.
 RESUME="${RESUME:-0}"           # Set to 1 to continue matching checkpoints.
-PILOT_FRAC="${PILOT_FRAC:-0.40}"
 SEED_SEQUENCE="${SEED_SEQUENCE:-1088}"
 N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
 MU_CROSSFIT_FOLDS="${MU_CROSSFIT_FOLDS:-}"
@@ -30,28 +33,36 @@ ALGORITHMS=(
 
 # Treatment cost relative to the value of one conversion.
 HILLSTROM_TREATMENT_COSTS=(
-    0
+    0.001
     0.002
+    0.003
     0.004
-    0.0045
     0.005
-    0.0055
     0.006
-    0.0065
     0.007
-    0.0075
     0.008
+    0.009
     0.010
 )
 
-# Criteo conversion: the uniform policies break even near 0.0011.
+LAZADA_TREATMENT_COSTS=(
+    0.002
+    0.004
+    0.006
+    0.008
+    0.010
+    0.012
+)
+
+# Criteo conversion: sample more densely near zero and the uniform crossover.
 CRITEO_TREATMENT_COSTS=(
-    0
+    0.00025
     0.0005
-    0.0009
-    0.0011
+    0.00075
+    0.001
     0.0015
     0.0025
+    0.005
 )
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -59,23 +70,26 @@ cd "$repo_root"
 DATASET="${DATASET:-$DEFAULT_DATASET}"
 case "$DATASET" in
     criteo)
+        PILOT_FRAC="${PILOT_FRAC:-0.50}"
         sample_pcts=("${CRITEO_SAMPLE_PCTS[@]}")
         TREATMENT_COSTS=("${CRITEO_TREATMENT_COSTS[@]}")
         default_step=5
         ;;
     hillstrom)
+        PILOT_FRAC="${PILOT_FRAC:-0.50}"
         sample_pcts=("${HILLSTROM_SAMPLE_PCTS[@]}")
         TREATMENT_COSTS=("${HILLSTROM_TREATMENT_COSTS[@]}")
         default_step=25
         ;;
     lazada)
         sample_pcts=("${LAZADA_SAMPLE_PCTS[@]}")
-        TREATMENT_COSTS=("${HILLSTROM_TREATMENT_COSTS[@]}")
+        TREATMENT_COSTS=("${LAZADA_TREATMENT_COSTS[@]}")
         default_step=25
         DEFAULT_TARGET=response
         ;;
     *) echo "[ERROR] Unsupported dataset: $DATASET" >&2; exit 2 ;;
 esac
+PILOT_FRAC="${PILOT_FRAC:-0.40}"
 TARGET="${TARGET:-$DEFAULT_TARGET}"
 if [[ "$DATASET" == lazada && "$TARGET" != response ]]; then
     echo "[ERROR] Lazada uses TARGET=response." >&2
@@ -165,7 +179,6 @@ common_args=(
     --algo-jobs "$ALGO_JOBS"
     --group-jobs "$GROUP_JOBS"
     --value_type "${VALUE_TYPE:-auto}"
-    --algo_list "${ALGORITHMS[@]}"
 )
 suffix=""
 if [[ -n "$MU_CROSSFIT_FOLDS" ]]; then
@@ -212,6 +225,22 @@ done
 
 echo "[INFO] $DATASET / $TARGET | ${ALGORITHMS[*]} | $MU_MODEL_TYPE"
 echo "[INFO] sample percentages: ${sample_pcts[*]} | costs: ${TREATMENT_COSTS[*]} ($N_SIM runs per pair)"
+# The sample sweep already computes the other zero-cost policies.
+# Explicit COST_VALUES remains an exact override, including a full zero if requested.
+if [[ "$DATASET" == criteo && "$TARGET" == conversion && -z "${COST_VALUES:-}" &&
+      " ${ALGORITHMS[*]} " == *" dast-logistic-action "* ]]; then
+    TREATMENT_COSTS=(zero_logistic "${TREATMENT_COSTS[@]}")
+    echo "[INFO] Zero cost: run Logistic only, reuse sample_frac policies during figure refresh."
+fi
+
+cost_checkpoint() {
+    if [[ "$1" == zero_logistic ]]; then
+        echo "zero_logistic.pkl"
+    else
+        echo "treatment_cost_${1/./p}.pkl"
+    fi
+}
+
 echo "[INFO] parallel costs: $MAX_JOBS | tasks per cost: $ALGO_JOBS | per group: $GROUP_JOBS"
 
 check_output_pkls() {
@@ -251,7 +280,7 @@ for sample_pct in "${sample_pcts[@]}"; do
         exit 2
     fi
     for cost in "${TREATMENT_COSTS[@]}"; do
-        check_output_pkls "$output_dir/treatment_cost_${cost/./p}.pkl"
+        check_output_pkls "$output_dir/$(cost_checkpoint "$cost")"
     done
     echo "[INFO] output: $output_dir"
     output_dirs+=("$output_dir")
@@ -297,8 +326,13 @@ for index in "${!sample_pcts[@]}"; do
         sample_args+=(--full-cohort)
     fi
     for cost in "${TREATMENT_COSTS[@]}"; do
-        outpath="$output_dir/treatment_cost_${cost/./p}.pkl"
-        run_args=("${common_args[@]}" "${sample_args[@]}" --treatment_cost "$cost" --outpath "$outpath")
+        outpath="$output_dir/$(cost_checkpoint "$cost")"
+        algorithms=("${ALGORITHMS[@]}")
+        if [[ "$cost" == zero_logistic ]]; then
+            algorithms=(dast-logistic-action)
+            cost=0
+        fi
+        run_args=("${common_args[@]}" "${sample_args[@]}" --algo_list "${algorithms[@]}" --treatment_cost "$cost" --outpath "$outpath")
         echo "[RUN ] treatment_cost=$cost -> $outpath"
         if (( MAX_JOBS == 1 )); then
             RUN_PARAMS_PER_CHECKPOINT=1 "$PYTHON_BIN" -u run_sims.py "${run_args[@]}"

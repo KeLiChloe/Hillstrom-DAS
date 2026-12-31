@@ -27,10 +27,10 @@ mean_rank_sample_frac,gmm,GMM,12,ipw,,,9.0
 mean_rank_sample_frac,uniform_control,All Control,13,ipw,,,13.0
 mean_rank_sample_frac,uniform_treatment,All Treatment,1,stz_vr,,,1.25
 mean_rank_sample_frac,clr,CLR,2,stz_vr,,,1.75
-mean_rank_sample_frac,kmeans,K-Means,3,stz_vr,,,4.0
+mean_rank_sample_frac,kmeans,K-Means,3,stz_vr,,,3.0
 mean_rank_sample_frac,s_learner,S-Learner,4,stz_vr,,,5.0
-mean_rank_sample_frac,dast-dr-action,DAS (DR),5,stz_vr,,,4.25
-mean_rank_sample_frac,dast-dim-action,DAS (DiM),6,stz_vr,,,4.75
+mean_rank_sample_frac,dast-dr-action,DAS (DR),5,stz_vr,,,4.75
+mean_rank_sample_frac,dast-dim-action,DAS (DiM),6,stz_vr,,,5.25
 mean_rank_sample_frac,x_learner,X-Learner,7,stz_vr,,,10.0
 mean_rank_sample_frac,mst,MST,8,stz_vr,,,7.0
 mean_rank_sample_frac,t_learner,T-Learner,9,stz_vr,,,12.0
@@ -66,10 +66,10 @@ mean_rank_sample_frac_by_sample_size,gmm,GMM,12,average_over_methods,0.1,132806,
 mean_rank_sample_frac_by_sample_size,uniform_control,All Control,13,average_over_methods,0.1,132806,13.0
 mean_rank_sample_frac_by_sample_size,uniform_treatment,All Treatment,1,average_over_methods,0.2,265612,3.25
 mean_rank_sample_frac_by_sample_size,clr,CLR,2,average_over_methods,0.2,265612,3.25
-mean_rank_sample_frac_by_sample_size,kmeans,K-Means,3,average_over_methods,0.2,265612,4.0
+mean_rank_sample_frac_by_sample_size,kmeans,K-Means,3,average_over_methods,0.2,265612,3.5
 mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,4,average_over_methods,0.2,265612,5.5
-mean_rank_sample_frac_by_sample_size,dast-dr-action,DAS (DR),5,average_over_methods,0.2,265612,4.875
-mean_rank_sample_frac_by_sample_size,dast-dim-action,DAS (DiM),6,average_over_methods,0.2,265612,4.625
+mean_rank_sample_frac_by_sample_size,dast-dr-action,DAS (DR),5,average_over_methods,0.2,265612,5.125
+mean_rank_sample_frac_by_sample_size,dast-dim-action,DAS (DiM),6,average_over_methods,0.2,265612,4.875
 mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,7,average_over_methods,0.2,265612,7.5
 mean_rank_sample_frac_by_sample_size,mst,MST,8,average_over_methods,0.2,265612,8.25
 mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,9,average_over_methods,0.2,265612,9.25

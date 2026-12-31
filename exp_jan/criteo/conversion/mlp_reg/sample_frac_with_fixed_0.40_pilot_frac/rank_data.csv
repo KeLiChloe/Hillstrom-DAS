@@ -40,16 +40,16 @@ mean_rank_sample_frac,dr_learner,DR-Learner,12,stz_vr,,,10.5
 mean_rank_sample_frac,uniform_control,All Control,13,stz_vr,,,13.0
 mean_rank_sample_frac,uniform_treatment,All Treatment,1,dm,,,12.75
 mean_rank_sample_frac,clr,CLR,2,dm,,,12.25
-mean_rank_sample_frac,kmeans,K-Means,3,dm,,,8.5
+mean_rank_sample_frac,kmeans,K-Means,3,dm,,,9.5
 mean_rank_sample_frac,mst,MST,4,dm,,,10.5
 mean_rank_sample_frac,causal_forest_1000,Causal Forest,5,dm,,,8.5
-mean_rank_sample_frac,s_learner,S-Learner,6,dm,,,7.0
+mean_rank_sample_frac,s_learner,S-Learner,6,dm,,,6.5
 mean_rank_sample_frac,gmm,GMM,7,dm,,,9.5
 mean_rank_sample_frac,dast-dim-action,DAS (DiM),8,dm,,,3.5
 mean_rank_sample_frac,x_learner,X-Learner,9,dm,,,2.5
 mean_rank_sample_frac,dast-dr-action,DAS (DR),10,dm,,,1.5
 mean_rank_sample_frac,t_learner,T-Learner,11,dm,,,5.0
-mean_rank_sample_frac,dr_learner,DR-Learner,12,dm,,,7.0
+mean_rank_sample_frac,dr_learner,DR-Learner,12,dm,,,6.5
 mean_rank_sample_frac,uniform_control,All Control,13,dm,,,2.5
 mean_rank_sample_frac_by_sample_size,uniform_treatment,All Treatment,1,average_over_methods,0.1,132806,4.25
 mean_rank_sample_frac_by_sample_size,clr,CLR,2,average_over_methods,0.1,132806,4.25
@@ -66,14 +66,14 @@ mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,12,average_over_metho
 mean_rank_sample_frac_by_sample_size,uniform_control,All Control,13,average_over_methods,0.1,132806,10.0
 mean_rank_sample_frac_by_sample_size,uniform_treatment,All Treatment,1,average_over_methods,0.2,265612,4.25
 mean_rank_sample_frac_by_sample_size,clr,CLR,2,average_over_methods,0.2,265612,4.25
-mean_rank_sample_frac_by_sample_size,kmeans,K-Means,3,average_over_methods,0.2,265612,3.75
+mean_rank_sample_frac_by_sample_size,kmeans,K-Means,3,average_over_methods,0.2,265612,4.25
 mean_rank_sample_frac_by_sample_size,mst,MST,4,average_over_methods,0.2,265612,5.75
 mean_rank_sample_frac_by_sample_size,causal_forest_1000,Causal Forest,5,average_over_methods,0.2,265612,6.75
-mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,6,average_over_methods,0.2,265612,7.0
+mean_rank_sample_frac_by_sample_size,s_learner,S-Learner,6,average_over_methods,0.2,265612,6.75
 mean_rank_sample_frac_by_sample_size,gmm,GMM,7,average_over_methods,0.2,265612,6.25
 mean_rank_sample_frac_by_sample_size,dast-dim-action,DAS (DiM),8,average_over_methods,0.2,265612,6.75
 mean_rank_sample_frac_by_sample_size,x_learner,X-Learner,9,average_over_methods,0.2,265612,8.25
 mean_rank_sample_frac_by_sample_size,dast-dr-action,DAS (DR),10,average_over_methods,0.2,265612,7.0
 mean_rank_sample_frac_by_sample_size,t_learner,T-Learner,11,average_over_methods,0.2,265612,10.25
-mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,12,average_over_methods,0.2,265612,10.0
+mean_rank_sample_frac_by_sample_size,dr_learner,DR-Learner,12,average_over_methods,0.2,265612,9.75
 mean_rank_sample_frac_by_sample_size,uniform_control,All Control,13,average_over_methods,0.2,265612,10.75

@@ -6,6 +6,7 @@ import numpy as np
 from sklearn.preprocessing import StandardScaler
 
 from segmentation_fit import fit_node_logistic, node_impurity, per_sample_loss
+from shared_fits import cached
 
 
 def _build_design_matrix(X: np.ndarray,
@@ -75,6 +76,7 @@ def compute_residual_value(
     D: np.ndarray,
     indices: np.ndarray,
     actions=None,
+    *, design=None,
 ) -> float:
     """
     Node impurity after fitting y ~ 1 + X + D_terms (logistic deviance).
@@ -82,6 +84,8 @@ def compute_residual_value(
     """
     if len(indices) == 0:
         return 0.0
+    if design is not None:
+        return node_impurity(design[indices], y[indices], jitter=False)
 
     X_m = X[indices]
     y_m = y[indices]
@@ -166,9 +170,20 @@ class MSTree:
     # ======================================================
     def build(self, *, split_loss_cache=None):
         """Build a tree. A split cache may be shared across leaf sizes on identical data and thresholds."""
-        N = self.x.shape[0]
-        all_indices = np.arange(N)
-        self.root = self._grow_node(all_indices, depth=0, split_loss_cache=split_loss_cache)
+        def grow():
+            self.leaf_nodes = []
+            self._design = _build_design_matrix(self.logistic_x, self.D, self.actions)
+            try:
+                root = self._grow_node(np.arange(len(self.x)), depth=0,
+                                       split_loss_cache=split_loss_cache)
+                return root, self.leaf_nodes
+            finally:
+                del self._design
+
+        # Cache only the unpruned topology. Pruning and actions use the current run.
+        key = (self.x, self.logistic_x, self.y, self.D, self.H, self.min_leaf_size,
+               self.max_depth, self.epsilon)
+        self.root, self.leaf_nodes = cached("mst", key, grow)
     
     def copy(self):
         return copy.deepcopy(self)
@@ -290,9 +305,11 @@ class MSTree:
     def _grow_node(self, indices: np.ndarray, depth: int, value=None, *, split_loss_cache=None) -> MSTNode:
         node = MSTNode(indices=indices, depth=depth)
 
-        node.value = value if value is not None else -compute_residual_value(
-            self.logistic_x, self.y, self.D, indices, actions=self.actions,
-        )
+        def loss(rows):
+            return compute_residual_value(self.logistic_x, self.y, self.D, rows,
+                                          actions=self.actions, design=self._design)
+
+        node.value = value if value is not None else -loss(indices)
 
         if depth == self.max_depth:
             self.leaf_nodes.append(node)
@@ -305,24 +322,23 @@ class MSTree:
 
         d = self.x.shape[1]
 
+        treatment = self.D[indices]
         for j in range(d):
             thresholds = self.H[j]
             feature_values = self.x[indices, j]
-            for t in thresholds:
+            cuts = self._admissible_cuts(feature_values, thresholds, treatment)
+            for t, checked in cuts:
                 left_idx = indices[feature_values <= t]
                 right_idx = indices[feature_values > t]
 
-                if not (self._check_leaf_constraints(left_idx) and
-                        self._check_leaf_constraints(right_idx)):
+                if not checked and not (self._check_leaf_constraints(left_idx) and
+                                        self._check_leaf_constraints(right_idx)):
                     continue
 
                 key = (j, t)
                 losses = split_losses.get(key) if split_losses is not None else None
                 if losses is None:
-                    losses = (
-                        compute_residual_value(self.logistic_x, self.y, self.D, left_idx, actions=self.actions),
-                        compute_residual_value(self.logistic_x, self.y, self.D, right_idx, actions=self.actions),
-                    )
+                    losses = (loss(left_idx), loss(right_idx))
                     if split_losses is not None:
                         split_losses[key] = losses
                 left_imp, right_imp = losses
@@ -354,6 +370,29 @@ class MSTree:
     # ======================================================
     # Helpers: variance / constraints / pruning
     # ======================================================
+    def _admissible_cuts(self, values, thresholds, treatment):
+        """Check arm counts before slicing. Preserve the first threshold of each partition."""
+        grid = np.asarray(thresholds)
+        if (values.dtype != np.float64 or grid.dtype.kind not in "iuf"
+                or not np.isfinite(values).all() or not np.isfinite(grid).all()
+                or self.min_leaf_size < 1):
+            for t in thresholds:
+                yield t, False
+            return
+        valid = np.ones(len(grid), dtype=bool)
+        sizes = np.zeros(len(grid), dtype=np.intp)
+        for arm in self.actions:
+            ordered = np.sort(values[treatment == arm])
+            counts = np.searchsorted(ordered, grid, side="right")
+            valid &= (counts >= self.min_leaf_size) & (len(ordered) - counts >= self.min_leaf_size)
+            sizes += counts
+        # Sets for one feature are nested. Equal sizes imply identical ordered children.
+        seen = set()
+        for t, ok, size in zip(thresholds, valid, sizes):
+            if ok and size not in seen:
+                seen.add(size)
+                yield t, True
+
     def _check_leaf_constraints(self, indices) -> bool:
         """
         StatisticallyAdmissible: leaf 内“每个动作”至少 min_leaf_size 个样本。

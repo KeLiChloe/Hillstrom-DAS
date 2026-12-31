@@ -1,5 +1,9 @@
 # segmentation.py
 from time import perf_counter
+from functools import wraps
+from inspect import signature
+
+import shared_fits
 
 import numpy as np
 from sklearn.cluster import KMeans
@@ -9,7 +13,7 @@ from sklearn.model_selection import KFold, train_test_split
 from scoring import dams_score, kmeans_silhouette_scores
 from dast import DASTree
 from estimation import DEFAULT_LOGISTIC_ACTION_C, estimate_segment_policy
-from clr import CLRSeg, clr_bic_score
+from clr import CLRSeg, clr_bic_score, prepare_clr_features
 from mst import MSTree
 
 DEFAULT_M_CANDIDATES = tuple(range(1, 9))
@@ -117,6 +121,38 @@ def _pilot_features(X, standardize):
     return transformed, scaler, perf_counter() - started
 
 
+def _share_pilot(kind):
+    """Preserve object identity between the winner and the DAMS candidate map."""
+    def decorate(fit):
+        parameters = signature(fit)
+
+        @wraps(fit)
+        def select(*args, full_fits=None, **kwargs):
+            if not shared_fits.enabled() or (kind == "clr" and full_fits is None):
+                return fit(*args, full_fits=full_fits, **kwargs)
+            bound = parameters.bind(*args, full_fits=full_fits, **kwargs)
+            bound.apply_defaults()
+            options = bound.arguments
+            if not isinstance(options["random_state"], (int, np.integer)):
+                return fit(*args, full_fits=full_fits, **kwargs)
+            options["M_candidates"] = tuple(options["M_candidates"])
+            options.pop("full_fits")
+
+            def build():
+                models = {} if full_fits is not None else None
+                return fit(**options, full_fits=models), models
+
+            result, models = shared_fits.cached(
+                kind + "-pilot", (*options.values(), full_fits is not None), build,
+            )
+            if full_fits is not None:
+                full_fits.update(models)
+            return result
+        return select
+    return decorate
+
+
+@_share_pilot("kmeans")
 def run_kmeans_segmentation(X_pilot, M_candidates, random_state, *, standardize=True, full_fits=None):
     print("\n" + "=" * 60)
     print("KMeans - selecting optimal K")
@@ -234,7 +270,7 @@ def _is_better_dams_candidate(M, score, best_M, best_score):
 
 def _select_cluster_M(
     kind, X, D, y, folds, candidates, random_state, action_method, value_type, cost,
-    *, standardize, covariance_type="full", seeded=True, standardize_logistic=False,
+    *, standardize, covariance_type="full", seeded=True, standardize_logistic=False, clr_options=None,
 ):
     """Reuse fold data only when each fit has an independent, reproducible seed."""
     candidates = tuple(candidates)
@@ -253,12 +289,16 @@ def _select_cluster_M(
             scaler = StandardScaler().fit(X_tr)
             X_tr = scaler.transform(X_tr)
             X_va = scaler.transform(X_va)
-        for i in batch:
+        if kind == "clr":
+            prepared = prepare_clr_features(
+                X_tr, D_tr, standardize=False,
+                standardize_logistic=standardize_logistic and not standardize,
+            )
+        def fit_candidate(i):
             M = candidates[i]
             if kind == "clr":
-                seg = CLRSeg(M, random_state=random_state)
-                seg.fit(X_tr, D_tr, y_tr, seeded=seeded, standardize=False,
-                        standardize_logistic=standardize_logistic and not standardize)
+                seg = CLRSeg(M, random_state=random_state, **(clr_options or {}))
+                seg.fit(X_tr, D_tr, y_tr, seeded=seeded, prepared=prepared)
             elif kind == "gmm":
                 seg = GMMSeg(M, covariance_type=covariance_type, random_state=random_state)
                 seg.fit(X_tr, standardize=False)
@@ -267,15 +307,41 @@ def _select_cluster_M(
                 seg.fit(X_tr, standardize=False)
             else:
                 raise ValueError(f"Unknown cluster model: {kind}")
+            return seg
+
+        def assignments():
+            # Store compact training/validation predictions, never forests or Gamma.
+            predictions = {}
+            for i in batch:
+                seg = fit_candidate(i)
+                dtype = np.min_scalar_type(int(candidates[i]))
+                predictions[i] = (seg.assign(X_tr).astype(dtype), seg.assign(X_va).astype(dtype))
+            return predictions
+
+        labels = None
+        if shared_fits.enabled() and seeded and isinstance(random_state, (int, np.integer)):
+            labels = shared_fits.cached(
+                kind + "-fold",
+                (X_tr, D_tr, y_tr, X_va, tr, va, candidates, random_state,
+                 covariance_type, standardize, standardize_logistic, clr_options), assignments,
+            )
+        for i in batch:
+            if labels is None:
+                seg = fit_candidate(i)
+                train_labels, val_labels = seg.assign(X_tr), None
+            else:
+                seg = None
+                train_labels, val_labels = labels[i]
             action_X = X_tr
-            if kind == "clr" and action_method == "logistic" and not standardize:
-                action_X = seg.logistic_features(X_tr)
+            if kind == "clr" and prepared.logistic_design is not None and action_method == "logistic":
+                action_X = prepared.scaler.transform(X_tr)
             action = estimate_segment_policy(
-                action_X, y_tr, D_tr, seg.assign(X_tr), method=action_method,
+                action_X, y_tr, D_tr, train_labels, method=action_method,
                 Gamma=gamma_tr, treatment_cost=cost,
             )
             scores[i].append(dams_score(
                 seg_model=seg, X_val=X_va, D_val=D_va, y_val=y_va, Gamma_val=gamma_va,
+                validation_labels=val_labels,
                 action=action, value_type_dams=value_type, treatment_cost=cost,
             ))
 
@@ -337,6 +403,7 @@ def run_kmeans_dams_segmentation(
 # =========================================================
 # 3. GMM segmentation + BIC 选 K
 # =========================================================
+@_share_pilot("gmm")
 def run_gmm_segmentation(X_pilot, M_candidates, random_state, *, covariance_type="full", full_fits=None, standardize=True):
     print("\n" + "=" * 60)
     print("GMM - selecting optimal M via BIC")
@@ -737,25 +804,54 @@ def run_clr_segmentation(
     y_pilot,
     M_candidates,
     random_state,
-    *, full_fits=None, standardize_logistic=False, standardize=True,
+    *, full_fits=None, standardize_logistic=False, standardize=True, clr_options=None,
+):
+    # Keep the large RF classifier out of the disk cache. Fit only the winner.
+    best_seg, best_labels, best_M = _clr_pilot_candidates(
+        X_pilot, D_pilot, y_pilot, M_candidates, random_state, full_fits=full_fits,
+        standardize=standardize, standardize_logistic=standardize_logistic, clr_options=clr_options,
+    )
+    if full_fits is not None and best_seg is not None:
+        classifier_started = perf_counter()
+        best_seg.fit_classifier(X_pilot)
+        # Only the BIC winner already has a classifier when DAMS starts.
+        best_seg.pilot_fit_seconds += perf_counter() - classifier_started
+        best_labels = best_seg.assign(X_pilot)
+
+    return best_seg, best_labels, best_M
+
+
+@_share_pilot("clr")
+def _clr_pilot_candidates(
+    X_pilot,
+    D_pilot,
+    y_pilot,
+    M_candidates,
+    random_state,
+    *, full_fits=None, standardize_logistic=False, standardize=True, clr_options=None,
 ):
     best_M = None
     best_score = np.inf
     best_seg = None
     best_labels = None
 
+    started = perf_counter()
+    prepared = prepare_clr_features(X_pilot, D_pilot, standardize=standardize,
+                                    standardize_logistic=standardize_logistic)
+    prep_seconds = perf_counter() - started
     for M in M_candidates:
         seg = CLRSeg(
             n_segments=M,
             random_state=random_state,
+            **(clr_options or {}),
         )
         fit_started = perf_counter()
         seg.fit(X_pilot, D_pilot, y_pilot, fit_classifier=full_fits is None,
-                seeded=full_fits is not None, standardize_logistic=standardize_logistic, standardize=standardize)
+                seeded=full_fits is not None, prepared=prepared)
         if full_fits is not None:
-            seg.pilot_fit_seconds = perf_counter() - fit_started
+            seg.pilot_fit_seconds = prep_seconds + (perf_counter() - fit_started)
             full_fits[M] = seg
-        bic = clr_bic_score(seg, X_pilot, D_pilot, y_pilot)
+        bic = clr_bic_score(seg, X_pilot, D_pilot, y_pilot, prepared)
         print(f"CLR M={M} BIC={bic:.3f}")
 
         if bic < best_score and bic > -np.inf:
@@ -765,14 +861,8 @@ def run_clr_segmentation(
             if full_fits is None:
                 best_labels = seg.assign(X_pilot)
 
-    if full_fits is not None and best_seg is not None:
-        classifier_started = perf_counter()
-        best_seg.fit_classifier(X_pilot)
-        # Only the BIC winner already has a classifier when DAMS starts.
-        best_seg.pilot_fit_seconds += perf_counter() - classifier_started
-        best_labels = best_seg.assign(X_pilot)
-
     return best_seg, best_labels, best_M
+
 
 def run_clr_dams_segmentation(
     X_pilot,
@@ -786,7 +876,7 @@ def run_clr_dams_segmentation(
     n_folds: int,
     treatment_cost: float = 0.0,
     *, full_fits=None, standardize_logistic=False,
-    dams_folds, standardize=True,
+    dams_folds, standardize=True, clr_options=None,
 ):
     print("\n" + "=" * 60)
     print("CLR_DAMS - selecting optimal K via K-fold DAMS")
@@ -805,7 +895,7 @@ def run_clr_dams_segmentation(
     best_M, best_score = _select_cluster_M(
         "clr", X_pilot, D_pilot, y_pilot, fold_splits, M_candidates, random_state,
         action_method, value_type_dams, treatment_cost, standardize=standardize, seeded=full_fits is not None,
-        standardize_logistic=standardize_logistic,
+        standardize_logistic=standardize_logistic, clr_options=clr_options,
     )
 
     print(
@@ -815,7 +905,7 @@ def run_clr_dams_segmentation(
 
     final_seg = full_fits.get(best_M) if full_fits is not None else None
     if final_seg is None:
-        final_seg = CLRSeg(n_segments=best_M, random_state=random_state)
+        final_seg = CLRSeg(n_segments=best_M, random_state=random_state, **(clr_options or {}))
         final_seg.fit(X_pilot, D_pilot, y_pilot, seeded=full_fits is not None,
                       standardize_logistic=standardize_logistic, standardize=standardize)
     elif not hasattr(final_seg._core.clf, "classes_"):

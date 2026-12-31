@@ -2382,6 +2382,11 @@ def _plot_cost_method(points, costs, das, uniform, data, label, output):
         for ax in (value_ax, rate_ax):
             for line in ax.lines:
                 line.set_clip_on(False)
+    elif params["dataset"] == "criteo" and len(costs) > 1:
+        # Keep the actual cost spacing without crowding labels near the crossover.
+        rate_ax.xaxis.set_major_locator(ticker.MaxNLocator(nbins=7, steps=[1, 2, 5, 10]))
+        rate_ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda x, _: f"{x:g}"))
+        rate_ax.set_xticks(costs, minor=True)
     else:
         rate_ax.set_xticks(costs)
         rate_ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda x, _: f"{x:g}"))

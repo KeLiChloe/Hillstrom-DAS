@@ -3,6 +3,7 @@
 import numpy as np
 
 from estimation import gamma_with_action_cost
+from shared_fits import cached
 
 
 class FeatureBins:
@@ -58,6 +59,19 @@ class SplitStats:
         rounding = 32 * np.finfo(float).eps + 2 * len(y) * np.finfo(np.longdouble).eps
         self.mean_error = rounding * np.abs(self.outcomes).sum(axis=0)
         self.gain_error = float(2 * rounding * np.abs(self.values).sum())
+        self.logistic_pairs = None
+        if tree.action_method == "logistic" and tree._action_key is not None:
+            # One entry per ordered node, not one disk operation per threshold.
+            if tree._share_scores:
+                scores = cached("dast-split-scores", (tree._action_key, indices),
+                                lambda: self._node_pairs(tree._node_scores))
+                self.logistic_pairs = {
+                    j: [(tree._choose_action(left), tree._choose_action(right))
+                        for left, right in pairs] for j, pairs in scores.items()
+                }
+            else:
+                self.logistic_pairs = cached("dast-actions", (tree._action_key, indices),
+                                             self._node_pairs)
 
     def _values_at(self, sums, counts, values, ids, cuts, left):
         tree = self.tree
@@ -87,8 +101,7 @@ class SplitStats:
                 actions[i] = original_action(cuts[i])
         return values[np.arange(len(actions)), actions]
 
-    def candidates(self, j):
-        """Yield admissible thresholds in H[j] order, even for unsorted H."""
+    def _cuts(self, j):
         tree = self.tree
         if j not in self.bins:
             self.bins[j] = FeatureBins(tree.x[:, j], tree.H[j])
@@ -103,6 +116,30 @@ class SplitStats:
         cuts = np.flatnonzero(valid)
         if not len(cuts):
             return
+        return bins, ids, lc, rc, valid, cuts
+
+    def _pairs(self, ids, cuts, evaluate=None):
+        evaluate = evaluate or self.tree._get_node_action
+        return [(evaluate(self.indices[ids <= cut]),
+                 evaluate(self.indices[ids > cut])) for cut in cuts]
+
+    def _node_pairs(self, evaluate=None):
+        pairs = {}
+        for j in range(self.tree.x.shape[1]):
+            data = self._cuts(j)
+            if data is not None:
+                _, ids, lc, _, _, cuts = data
+                sizes = lc[cuts].sum(axis=1)
+                pairs[j] = self._pairs(ids, cuts[np.r_[True, sizes[1:] != sizes[:-1]]], evaluate)
+        return pairs
+
+    def candidates(self, j):
+        """Yield admissible thresholds in H[j] order, even for unsorted H."""
+        tree = self.tree
+        data = self._cuts(j)
+        if data is None:
+            return
+        bins, ids, lc, rc, valid, cuts = data
         lv = bins.prefix(ids, self.values)[cuts]
         if tree.action_method == "logistic":
             # For one feature these left sets are nested. Equal sizes imply
@@ -110,11 +147,8 @@ class SplitStats:
             sizes = lc[cuts].sum(axis=1)
             first = np.r_[True, sizes[1:] != sizes[:-1]]
             group = first.cumsum() - 1
-            pairs = [
-                (tree._get_node_action(self.indices[ids <= cut]),
-                 tree._get_node_action(self.indices[ids > cut]))
-                for cut in cuts[first]
-            ]
+            pairs = (self._pairs(ids, cuts[first]) if self.logistic_pairs is None
+                     else self.logistic_pairs[j])
             actions = np.asarray(pairs)[group]
             rows = np.arange(len(cuts))
             left = lv[rows, actions[:, 0]]

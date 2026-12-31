@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 import numpy as np
 from sklearn.preprocessing import StandardScaler
 from sklearn.base import BaseEstimator, clone
@@ -18,11 +20,15 @@ from segmentation_fit import (
 
 
 
-def make_clr_plane_model(clr_lr=None):
+DEFAULT_CLR_TRIES = 8
+DEFAULT_CLR_WARM_START = False
+
+
+def make_clr_plane_model(clr_lr=None, *, warm_start=DEFAULT_CLR_WARM_START):
     """Default plane model: logistic regression."""
     if clr_lr is not None:
         return clone(clr_lr)
-    return LogisticRegression(max_iter=500, solver="lbfgs")
+    return LogisticRegression(max_iter=500, solver="lbfgs", warm_start=warm_start)
 
 class CLRpRegressor(BaseEstimator):
     """
@@ -43,9 +49,10 @@ class CLRpRegressor(BaseEstimator):
         kmeans_coef,
         clr_lr=None,
         max_iter=5,
-        num_tries=8,
+        num_tries=DEFAULT_CLR_TRIES,
         clf=None,
         random_state=None,
+        warm_start=DEFAULT_CLR_WARM_START,
     ):
         self.num_planes = num_planes
         self.kmeans_coef = kmeans_coef
@@ -53,6 +60,7 @@ class CLRpRegressor(BaseEstimator):
         self.clr_lr = clr_lr
         self.max_iter = max_iter
         self.random_state = random_state
+        self.warm_start = warm_start
 
         if clf is None:
             self.clf = RandomForestClassifier(
@@ -85,6 +93,7 @@ class CLRpRegressor(BaseEstimator):
             num_tries=self.num_tries,
             lr=self.clr_lr,
             logistic_design=logistic_design,
+            warm_start=self.warm_start,
             rng=rng,
         )
 
@@ -124,7 +133,12 @@ def best_clr(X_D, y, k, num_tries=5, **kwargs):
     best_models = None
     best_weights = None
 
-    for _ in range(num_tries):
+    if num_tries < 1:
+        raise ValueError("CLR num_tries must be positive")
+    # One plane has identical assignments across restarts. Replay the original
+    # random draws after the single fit to preserve the caller's RNG state.
+    single_plane = k == 1 and kwargs.get("lr") is None
+    for _ in range(1 if single_plane else num_tries):
         cluster_labels, models, weights, obj = clr(X_D, y, k, **kwargs)
         if obj < best_obj:
             best_obj = obj
@@ -132,10 +146,16 @@ def best_clr(X_D, y, k, num_tries=5, **kwargs):
             best_models = models
             best_weights = weights
 
+    if single_plane and kwargs.get("cluster_labels") is None:
+        rng = kwargs.get("rng")
+        choice = np.random.choice if rng is None else rng.choice
+        for _ in range(num_tries - 1):
+            choice(k, size=len(X_D))
     return best_cluster_labels, best_models, best_weights, best_obj
 
 
-def clr(X_D, y, k, kmeans_coef, lr=None, max_iter=10, cluster_labels=None, rng=None, logistic_design=None):
+def clr(X_D, y, k, kmeans_coef, lr=None, max_iter=10, cluster_labels=None, rng=None,
+        logistic_design=None, warm_start=DEFAULT_CLR_WARM_START):
     """
     Core CLR: alternate plane fitting and cluster reassignment.
     Binary y: logistic planes + deviance.
@@ -148,21 +168,27 @@ def clr(X_D, y, k, kmeans_coef, lr=None, max_iter=10, cluster_labels=None, rng=N
     if cluster_labels is None:
         choice = np.random.choice if rng is None else rng.choice
         cluster_labels = choice(k, size=N)
+    else:
+        cluster_labels = np.asarray(cluster_labels)
 
-    models = [make_clr_plane_model(clr_lr=lr) for _ in range(k)]
+    models = [make_clr_plane_model(clr_lr=lr, warm_start=warm_start) for _ in range(k)]
     scores = np.empty((N, k))
+    dirty = np.ones(k, dtype=bool)
 
     distance_work = None
     for _ in range(max_iter):
         # Labels stay fixed until every plane has been scored.
         for cl_idx, model in enumerate(models):
+            # The column already includes both deviance and distance for all rows.
+            if not dirty[cl_idx]:
+                continue
             mask = cluster_labels == cl_idx
             if not mask.any():
                 scores[:, cl_idx] = np.inf
                 continue
             rows = design[mask]
             if not fit_plane_model(model, rows, y[mask]):
-                models[cl_idx] = make_clr_plane_model(clr_lr=lr)
+                models[cl_idx] = make_clr_plane_model(clr_lr=lr, warm_start=warm_start)
                 scores[:, cl_idx] = np.inf
                 continue
             if not hasattr(model, "coef_"):
@@ -180,8 +206,14 @@ def clr(X_D, y, k, kmeans_coef, lr=None, max_iter=10, cluster_labels=None, rng=N
         cluster_labels_prev = cluster_labels
         cluster_labels = np.argmin(scores, axis=1)
 
-        if np.allclose(cluster_labels, cluster_labels_prev):
+        moved = cluster_labels != cluster_labels_prev
+        if not moved.any():
             break
+        if lr is None:
+            # Only the source and destination planes of moved rows need work.
+            dirty.fill(False)
+            dirty[cluster_labels_prev[moved]] = True
+            dirty[cluster_labels[moved]] = True
 
     obj = np.mean(scores[np.arange(N), cluster_labels])
 
@@ -204,6 +236,25 @@ def bic_score(X_D, y, cluster_labels, models):
 #  - has attributes: n_segments, kmeans_coef, cluster_labels, models
 # ============================================================
 
+@dataclass(frozen=True)
+class CLRFeatures:
+    scaler: StandardScaler | None
+    standardize: bool
+    X_D: np.ndarray
+    logistic_design: np.ndarray | None
+
+
+def prepare_clr_features(X, D, *, standardize=True, standardize_logistic=False):
+    """Build once per pilot or training fold, never across folds."""
+    X = np.asarray(X)
+    D = np.asarray(D).reshape(-1, 1)
+    scaler = StandardScaler().fit(X) if standardize or standardize_logistic else None
+    scaled = scaler.transform(X) if scaler is not None else X
+    X_D = np.column_stack([scaled if standardize else X, D])
+    design = np.column_stack([scaled, D]) if standardize_logistic and not standardize else None
+    return CLRFeatures(scaler, standardize, X_D, design)
+
+
 class CLRSeg:
     """
     Pipeline-friendly CLR segmentation:
@@ -222,11 +273,12 @@ class CLRSeg:
         self,
         n_segments,
         kmeans_coef=0.3,
-        num_tries=8,
+        num_tries=DEFAULT_CLR_TRIES,
         clr_lr=None,
         max_iter=10,
         clf=None,
         random_state=0,
+        warm_start=DEFAULT_CLR_WARM_START,
     ):
         self.k = n_segments
         self.kmeans_coef = kmeans_coef
@@ -234,6 +286,7 @@ class CLRSeg:
         self.clr_lr = clr_lr
         self.max_iter = max_iter
         self.random_state = random_state
+        self.warm_start = warm_start
         self.clf = clf
 
         # 这些会在 fit 之后被填充
@@ -247,20 +300,19 @@ class CLRSeg:
     def logistic_features(self, X):
         return self.scaler.transform(X) if self.scaler is not None else X
 
-    def fit(self, X, D, y, *, fit_classifier=True, seeded=False, standardize_logistic=False, standardize=True):
+    def fit(self, X, D, y, *, fit_classifier=True, seeded=False, standardize_logistic=False,
+            standardize=True, prepared=None):
         """
         X: (N, d) covariates
         D: (N,) treatment indicator
         y: (N,) outcome
         """
-        X = np.asarray(X)
-        D = np.asarray(D).reshape(-1, 1)
         y = np.asarray(y).ravel()
-
-        # Transform X before appending the original treatment indicator.
-        self.standardize = standardize
-        self.scaler = StandardScaler().fit(X) if standardize or standardize_logistic else None
-        X_D = np.column_stack([self.transform(X), D])
+        if prepared is None:
+            prepared = prepare_clr_features(X, D, standardize=standardize,
+                                            standardize_logistic=standardize_logistic)
+        self.standardize = prepared.standardize
+        self.scaler = prepared.scaler
 
         core = CLRpRegressor(
             num_planes=self.k,
@@ -270,12 +322,11 @@ class CLRSeg:
             num_tries=self.num_tries,
             clf=self.clf,
             random_state=self.random_state,
+            warm_start=self.warm_start,
         )
         rng = np.random.default_rng(self.random_state) if seeded else None
-        design = None
-        if standardize_logistic and not standardize:
-            design = np.column_stack([self.logistic_features(X), D])
-        core.fit(X_D, y, fit_classifier=fit_classifier, rng=rng, logistic_design=design)
+        core.fit(prepared.X_D, y, fit_classifier=fit_classifier, rng=rng,
+                 logistic_design=prepared.logistic_design)
 
         self._core = core
         self.cluster_labels = core.cluster_labels_
@@ -296,7 +347,7 @@ class CLRSeg:
         return self._core.predict(self.transform(X))
 
 
-def clr_bic_score(seg_model: CLRSeg, X, D, y):
+def clr_bic_score(seg_model: CLRSeg, X, D, y, prepared=None):
     """
     Convenience 函数：给 run_clr_segmentation 用。
 
@@ -309,5 +360,8 @@ def clr_bic_score(seg_model: CLRSeg, X, D, y):
     D = np.asarray(D).reshape(-1, 1)
     y = np.asarray(y).ravel()
 
-    X_D = np.column_stack([seg_model.logistic_features(X), D])
+    if prepared is None:
+        X_D = np.column_stack([seg_model.logistic_features(X), D])
+    else:
+        X_D = prepared.X_D if prepared.logistic_design is None else prepared.logistic_design
     return bic_score(X_D, y, seg_model.cluster_labels, seg_model.models)

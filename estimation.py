@@ -142,32 +142,40 @@ def _logistic_arm_tau_hat(
     return float(np.sum(_sigmoid(eta0 + theta_a) - _sigmoid(eta0)))
 
 
-def _logistic_action_from_fit(
-    X_sub: np.ndarray,
-    intercept: float,
-    beta: np.ndarray,
-    theta_full: np.ndarray,
-    actions: np.ndarray,
-    treatment_cost: float,
-    n_sub: int,
-) -> int:
-    """
-    Logistic node/segment action from fitted coefficients.
+def _observed_action_means(y_sub, D_sub, actions):
+    """Exclude unsupported actions, even when all observed net rewards are negative."""
+    means = {}
+    for a in actions:
+        mask = D_sub == a
+        means[int(a)] = float(y_sub[mask].mean()) if mask.any() else -np.inf
+    return means
 
-    τ̂_a = Σᵢ[σ(ηᵢ+θ_a)−σ(ηᵢ)] with θ_ref ≡ 0.
-    cost > 0: score_a = τ̂_a − c·|node| for a ≠ ref; score_ref = 0.
-    cost = 0: score_a = τ̂_a.
-    """
-    actions = np.asarray(actions, dtype=int)
+
+def _logistic_scores(X_sub, y_sub, D_sub, actions, logistic_action_c, design):
+    """Cache fitted totals or fallback means before applying action costs."""
+    K = int(actions.max()) + 1
+    fit = _fit_logistic_or_fallback(
+        X_sub, y_sub, D_sub, actions, K, logistic_action_c, design=design,
+    )
+    if fit is None:
+        return None, _observed_action_means(y_sub, D_sub, actions)
+
+    intercept, beta, theta_full = fit
+    ref = _reference_action(actions)
+    tau = {int(a): _logistic_arm_tau_hat(X_sub, intercept, beta, float(theta_full[a]))
+           for a in actions if a != ref}
+    return len(y_sub), tau
+
+
+def _logistic_action_from_scores(scores, actions, treatment_cost):
+    n_sub, values = scores
+    if n_sub is None:
+        return _cost_adjusted_argmax(values, actions, treatment_cost)
     ref = _reference_action(actions)
     treatment_cost = float(treatment_cost)
-
     if treatment_cost > 0 and len(actions) == 2:
         treat = int(actions[actions != ref][0])
-        tau_treat = _logistic_arm_tau_hat(
-            X_sub, intercept, beta, float(theta_full[treat])
-        )
-        return treat if tau_treat >= treatment_cost * n_sub else ref
+        return treat if values[treat] > treatment_cost * n_sub else ref
 
     best_a = ref
     best_score = -np.inf
@@ -177,7 +185,7 @@ def _logistic_action_from_fit(
         if a == ref:
             tau_a = 0.0
         else:
-            tau_a = _logistic_arm_tau_hat(X_sub, intercept, beta, float(theta_full[a]))
+            tau_a = values[a]
 
         if treatment_cost > 0 and a != ref:
             score = tau_a - treatment_cost * n_sub
@@ -239,14 +247,10 @@ def _action_for_subset(
 
     y_sub = y[indices]
     D_sub = D[indices]
-    n_sub = len(indices)
     actions = np.asarray(actions, dtype=int)
 
     if method == "diff_in_means":
-        mean_by_action = {}
-        for a in actions:
-            mask = D_sub == a
-            mean_by_action[int(a)] = float(y_sub[mask].mean()) if mask.any() else 0.0
+        mean_by_action = _observed_action_means(y_sub, D_sub, actions)
         return _cost_adjusted_argmax(mean_by_action, actions, treatment_cost)
 
     elif method == "gamma":
@@ -257,26 +261,11 @@ def _action_for_subset(
         return _cost_adjusted_argmax(mean_by_action, actions, treatment_cost)
 
     elif method == "logistic":
-        K = int(actions.max()) + 1
-        X_sub = X[indices]
-        fit = _fit_logistic_or_fallback(
-            X_sub, y_sub, D_sub, actions, K, logistic_action_c,
-            design=None if logistic_design is None else logistic_design[indices],
+        scores = _logistic_scores(
+            X[indices], y_sub, D_sub, actions, logistic_action_c,
+            None if logistic_design is None else logistic_design[indices],
         )
-        if fit is None:
-            mean_by_action = {}
-            for a in actions:
-                mask = D_sub == a
-                if mask.any():
-                    mean_by_action[int(a)] = float(y_sub[mask].mean())
-            for a in actions:
-                mean_by_action.setdefault(int(a), -np.inf)
-            return _cost_adjusted_argmax(mean_by_action, actions, treatment_cost)
-
-        intercept, beta, theta_full = fit
-        return _logistic_action_from_fit(
-            X_sub, intercept, beta, theta_full, actions, treatment_cost, n_sub
-        )
+        return _logistic_action_from_scores(scores, actions, treatment_cost)
 
     else:
         raise ValueError(

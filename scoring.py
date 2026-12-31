@@ -79,6 +79,7 @@ def dams_score(
     action,
     value_type_dams,
     treatment_cost: float = 0.0,
+    *, validation_labels=None,
 ):
     """
     Decision-Aware Model Selection 的 scoring 函数（Algorithm 3），
@@ -113,7 +114,7 @@ def dams_score(
     action = np.asarray(action, dtype=int)
 
     # 1) segmentation: assign each i to segment m
-    labels = seg_model.assign(X_val)        # shape (N_val,)
+    labels = seg_model.assign(X_val) if validation_labels is None else validation_labels
 
     a_i = action[labels].astype(int)        # π^{C_M}(i)，shape (N_val,)
 

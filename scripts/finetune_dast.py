@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from uuid import uuid4
 from argparse import Namespace
 from itertools import product
 from pathlib import Path
@@ -17,7 +18,7 @@ from sklearn.model_selection import StratifiedKFold
 from threadpoolctl import threadpool_limits
 from joblib import Parallel, delayed, parallel_config
 
-from experiment_progress import report
+from experiment_progress import report, report_fold
 from cohort_split import validate_tuning_partition
 from data_utils import DATASET_LOADERS, mu_loader_options
 from evaluation import compute_dr_gamma_matrix
@@ -89,10 +90,25 @@ def policy_values(gamma, action, cost):
     return values
 
 
+class _TrackedFolds:
+    """Expose the same prepared splits and report when DAMS starts each one."""
+    def __init__(self, folds, update):
+        self.folds = folds
+        self.update = update
+
+    def __len__(self):
+        return len(self.folds)
+
+    def __iter__(self):
+        for inner, split in enumerate(self.folds, 1):
+            self.update("dams", inner)
+            yield split
+        self.update("refit", len(self.folds))
+
+
 def _dast_fold(fold, data, X, D, y, args, M_candidates, value_type, L, c, *, progress):
     train, val, gamma_train, gamma_val, dams_folds = data
-    if progress is not None:
-        progress(fold - 1, f"第 {fold}/{args.n_folds_dams} 折")
+    dams_folds = _TrackedFolds(dams_folds, progress)
     # Inner DAMS selects M without seeing the outer validation fold.
     tree, _, M, actions = run_dast_dams(
         X[train], D[train], y[train], gamma_train,
@@ -111,6 +127,12 @@ def _dast_fold(fold, data, X, D, y, args, M_candidates, value_type, L, c, *, pro
 
 def _score_grid_fold(X, D, y, args, mu_params, M_candidates, grid, fold, split):
     """Fit nuisance models once, then evaluate the whole grid on this outer fold."""
+    def update(phase, inner=0):
+        report_fold(args.monitor_key, args.fold_run, fold, len(scores), candidate, phase, inner)
+
+    scores = []
+    candidate = ""
+    update("prepare")
     train, val = split
     models, gamma_val = _fit_policy_mu(
         X, D, y, train, val, args.mu_model_type, mu_params, args.seed + fold, target=args.target,
@@ -122,10 +144,11 @@ def _score_grid_fold(X, D, y, args, mu_params, M_candidates, grid, fold, split):
         inner_crossfit_folds=args.dams_inner_crossfit_folds, target=args.target,
     )
     data = (train, val, gamma_train, gamma_val, dams_folds)
-    scores = [
-        _dast_fold(fold, data, X, D, y, args, M_candidates, value_type, L, c, progress=None)
-        for value_type, L, c in grid
-    ]
+    for value_type, L, c in grid:
+        candidate = f"C={c:g}" if args.logistic_action_only else f"{value_type} · 叶子下限 {L}"
+        scores.append(_dast_fold(fold, data, X, D, y, args, M_candidates, value_type, L, c,
+                                 progress=update))
+        update("complete" if len(scores) == len(grid) else "scored")
     return args.mu_model_type, fold, scores
 
 
@@ -149,7 +172,8 @@ def _save_grid_results(args, out_path, n_samples, M_candidates, grid, fold_score
 
     def update(done, detail, complete=False):
         report(_tuning_stage(args), out_path, args.dataset, args.target, args.mu_model_type,
-               done, work_units, detail, complete=complete)
+               done, work_units, detail, complete=complete,
+               fold_run=args.fold_run, fold_count=args.n_folds_dams)
 
     protocol = {
         "dataset": args.dataset,
@@ -336,8 +360,12 @@ def main():
             )]
         grid = list(product(value_types, leaf_grid, c_grid))
         configs[model] = (settings, _params_for_type(existing, model), grid)
-        report(_tuning_stage(args), out_path, args.dataset, args.target, model,
-               0, len(grid) * args.n_folds_dams, "准备交叉验证折")
+        settings.fold_run = uuid4().hex
+        settings.monitor_key = report(
+            _tuning_stage(args), out_path, args.dataset, args.target, model,
+            0, len(grid) * args.n_folds_dams, "等待外层折", fold_run=settings.fold_run,
+            fold_count=args.n_folds_dams,
+        )
     if not configs:
         return
 
@@ -385,7 +413,8 @@ def main():
         else:
             report(_tuning_stage(args), out_path, args.dataset, args.target, model,
                    done * len(grid), len(grid) * len(splits),
-                   f"已完成 {done}/{len(splits)} 个外层折")
+                   f"已完成 {done}/{len(splits)} 个外层折",
+                   fold_run=settings.fold_run, fold_count=len(splits))
 
 
 if __name__ == "__main__":

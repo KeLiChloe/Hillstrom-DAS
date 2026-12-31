@@ -6,8 +6,11 @@ import argparse
 import json
 import os
 import pickle
+import re
 import shutil
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import sleep
@@ -311,6 +314,101 @@ def attach_meta_das_reference(folder: Path, experiments: list[dict], reference_r
     return paired
 
 
+def zero_cost_sources(folder: Path) -> list[Path]:
+    """Resolve the matching sample sweep, including cross-fit suffixes."""
+    if folder.parts[-4:-2] not in {("criteo", "conversion"), ("hillstrom", "conversion"), ("lazada", "response")}:
+        return []
+    match = re.fullmatch(r"treatment_cost_with_fixed_([0-9.]+)_sample_frac_([0-9.]+)_pilot_frac(.*)", folder.name)
+    if not match:
+        return []
+    fraction, pilot, suffix = match.groups()
+    pct = round(float(fraction) * 100, 1)
+    tag = f"{int(pct):03d}" if pct.is_integer() else f"{pct:05.1f}"
+    model = folder.parent.with_name(folder.parent.name + suffix)
+    sample = model / f"sample_frac_with_fixed_{pilot}_pilot_frac" / f"sample_frac_{tag}.pkl"
+    return [sample, folder / "zero_logistic.pkl"]
+
+
+def load_zero_source(path, snapshot):
+    from analysis import plot_trend as trend
+
+    pair = snapshot_checkpoint(path, snapshot)
+    main_path = snapshot / path.name
+    main = pair[main_path]
+    if path.name.startswith("sample_frac_"):
+        add_group_results(path, main)
+    trend.merge_stz_sidecars([{**main, "path": main_path}], load_pkl=pair.__getitem__)
+    return main
+
+
+def attach_zero_cost(experiments, sample, logistic, min_sims):
+    """Combine zero-cost policies only in memory, on the same customers and seeds."""
+    import numpy as np
+
+    ref = experiments[0]["params"]
+    keys = (
+        "dataset", "target_col", "data_split", "cohort_size", "sample_frac", "pilot_frac",
+        "train_frac", "mu_model_type", "mu_preprocessing", "ope_mu_hparams", "mu_crossfit_folds",
+        "seed_sequence", "criteo_source", "criteo_csv_path", "training_only_scaling",
+        "value_type", "min_leaf_size", "M_candidates", "n_folds_dams", "dams_mu_protocol",
+        "dams_inner_crossfit_folds", "dams_tie_break", "split_tie_break", "lightgbm_clf_scale_pos_weight",
+    )
+    log_key = "dast-logistic-action"
+    algos = ref["ALGO_LIST"]
+    needs_extra = logistic is not None
+    for source in [sample, *([logistic] if needs_extra else []), *experiments]:
+        params = source["params"]
+        if (source is sample or source is logistic) and params["treatment_cost"] != 0:
+            raise ValueError("Expected zero treatment cost in the baseline checkpoints")
+        fields = keys if source is sample and (needs_extra or log_key not in algos) else (*keys, "logistic_action_c", "logistic_min_per_arm_class")
+        for key in fields:
+            if params.get(key) != ref.get(key):
+                raise ValueError(f"Cannot pair zero cost: inconsistent {key}")
+        required = ([a for a in algos if a != log_key] if source is sample and needs_extra
+                    else [log_key] if source is logistic else algos)
+        for algo in required:
+            if (algo not in params["ALGO_LIST"] or
+                    params.get("dast_action_methods", {}).get(algo) != ref.get("dast_action_methods", {}).get(algo)):
+                raise ValueError(f"Cannot pair zero cost: missing or inconsistent {algo}")
+
+    base = rows_by_seed(sample["results"])
+    extra = rows_by_seed(logistic["results"]) if needs_extra else base
+    levels = [rows_by_seed(exp["results"]) for exp in experiments]
+    common = set.intersection(set(base), set(extra), *(set(level) for level in levels))
+    rows = []
+    for seed in sorted(common):
+        a, b = base[seed], extra[seed]
+        policies = {k: b if k == log_key else a for k in algos}
+        if a.get("_partial_group_result") and any(k not in row for k, row in policies.items()):
+            continue
+        impl = a["implementation"]
+        if a.get("_partial_group_result"):
+            # Published sidecars sort customers, while worker shards retain split order.
+            order = np.argsort(impl["customer_id"], kind="stable")
+            impl = {**impl, **{key: np.asarray(impl[key])[order]
+                              for key in ("customer_id", "D", "y", "mu_impl", "Gamma")
+                              if impl.get(key) is not None},
+                    "actions": {k: np.asarray(v)[order] for k, v in impl["actions"].items()}}
+        for other in [*([b] if needs_extra else []), *(level[seed] for level in levels)]:
+            for field in ("customer_id", "D", "y"):
+                if not np.array_equal(impl[field], other["implementation"][field]):
+                    raise ValueError(f"Cannot pair zero cost: {field} differs for seed {seed}")
+        actions = {k: impl["actions"][k] for k in algos if not needs_extra or k != log_key}
+        if needs_extra:
+            actions[log_key] = b["implementation"]["actions"][log_key]
+        rows.append({"seed": seed, "implementation": {**impl, "actions": actions},
+                     **{k: row[k] for k, row in policies.items()}})
+    if len(rows) < min_sims:
+        print(f"[SKIP] Zero cost: only {len(rows)} paired seeds (need {min_sims})")
+        return
+    for exp, level in zip(experiments, levels):
+        exp["results"] = [level[row["seed"]] for row in rows]
+        exp["n_sims"] = len(rows)
+    experiments.insert(0, {**experiments[0], "params": {**ref, "treatment_cost": 0.0},
+                           "results": rows, "x_value": 0.0, "x_plot": 0.0})
+    print(f"[ZERO] Reused sample_frac on {len(rows)} shared seeds across costs")
+
+
 def refresh_sweep(
     folder: Path, snapshot: Path, figures: Path, reference_root: Path, min_sims: int,
     *, load_pkl, mean_improvement_only: bool = False, remove_extreme: int = 0,
@@ -358,6 +456,20 @@ def refresh_sweep(
 
     if trend.is_uniform_cost_sweep(kind, params):
         if not mean_improvement_only:
+            sources = zero_cost_sources(folder)
+            if sources and all(exp["params"]["treatment_cost"] > 0 for exp in experiments):
+                if sources[0].is_file():
+                    sample = load_zero_source(sources[0], snapshot)
+                    missing = set(params["ALGO_LIST"]) - set(sample["params"]["ALGO_LIST"])
+                    if not missing:
+                        attach_zero_cost(experiments, sample, None, min_sims)
+                    elif missing == {"dast-logistic-action"} and sources[1].is_file():
+                        logistic = load_zero_source(sources[1], snapshot)
+                        attach_zero_cost(experiments, sample, logistic, min_sims)
+                    else:
+                        print(f"[SKIP] Zero cost: missing {sorted(missing)}")
+                else:
+                    print(f"[SKIP] Zero cost: waiting for {sources[0]}")
             trend.plot_cost_policy_values(experiments, figures, remove_extreme)
         return
 
@@ -572,6 +684,9 @@ def file_signatures(paths):
 
 
 def refresh_signature(paths, min_sims, mean_improvement_only, remove_extreme):
+    sources = zero_cost_sources(paths[0].parent)
+    if sources:
+        paths = [*paths, *sources]
     sidecars = [path.with_stem(path.stem + "_stz") for path in paths]
     group_parts = [
         part for path in paths if path.name.startswith("sample_frac_")
@@ -594,6 +709,30 @@ def outputs_current(state_path, signature):
         return False
 
 
+def refresh_group(group, *, root, output_root, reference, args) -> bool:
+    folder, paths = group
+    print(f"[GROUP] {folder} ({len(paths)} checkpoints)", flush=True)
+    if args.dry_run:
+        return True
+    try:
+        count = refresh_folder(
+            folder, paths, output_root / folder.relative_to(root), reference, args.min_sims,
+            mean_improvement_only=args.mean_improvement_only, remove_extreme=args.remove_extreme,
+            force=args.force,
+        )
+    except (OSError, EOFError, pickle.UnpicklingError, RuntimeError, ValueError, KeyError) as exc:
+        print(f"[ERROR] {folder}: {exc}", file=sys.stderr, flush=True)
+        return False
+    if count is None:
+        status = "[SKIP] Figures are up to date"
+    elif count:
+        status = f"[OK] Updated {count} files"
+    else:
+        status = "[SKIP] No paired improvement comparisons"
+    print(f"{status} · {folder}", flush=True)
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, help="Experiment group or directory containing multiple groups")
@@ -601,6 +740,8 @@ def main() -> int:
                         help="Historical results for the logistic sample sweeps")
     parser.add_argument("--output-root", type=Path, help="Write figures to a separate directory tree")
     parser.add_argument("--min-sims", type=int, default=1, help="Minimum saved simulations per point")
+    parser.add_argument("-j", "--jobs", type=int, default=8,
+                        help="Maximum experiment folders to refresh in parallel (default: 8)")
     parser.add_argument("--dry-run", action="store_true", help="List groups without redrawing")
     parser.add_argument("--include-all", action="store_true",
                         help="Include the full-cohort sample_frac_all tier, including tuning rows")
@@ -610,6 +751,8 @@ def main() -> int:
     parser.add_argument("--remove-extreme", nargs="?", const=1, default=0, type=int, metavar="N",
                         help="Trim N observations from each tail in improvement and ranking figures (default with flag: 1)")
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     if args.remove_extreme < 0:
         parser.error("--remove-extreme requires a nonnegative integer")
     root = args.root.expanduser().resolve()
@@ -628,26 +771,18 @@ def main() -> int:
         parser.error(f"No sample, pilot, or treatment-cost checkpoints in {root}")
     reference = args.reference_root.expanduser().resolve()
     output_root = args.output_root.expanduser().resolve() if args.output_root else root
-    failures = []
-    for folder, paths in groups.items():
-        print(f"[GROUP] {folder} ({len(paths)} checkpoints)", flush=True)
-        if args.dry_run:
-            continue
-        try:
-            count = refresh_folder(
-                folder, paths, output_root / folder.relative_to(root), reference, args.min_sims,
-                mean_improvement_only=args.mean_improvement_only, remove_extreme=args.remove_extreme,
-                force=args.force,
-            )
-            if count is None:
-                print("[SKIP] Figures are up to date")
-            else:
-                print(f"[OK] Updated {count} files" if count else "[SKIP] No paired improvement comparisons")
-        except (OSError, EOFError, pickle.UnpicklingError, RuntimeError, ValueError, KeyError) as exc:
-            failures.append(folder)
-            print(f"[ERROR] {folder}: {exc}", file=sys.stderr, flush=True)
+    workers = min(args.jobs, len(groups))
+    refresh = partial(refresh_group, root=root, output_root=output_root, reference=reference, args=args)
+    if args.dry_run or workers == 1:
+        failures = sum(not ok for ok in map(refresh, groups.items()))
+    else:
+        # Keep each folder's plots and cache together, and isolate Matplotlib state.
+        for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+            os.environ[name] = "1"
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            failures = sum(not ok for ok in pool.map(refresh, groups.items()))
     if failures:
-        print(f"{len(failures)} of {len(groups)} groups failed", file=sys.stderr)
+        print(f"{failures} of {len(groups)} groups failed", file=sys.stderr)
     return int(bool(failures))
 
 

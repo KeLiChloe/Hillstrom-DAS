@@ -192,7 +192,9 @@
     66345,
     22927,
     262749,
-    384661
+    384661,
+    509774,
+    208165
   ],
   "split_tie_break": "original",
   "stz_path": "exp_jan/criteo/conversion/xgboost_reg/sample_frac_with_fixed_0.40_pilot_frac/sample_frac_020_stz.pkl",
