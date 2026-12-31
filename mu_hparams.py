@@ -253,6 +253,15 @@ def logistic_action_key(mu_model_type, value_type_dast, value_type_dams, treatme
     return f"{base}|leaf={min_leaf_size}|folds={n_folds}|M={segments}"
 
 
+def tuned_mlp_params(payload, model):
+    """Track downstream fits only for MLP checkpoints with the new training rule."""
+    if model in ("mlp_reg", "mlp_clf"):
+        params = _params_for_type(payload, model) or {}
+        if params.get("early_stopping") is False:
+            return params
+    return None
+
+
 def load_logistic_action_c(path, key):
     """Require the tuned C for this experiment configuration."""
     from math import isfinite
@@ -262,6 +271,10 @@ def load_logistic_action_c(path, key):
     if entry is None or entry.get("C") is None:
         raise KeyError(f"{path}: missing Logistic action C for {key}. "
                        "Run TUNE=logistic_action bash scripts/run_finetune_dast.sh.")
+    params = tuned_mlp_params(payload, key.split("|", 1)[0])
+    if params is not None and (entry.get("protocol") or {}).get("mlp_params") != params:
+        raise IncompleteTuningError(f"{path}: Logistic action C for {key} predates the current MLP. "
+                                    "Re-run TUNE=logistic_action bash scripts/run_finetune_dast.sh.")
     c = float(entry["C"])
     if not isfinite(c) or c <= 0:
         raise ValueError(f"{path}: invalid Logistic action C for {key}")
@@ -450,6 +463,10 @@ def _require_dast_leaf(
 
     # Validate the settings shared by the key and protocol.
     protocol = entry.get("protocol") or {}
+    params = tuned_mlp_params(payload, mu_model_type)
+    if params is not None and protocol.get("mlp_params") != params:
+        raise IncompleteTuningError(f"{path}: DAST for {key} predates the current MLP. "
+                                    "Re-run TUNE=dast bash scripts/run_finetune_dast.sh.")
     expected = {
         "value_type_dast": value_type_dast,
         "value_type_dams": value_type_dams,

@@ -7,7 +7,7 @@ EXP_ROOT="${EXP_ROOT:-exp_jan_scale}"
 export MU_CACHE_DIR="${MU_CACHE_DIR-.mu_cache}"
 DEFAULT_DATASET=criteo  # hillstrom, criteo or lazada
 DEFAULT_TARGET=conversion  # conversion or visit. Lazada defaults to response.
-CRITEO_SAMPLE_PCTS=(10 20)
+CRITEO_SAMPLE_PCTS=(10)
 HILLSTROM_SAMPLE_PCTS=(100)  # all includes the 12,800 tuning rows
 LAZADA_SAMPLE_PCTS=(25 50)
 MU_MODEL_TYPE="${MU_MODEL_TYPE:-lightgbm_clf}" # e.g. lightgbm_reg, xgboost, logistic
@@ -23,7 +23,7 @@ N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
 MU_CROSSFIT_FOLDS="${MU_CROSSFIT_FOLDS:-}"
 ALGORITHMS=(
     # DAS variants run separately. MST and MST-DAMS also run in separate groups.
-    # dast-logistic-action
+    dast-logistic-action
     dast-dim-action
     dast-dr-action
     

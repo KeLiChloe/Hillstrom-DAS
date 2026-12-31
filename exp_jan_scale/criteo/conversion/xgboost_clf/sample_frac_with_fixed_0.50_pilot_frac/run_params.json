@@ -1,5 +1,6 @@
 {
   "ALGO_LIST": [
+    "dast-logistic-action",
     "dast-dim-action",
     "dast-dr-action",
     "mst-dams",
@@ -43,6 +44,9 @@
       "causal_forest_1000"
     ],
     [
+      "dast-logistic-action"
+    ],
+    [
       "dast-dim-action"
     ],
     [
@@ -80,7 +84,8 @@
   "dams_tie_break": "smaller",
   "dast_action_methods": {
     "dast-dim-action": "diff_in_means",
-    "dast-dr-action": "gamma"
+    "dast-dr-action": "gamma",
+    "dast-logistic-action": "logistic"
   },
   "data_split": {
     "dataset": "criteo",
@@ -99,6 +104,7 @@
   "fast_clustering": true,
   "gmm_covariance_type": "diag",
   "group_cache_id": "a4a562efc78247f681f93cc7ea40451a",
+  "logistic_action_c": 0.01,
   "logistic_min_per_arm_class": 0,
   "meta_learner_mu_model_type": "xgboost_clf",
   "min_leaf_size": 5,

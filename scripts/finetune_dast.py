@@ -27,6 +27,7 @@ from mu_hparams import (
     DEFAULT_DAST_LEAF_GRID,
     default_mu_hparams_path,
     selection_key,
+    tuned_mlp_params,
     load_hparams_payload,
     logistic_action_key,
     selected_value_type,
@@ -196,6 +197,9 @@ def _save_grid_results(args, out_path, n_samples, M_candidates, grid, fold_score
         "seed": int(args.seed),
     }
 
+    if args.mlp_params is not None:
+        protocol["mlp_params"] = args.mlp_params
+
     def ranking(row):
         return (-row["cv_score"], row["min_leaf_size"], value_types.index(row["value_type"]),
                 row.get("C", DEFAULT_LOGISTIC_ACTION_C))
@@ -334,16 +338,7 @@ def main():
             raise SystemExit(f"Missing μ hyperparameters for {model} in {out_path}")
         settings = Namespace(**vars(args))
         settings.mu_model_type = model
-        if args.dataset == "lazada" and not args.logistic_action_only:
-            key = selection_key(model, args.treatment_cost)
-            saved = existing.get("dast_selection", {}).get(key, {})
-            if (saved.get("status") == "complete" and args.value_type == "auto"
-                    and saved.get("training_only_scaling")
-                    and saved.get("mu_preprocessing") == mu_preprocessing(model, args.target)
-                    and saved.get("dams_mu_protocol") == DAMS_MU_PROTOCOL
-                    and saved.get("dams_inner_crossfit_folds") == args.dams_inner_crossfit_folds):
-                print(f"[finetune_dast] {key} already complete in {out_path}")
-                continue
+        settings.mlp_params = tuned_mlp_params(existing, model)
         value_types = ("hybrid", "dr") if args.value_type == "auto" else (args.value_type,)
         leaf_grid = default_leaves
         if args.logistic_action_only:

@@ -36,7 +36,7 @@ N_FOLDS = 5
 DEFAULT_SEED = 42
 
 
-def _param_grid(mu_model_type: str) -> list[dict]:
+def _param_grid(mu_model_type: str, *, dataset=None, target=None) -> list[dict]:
     """Keep the original grid and add compact candidates for rare conversions."""
     if mu_model_type in ("lightgbm_reg", "lightgbm_clf"):
         keys = ("n_estimators", "learning_rate", "num_leaves", "min_child_samples")
@@ -66,6 +66,15 @@ def _param_grid(mu_model_type: str) -> list[dict]:
             [(16,), (32,), (64,), (64, 32)],
             [1e-4, 1e-3, 1e-2, 1e-1],
         ]
+        if (dataset, target) in {("criteo", "conversion"), ("hillstrom", "conversion"),
+                                 ("lazada", "response")}:
+            # Rare events make validation accuracy insensitive to calibration
+            # and can leave the internal R² holdout with no conversions.
+            # Persist the setting in params so downstream fits use it too.
+            values[0].extend([(8,), (16, 8)])
+            values[1].extend([1.0, 10.0])
+            return [dict(zip(keys, combo), early_stopping=False)
+                    for combo in itertools.product(*values)]
         return [dict(zip(keys, combo)) for combo in itertools.product(*values)]
 
     if mu_model_type == "logistic":
@@ -138,7 +147,7 @@ def cv_score_for_params(
                 if mu_model_type not in ("mlp_reg", "mlp_clf"):
                     continue
                 if fold_params.get("early_stopping") is False:
-                    continue
+                    raise
                 fold_params = {**fold_params, "early_stopping": False}
                 model = make_mu_model(
                     mu_model_type,
@@ -248,19 +257,8 @@ def main():
     existing = load_hparams_payload(out_path) or {}
     if existing:
         validate_tuning_partition(existing, args.dataset, args.target)
-    models = dict(existing.get("models") or {})
+    models = {}  # Only models completed in this invocation count toward progress.
     types_to_tune = list(dict.fromkeys(args.mu_model_types or ALL_MU_MODEL_TYPES))
-    if args.dataset == "lazada":
-        types_to_tune = [
-            t for t in types_to_tune
-            if t not in models or models[t].get("mu_preprocessing") != mu_preprocessing(t, args.target)
-            or (t == "lightgbm_clf"
-                and models[t].get("scale_pos_weight") != LIGHTGBM_CLASSIFIER_POS_WEIGHT)
-        ]
-        if not types_to_tune:
-            print(f"[finetune] requested models already saved in {out_path}")
-            return
-
     label = ", ".join(args.mu_model_types or []) or "全部模型"
     def update(done, total, detail, complete=False):
         report("μ 调参", out_path, args.dataset, args.target, label, done, total, detail,
@@ -295,12 +293,11 @@ def main():
         "seed": int(args.seed),
         "n_samples": len(y),
         "types_planned": types_to_tune,
-        "types_completed": [
-            t for t in types_to_tune if t in models
-        ],
+        "types_completed": [],
     }
 
-    grids = {mtype: _param_grid(mtype) for mtype in types_to_tune}
+    grids = {mtype: _param_grid(mtype, dataset=args.dataset, target=args.target)
+             for mtype in types_to_tune}
     scores = {mtype: [None] * len(grid) for mtype, grid in grids.items()}
     model_done = dict.fromkeys(grids, 0)
     seeds = {mtype: args.seed + 17 * ALL_MU_MODEL_TYPES.index(mtype) for mtype in grids}
@@ -353,6 +350,8 @@ def main():
             continue
 
         result = _best_candidate(mtype, grids[mtype], scores[mtype])
+        if mtype in ("mlp_reg", "mlp_clf") and result["cv_score"] is None:
+            raise RuntimeError(f"No valid CV score for {mtype}. Existing parameters were not replaced.")
         models[mtype] = result
         models[mtype]["mu_preprocessing"] = mu_preprocessing(mtype, args.target)
         if mtype == "lightgbm_clf":

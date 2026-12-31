@@ -79,7 +79,7 @@ class ParallelTuningTests(unittest.TestCase):
                 argv = [module.__file__, "--dataset", "hillstrom", "--target", "conversion",
                         "--out_json", str(path), "--jobs", str(jobs), *options]
                 with patch.dict(module.DATASET_LOADERS, hillstrom=lambda **kwargs: (X, y, D)), \
-                     patch.object(module, "report") as monitor, patch("sys.argv", argv):
+                     patch.object(module, "report", return_value=None) as monitor, patch("sys.argv", argv):
                     module.main()
                 self.assertTrue(monitor.call_args.kwargs["complete"])
                 result = json.loads(path.read_text())
