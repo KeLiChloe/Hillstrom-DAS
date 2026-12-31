@@ -1971,9 +1971,6 @@ def run_multiple_experiments(
             expected_params["mst_pruning_tie_break"] = "first"
     else:
         print("[RESUME] Preserving legacy tree scaling and pruning for this checkpoint.")
-    if {"clr", "clr_dams"}.intersection(ALGO_LIST):
-        expected_params["clr_num_tries"] = DEFAULT_CLR_TRIES
-        expected_params["clr_warm_start"] = DEFAULT_CLR_WARM_START
     if CLUSTER_ALGORITHMS.intersection(ALGO_LIST):
         if saved_params is None or saved_params.get("standardize_clusters"):
             expected_params["standardize_clusters"] = True
@@ -2067,7 +2064,7 @@ def run_multiple_experiments(
 
     options = dict(
         fit_cache_dir=os.environ.get("MU_CACHE_DIR", ".mu_cache") or None,
-        clr_options=_clr_options(expected_params),
+        clr_options=_clr_options(experiment_data["params"]),
         standardize_clusters=expected_params.get("standardize_clusters", False),
         training_only_scaling=expected_params.get("training_only_scaling", False),
         raw_forest_inputs=expected_params.get("raw_forest_inputs", False),

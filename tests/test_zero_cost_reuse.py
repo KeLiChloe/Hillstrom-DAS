@@ -59,5 +59,6 @@ class ZeroCostTests(unittest.TestCase):
         attach_zero_cost(self.levels, sample, None, 1)
         self.assertEqual(self.levels[0]["params"]["treatment_cost"], 0)
         folder = Path("exp/criteo/conversion/linear/treatment_cost_with_fixed_0.10_sample_frac_0.50_pilot_frac_mu_crossfit_3")
+        self.assertEqual(len(zero_cost_sources(folder)), 1)
         self.assertEqual(zero_cost_sources(folder)[0], Path(
             "exp/criteo/conversion/linear_mu_crossfit_3/sample_frac_with_fixed_0.50_pilot_frac/sample_frac_010.pkl"))

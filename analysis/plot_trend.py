@@ -3,14 +3,14 @@ Trend plot across experiment pickles. Outputs PDFs + one combined plot_data.csv 
 Summary CSVs can be replotted without pickles using analysis/plot_from_csv.py.
 
 Metrics (--metric):
-  improvement   DAS_improvement_ratio from OPE scalars (dr, ipw, dm).
+  improvement   DAS_improvement_ratio from OPE scalars (dr, dm).
   advantage     DAS_advantage_ratio via STZ / STZ-VR (needs *_stz.pkl).
   both          improvement + advantage (default for sample/pilot sweeps).
   net_profit    DAS net-profit improvement vs comparators (needs *_stz.pkl).
   treatment_rate  Absolute treatment rate per algorithm (needs *_stz.pkl).
 
 Treatment-cost sweeps (default when --metric omitted):
-  gross/  dm + dr (AIPW) + ipw + stz + stz_vr  (all cost points).
+  gross/  dm + dr (AIPW) + stz + stz_vr  (all cost points).
   net/    net OPE + net STZ  (all cost points; x-axis includes c=0).
 
 Sweep axis is inferred from --exp-dir:
@@ -36,7 +36,7 @@ if str(_ANALYSIS_DIR) not in sys.path:
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from analysis.plot_algo_ranking import RATE_LABELS, plot_outcome_rate_ranks
+from analysis.plot_algo_ranking import METHOD_SPECS, RATE_LABELS, plot_outcome_rate_ranks
 from cohort_split import cohort_size, comparable_sample_splits, sample_sweep_fraction
 from das_variants import DAS_ACTIONS
 from evaluation import (
@@ -88,15 +88,14 @@ def _pkl_load(path):
 DAST_ALGO = "dast"  # algorithm compared against baselines (CI_plot.py)
 DAST_LABEL = "DAST"
 DAST_COLOR = "#EF660A99"
-DEFAULT_EVAL_METHODS = ["dr", "ipw", "dm"]
+DEFAULT_EVAL_METHODS = ["dr", "dm"]
 EVAL_PANELS = (
     ("dr", "AIPW"),
-    ("ipw", "IPW"),
     ("dm", "Direct Method"),
     ("stz", "STZ (Matched-Action)"),
     ("stz_vr", "STZ-VR (Matched-Action-VR)"),
 )
-OPE_NET_EVAL_METHODS = ["dr_net", "ipw_net", "dm_net"]
+OPE_NET_EVAL_METHODS = ["dr_net", "dm_net"]
 OPE_NET_FILE_NAMES = {
     "dr_net": "dr",
     "ipw_net": "ipw",
@@ -1964,7 +1963,7 @@ def parse_args() -> argparse.Namespace:
             "treatment_rate",
         ],
         help=(
-            "improvement: OPE lift (dr, ipw, dm). "
+            "improvement: OPE lift (dr, dm). "
             "advantage: STZ / STZ-VR (needs *_stz.pkl). "
             "both: improvement + advantage (default for sample/pilot sweeps). "
             "net_profit / treatment_rate: cost-aware metrics (needs *_stz.pkl). "
@@ -2052,7 +2051,7 @@ def plot_evaluation_panels(
         axes = list(grid.flat)
     else:
         n_rows = (len(panels) + 2) // 3
-        fig, grid = plt.subplots(n_rows, 3, figsize=(14, 4 * n_rows + (n_rows == 1)),
+        fig, grid = plt.subplots(n_rows, 3, figsize=(14, 7.5 if n_rows == 1 else 4 * n_rows),
                                  sharex=True, squeeze=False)
         axes = list(grid.flat)[:len(panels)]
         for ax in list(grid.flat)[len(panels):]:
@@ -2104,7 +2103,7 @@ def plot_evaluation_panels(
         fontsize=15 if large_legend else None,
         title_fontsize=16 if large_legend else None,
     )
-    if two_by_two:
+    if two_by_two or len(panels) == 3:
         # Keep a fixed gap above the legend even when its row count changes.
         legend_top = legend.get_window_extent().transformed(fig.transFigure.inverted()).y1
         xlabel_y = legend_top + 10 / (72 * fig.get_figheight())
@@ -2122,6 +2121,7 @@ def remove_single_evaluation_figures(panel_pdf: Path) -> None:
         prefix = prefix.removesuffix(f"_{panel_pdf.parent.name}")
     for method, _ in EVAL_PANELS:
         panel_pdf.with_name(f"{prefix}_{method}.pdf").unlink(missing_ok=True)
+    panel_pdf.with_name(f"{prefix}_ipw.pdf").unlink(missing_ok=True)
     panel_pdf.with_name(f"{prefix}_dual_dr.pdf").unlink(missing_ok=True)
 
 
@@ -2287,7 +2287,7 @@ def plot_cost_policy_values(experiments, fig_dir, trim_per_tail=0):
     if not das or not uniform:
         raise ValueError("Cost comparison requires DAS and uniform results.")
 
-    methods = {"dr": "AIPW", "ipw": "IPW", "stz_vr": "Matched-Action", "dm": "Direct Method"}
+    methods = dict(METHOD_SPECS)
     series = {}
     for method, label in methods.items():
         series[method] = _cost_policy_means(points, costs, das + uniform, method, trim_per_tail)
@@ -2366,7 +2366,7 @@ def _plot_cost_method(points, costs, das, uniform, data, label, output):
     fig.legend([handles[i] for i in order], [labels[i] for i in order],
                loc="upper center", ncol=3, bbox_to_anchor=(.5, .918),
                frameon=False, fontsize=13, handlelength=3.4)
-    heading = ("A   Mean net policy value across AIPW, IPW, Matched-Action and Direct Method"
+    heading = ("A   Mean net policy value across AIPW, Matched-Action and Direct Method"
                if label == "Mean" else f"A   Estimated net policy value ({label})")
     value_ax.set_title(heading, loc="left", fontweight="bold")
     value_ax.set_ylabel("Net value per user")

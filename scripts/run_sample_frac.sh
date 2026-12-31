@@ -5,15 +5,15 @@ set -euo pipefail
 EXP_ROOT="${EXP_ROOT:-exp_jan_scale}"
 # Shared deterministic fits across μ runs. Set MU_CACHE_DIR="" to disable.
 export MU_CACHE_DIR="${MU_CACHE_DIR-.mu_cache}"
-DEFAULT_DATASET=criteo  # hillstrom, criteo or lazada
-DEFAULT_TARGET=conversion  # conversion or visit. Lazada defaults to response.
+DEFAULT_DATASET=lazada  # hillstrom, criteo or lazada
+DEFAULT_TARGET=response  # conversion or visit. Lazada defaults to response.
 CRITEO_SAMPLE_PCTS=(10)
 HILLSTROM_SAMPLE_PCTS=(100)  # all includes the 12,800 tuning rows
-LAZADA_SAMPLE_PCTS=(25 50)
-MU_MODEL_TYPE="${MU_MODEL_TYPE:-lightgbm_clf}" # e.g. lightgbm_reg, xgboost, logistic
+LAZADA_SAMPLE_PCTS=(25)
+MU_MODEL_TYPE="${MU_MODEL_TYPE:-lightgbm_reg}" # e.g. lightgbm_reg, xgboost, logistic
 N_SIM="${N_SIM:-50}"
-MAX_JOBS="${MAX_JOBS:-2}"      # Sample sizes in parallel.
-ALGO_JOBS="${ALGO_JOBS:-10}"    # Total concurrent tasks per sample size.
+MAX_JOBS="${MAX_JOBS:-1}"      # Sample sizes in parallel.
+ALGO_JOBS="${ALGO_JOBS:-8}"    # Total concurrent tasks per sample size.
 GROUP_JOBS="${GROUP_JOBS:-5}"    # Concurrent seeds per algorithm group.
 R_GROUP_JOBS="${R_GROUP_JOBS:-4}" # Additional cap per PolicyTree / Causal Forest group.
 RESUME="${RESUME:-0}"           # Set to 1 to continue matching checkpoints.
@@ -23,7 +23,7 @@ N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
 MU_CROSSFIT_FOLDS="${MU_CROSSFIT_FOLDS:-}"
 ALGORITHMS=(
     # DAS variants run separately. MST and MST-DAMS also run in separate groups.
-    dast-logistic-action
+    # dast-logistic-action
     dast-dim-action
     dast-dr-action
     
@@ -39,7 +39,7 @@ ALGORITHMS=(
     clr
     clr-dams
 
-    policytree
+    # policytree
 
     causal_forest_1000
     # One shared group for the meta-learners and uniform benchmarks.

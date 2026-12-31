@@ -4,6 +4,12 @@ from __future__ import annotations
 
 import matplotlib.colors as mcolors
 
+EVALUATION_METHODS = (
+    ("dr", "AIPW"),
+    ("stz_vr", "Matched-Action"),
+    ("dm", "Direct Method"),
+)
+
 # ------------------------------------------------------------------
 # Colors (8-digit hex includes alpha)
 # ------------------------------------------------------------------

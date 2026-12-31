@@ -5,12 +5,8 @@ At each sample_frac point and evaluation method:
   1. score each algorithm by its mean metric over runs
   2. rank algorithms (1 = best)
 
-Two figures:
-  (A) mean_rank_sample_frac — average ranks over sample sizes; x = eval methods
-  (B) mean_rank_by_sample_size — average ranks over eval methods; x = sample size
-
-Saves a PDF for each heatmap and a shared rank_data.csv. Conversion and visit
-sweeps also get a table with the absolute rate and rank in each cell.
+Save mean ranks by evaluation method and sample size in rank_data.csv.
+Conversion and visit sweeps also get a PDF with the rate and rank in each cell.
 """
 
 from __future__ import annotations
@@ -33,6 +29,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from cohort_split import cohort_size, comparable_sample_splits, sample_sweep_fraction
+from plot_style import EVALUATION_METHODS as METHOD_SPECS
 from plot_style import baseline_color, baseline_label, to_rgba  # noqa: E402
 from stz import matched_action_value  # noqa: E402
 
@@ -41,25 +38,11 @@ DAST_LABEL = "DAS"
 DAST_COLOR = "#000000"
 SKIP_KEYS = {"seed", "implementation", "random"}
 
-METHOD_SPECS = (
-    ("dm", "Direct Method"),
-    ("ipw", "IPW"),
-    ("stz", "Matched-Action"),
-)
-
-EXP_DEC_METHOD_SPECS = (
-    ("ipw", "IPW"),
-    ("dr", "AIPW"),
-    ("stz", "Matched Action"),
-    ("dm", "DM"),
-)
-
 _DATASET_BASE_N = {
     "hillstrom": 64_000,
     "criteo": 1_397_960,
     "lazada": cohort_size("lazada", 1.0),
 }
-RATE_METHODS = {"ipw": "IPW", "aipw": "AIPW", "stz": "STZ", "stz_vr": "STZ-VR"}
 RATE_LABELS = {"conversion": "conversion", "visit": "visit rate", "response": "response rate"}
 
 
@@ -163,13 +146,7 @@ def plot_outcome_rate_ranks(
         raise ValueError("Cannot rank outcome rates for different outcomes in one figure.")
     output = output_dir / f"estimated_{target}_rank.pdf"
     across_sizes = sweep_kind == "sample_frac"
-    if method_specs is not None:
-        methods = dict(method_specs)
-    elif across_sizes:
-        method_labels = dict(EXP_DEC_METHOD_SPECS)
-        methods = {method: method_labels[method] for method in ("dr", "ipw", "stz", "dm")}
-    else:
-        methods = RATE_METHODS
+    methods = dict(METHOD_SPECS if method_specs is None else method_specs)
     largest_conversion_only = across_sizes and target == "conversion"
     ranked_experiments = experiments
     if largest_conversion_only:
@@ -754,10 +731,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--out-stem",
         default=None,
-        help=(
-            "Stem for figure A (default: <exp-dir>/mean_rank_sample_frac). "
-            "Figure B is written as <stem>_by_sample_size."
-        ),
+        help="Output directory and CSV series prefix (default: <exp-dir>/mean_rank_sample_frac).",
     )
     p.add_argument("--remove-extreme", nargs="?", const=1, default=0, type=int, metavar="N",
                    help="Trim N policy values from each tail before ranking (default with flag: 1)")
@@ -788,10 +762,9 @@ def plot_experiment_rankings(
     min_sims: int = 1,
     require_all_methods: bool = False,
 ) -> None:
-    """Draw both ranking figures from an already loaded sample-size sweep."""
+    """Export both mean-rank summaries to CSV without rendering separate heatmaps."""
     _check_partitions(experiments, "sample_frac")
     methods = [m for m, _ in method_specs]
-    method_labels = dict(method_specs)
     algos, point_ranks = collect_pointwise_ranks(experiments, methods, trim_per_tail, min_sims)
     mean_rank = average_ranks_over_sample_sizes(point_ranks, algos, methods)
     x_values, mean_by_algo = average_ranks_over_methods(
@@ -805,7 +778,7 @@ def plot_experiment_rankings(
             sample_sizes[exp["x_value"]] = size
 
     print(f"[INFO] {len(experiments)} sample_frac points, {len(algos)} algorithms")
-    print("[INFO] Figure A — mean rank over sample sizes (by eval method):")
+    print("[INFO] Mean rank over sample sizes (by eval method):")
     for method, label in method_specs:
         ordered = sorted(algos, key=lambda a: mean_rank[method].get(a, 1e9))
         summary = ", ".join(
@@ -813,7 +786,7 @@ def plot_experiment_rankings(
         )
         print(f"  {label}: top {summary}")
 
-    print("[INFO] Figure B — mean rank over eval methods (by sample size):")
+    print("[INFO] Mean rank over eval methods (by sample size):")
     for j, x in enumerate(x_values):
         scores = {a: mean_by_algo[a][j] for a in algos}
         ordered = sorted(algos, key=lambda a: scores.get(a, 1e9))
@@ -827,29 +800,6 @@ def plot_experiment_rankings(
 
     save_rank_data(algos, mean_rank, x_values, mean_by_algo,
                    dataset=dataset, out_a=out_a, out_b=out_b, sample_sizes=sample_sizes)
-
-    plot_mean_ranks_by_method(
-        algos,
-        mean_rank,
-        method_labels,
-        out_stem=out_a,
-        title=_rank_title("Mean algorithm rank by evaluation method", experiments, experiment_title)
-        + "\nAveraged across sample sizes",
-    )
-    average_title = _rank_title("Mean algorithm rank by sample size", experiments, experiment_title)
-    if require_all_methods:
-        average_title += "\nAveraged across " + ", ".join(method_labels.values())
-    else:
-        average_title += "\nAveraged across evaluation methods"
-    plot_mean_ranks_by_sample_size(
-        algos,
-        x_values,
-        mean_by_algo,
-        dataset=str(dataset) if dataset is not None else None,
-        out_stem=out_b,
-        title=average_title,
-        sample_sizes=sample_sizes,
-    )
 
 
 if __name__ == "__main__":

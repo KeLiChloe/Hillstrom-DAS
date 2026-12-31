@@ -1,0 +1,195 @@
+{
+  "ALGO_LIST": [
+    "dast-dim-action",
+    "dast-dr-action",
+    "mst-dams",
+    "mst",
+    "kmeans",
+    "kmeans_dams",
+    "gmm",
+    "gmm_dams",
+    "clr",
+    "clr_dams",
+    "causal_forest_1000",
+    "t_learner",
+    "s_learner",
+    "x_learner",
+    "dr_learner",
+    "uniform_control",
+    "uniform_treatment"
+  ],
+  "M_candidates": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "N_sim": 50,
+  "action_method": "diff_in_means",
+  "algorithm_groups": [
+    [
+      "t_learner",
+      "s_learner",
+      "x_learner",
+      "dr_learner",
+      "uniform"
+    ],
+    [
+      "causal_forest_1000"
+    ],
+    [
+      "dast-dim-action"
+    ],
+    [
+      "dast-dr-action"
+    ],
+    [
+      "mst-dams"
+    ],
+    [
+      "mst"
+    ],
+    [
+      "kmeans",
+      "kmeans_dams"
+    ],
+    [
+      "gmm",
+      "gmm_dams"
+    ],
+    [
+      "clr",
+      "clr_dams"
+    ]
+  ],
+  "attempts_used": 0,
+  "clr_num_tries": 8,
+  "clr_warm_start": false,
+  "cohort_size": 36334,
+  "dams_inner_crossfit_folds": null,
+  "dams_mu_protocol": "fold_training_only",
+  "dams_tie_break": "smaller",
+  "dast_action_methods": {
+    "dast-dim-action": "diff_in_means",
+    "dast-dr-action": "gamma"
+  },
+  "data_split": {
+    "dataset": "lazada",
+    "experiment_rows": 145336,
+    "method": "sklift_pcg64_permutation_v1",
+    "seed": 42,
+    "source": "lazada_randomized_test",
+    "source_rows": 181669,
+    "source_sha256": "1eec5f10b838ca3a43f6ccaf1b7af9260e300be36df452be58ee6678d7e1a326",
+    "tuning_rows": 36333
+  },
+  "dataset": "lazada",
+  "eval_methods": [
+    "dr",
+    "ipw",
+    "dm"
+  ],
+  "fast_clustering": true,
+  "gmm_covariance_type": "diag",
+  "group_cache_id": "39c105db8873425ebc0421b9cec12e3d",
+  "logistic_min_per_arm_class": 0,
+  "meta_learner_mu_model_type": "lightgbm_reg",
+  "min_leaf_size": 100,
+  "mst_action_method": "logistic",
+  "mst_fixed_config": {
+    "max_depth": 1,
+    "min_leaf_size": 50
+  },
+  "mst_grow_protocol": "deterministic_depth_reuse",
+  "mst_pruning_tie_break": "first",
+  "mst_standardize_logistic": true,
+  "mu_crossfit_folds": null,
+  "mu_hparams_json": "/home/5880.li/Hillstrom-DAS/hparams_jan/lazada/response.json",
+  "mu_model_type": "lightgbm_reg",
+  "mu_preprocessing": {
+    "clip_binary_mu": true,
+    "standardize": false
+  },
+  "n_folds_dams": 5,
+  "ope_mu_hparams": {
+    "learning_rate": 0.03,
+    "min_child_samples": 50,
+    "n_estimators": 100,
+    "num_leaves": 8
+  },
+  "out_path": "exp_jan_scale/lazada/response/lightgbm_reg/sample_frac_with_fixed_0.50_pilot_frac/sample_frac_025.pkl",
+  "pilot_frac": 0.5,
+  "raw_forest_inputs": true,
+  "reuse_seeds": null,
+  "reuse_seeds_from": null,
+  "sample_frac": 0.25,
+  "seed_draws": 50,
+  "seed_failures": {},
+  "seed_plan": [
+    559536,
+    688741,
+    527452,
+    509666,
+    352792,
+    436708,
+    850409,
+    146965,
+    330606,
+    264968,
+    698890,
+    843530,
+    368317,
+    365314,
+    573425,
+    273015,
+    978228,
+    92718,
+    381427,
+    199280,
+    670762,
+    150662,
+    822280,
+    66345,
+    22927,
+    262749,
+    384661,
+    509774,
+    208165,
+    384699,
+    400779,
+    192770,
+    458768,
+    496517,
+    516897,
+    543240,
+    933700,
+    538771,
+    96879,
+    765180,
+    157045,
+    944293,
+    869762,
+    880284,
+    297243,
+    297368,
+    805178,
+    114294,
+    399101,
+    35511
+  ],
+  "seed_sequence": 1088,
+  "seeds": [],
+  "split_tie_break": "original",
+  "standardize_clusters": true,
+  "stz_path": "exp_jan_scale/lazada/response/lightgbm_reg/sample_frac_with_fixed_0.50_pilot_frac/sample_frac_025_stz.pkl",
+  "target_col": "response",
+  "train_frac": 0.7,
+  "training_only_scaling": true,
+  "treatment_action_order": null,
+  "treatment_cost": 0.0,
+  "value_type": "hybrid"
+}

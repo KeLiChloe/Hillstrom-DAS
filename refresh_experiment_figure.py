@@ -18,9 +18,10 @@ from time import sleep
 
 os.environ.setdefault("MPLBACKEND", "Agg")
 
+from analysis.plot_style import EVALUATION_METHODS
+
 REPO_ROOT = Path(__file__).resolve().parent
 SWEEP_PREFIXES = ("sample_frac_", "pilot_frac_", "treatment_cost_")
-EVALUATION_METHODS = (("dr", "AIPW"), ("ipw", "IPW"), ("stz_vr", "Matched-Action"), ("dm", "Direct Method"))
 # Older runs used the unsuffixed key for the 100-tree benchmark.
 OMITTED_CAUSAL_FORESTS = ("causal_forest", "causal_forest_100")
 REFRESH_STATE = ".refresh-figures.json"
@@ -259,14 +260,14 @@ def plot_sample_size_dams_ablation(experiments, figures: Path, min_sims: int, re
         for exp in largest_first:
             rows = exp["results"]
             summary = ablation.mean_gap_summary(
-                rows, ablation.available_pairs(rows), ref, methods=dict(EVALUATION_METHODS),
+                rows, ablation.available_pairs(rows), ref, methods={"dr": "AIPW"},
                 min_sims=min_sims, trim_per_tail=remove_extreme,
             )
             if summary:
                 ref_label = "DAS" if ref == ablation.DAST_ALGO else trend.baseline_label(ref)
                 ablation.plot_gap_decomposition(
                     [(exp["n_cohort"], summary)], ref_label, figures / f"ablation_dams_{ref}_arrows_dr.pdf",
-                    params=exp["params"], method_labels=[label for _, label in EVALUATION_METHODS],
+                    params=exp["params"], method_labels=["AIPW"],
                 )
                 break
 
@@ -326,6 +327,8 @@ def zero_cost_sources(folder: Path) -> list[Path]:
     tag = f"{int(pct):03d}" if pct.is_integer() else f"{pct:05.1f}"
     model = folder.parent.with_name(folder.parent.name + suffix)
     sample = model / f"sample_frac_with_fixed_{pilot}_pilot_frac" / f"sample_frac_{tag}.pkl"
+    if folder.parts[-4] == "criteo":
+        return [sample]
     return [sample, folder / "zero_logistic.pkl"]
 
 
@@ -463,7 +466,7 @@ def refresh_sweep(
                     missing = set(params["ALGO_LIST"]) - set(sample["params"]["ALGO_LIST"])
                     if not missing:
                         attach_zero_cost(experiments, sample, None, min_sims)
-                    elif missing == {"dast-logistic-action"} and sources[1].is_file():
+                    elif len(sources) > 1 and missing == {"dast-logistic-action"} and sources[1].is_file():
                         logistic = load_zero_source(sources[1], snapshot)
                         attach_zero_cost(experiments, sample, logistic, min_sims)
                     else:
@@ -559,7 +562,7 @@ def refresh_comparison(experiments, sweep, figures, ref, comparators, title, has
         ))
     trend.plot_evaluation_panels(
         summaries, sweep=sweep, plot_title=title, fig_dir=figures,
-        out_stem=f"{kind}_{settings['slug']}_panels", panels=EVALUATION_METHODS, two_by_two=True,
+        out_stem=f"{kind}_{settings['slug']}_panels", panels=EVALUATION_METHODS,
         large_legend=style_action_panel,
     )
 
@@ -653,6 +656,8 @@ def refresh_folder(
             published.append(output)
             if output.name.endswith("_panels.pdf"):
                 trend.remove_single_evaluation_figures(output)
+            elif output.name == "treatment_cost_mean.pdf":
+                output.with_name("treatment_cost_ipw.pdf").unlink(missing_ok=True)
             elif output.name == "mean_improvement_ratio_across_methods.pdf":
                 output.with_name("mean_aipw_improvement_ratio.pdf").unlink(missing_ok=True)
         remove_replaced_variant_outputs(destination, published)

@@ -225,20 +225,9 @@ done
 
 echo "[INFO] $DATASET / $TARGET | ${ALGORITHMS[*]} | $MU_MODEL_TYPE"
 echo "[INFO] sample percentages: ${sample_pcts[*]} | costs: ${TREATMENT_COSTS[*]} ($N_SIM runs per pair)"
-# The sample sweep already computes the other zero-cost policies.
-# Explicit COST_VALUES remains an exact override, including a full zero if requested.
-if [[ "$DATASET" == criteo && "$TARGET" == conversion && -z "${COST_VALUES:-}" &&
-      " ${ALGORITHMS[*]} " == *" dast-logistic-action "* ]]; then
-    TREATMENT_COSTS=(zero_logistic "${TREATMENT_COSTS[@]}")
-    echo "[INFO] Zero cost: run Logistic only, reuse sample_frac policies during figure refresh."
-fi
-
+# Zero cost is supplied by the matching sample sweep during figure refresh.
 cost_checkpoint() {
-    if [[ "$1" == zero_logistic ]]; then
-        echo "zero_logistic.pkl"
-    else
-        echo "treatment_cost_${1/./p}.pkl"
-    fi
+    echo "treatment_cost_${1/./p}.pkl"
 }
 
 echo "[INFO] parallel costs: $MAX_JOBS | tasks per cost: $ALGO_JOBS | per group: $GROUP_JOBS"
@@ -327,12 +316,7 @@ for index in "${!sample_pcts[@]}"; do
     fi
     for cost in "${TREATMENT_COSTS[@]}"; do
         outpath="$output_dir/$(cost_checkpoint "$cost")"
-        algorithms=("${ALGORITHMS[@]}")
-        if [[ "$cost" == zero_logistic ]]; then
-            algorithms=(dast-logistic-action)
-            cost=0
-        fi
-        run_args=("${common_args[@]}" "${sample_args[@]}" --algo_list "${algorithms[@]}" --treatment_cost "$cost" --outpath "$outpath")
+        run_args=("${common_args[@]}" "${sample_args[@]}" --algo_list "${ALGORITHMS[@]}" --treatment_cost "$cost" --outpath "$outpath")
         echo "[RUN ] treatment_cost=$cost -> $outpath"
         if (( MAX_JOBS == 1 )); then
             RUN_PARAMS_PER_CHECKPOINT=1 "$PYTHON_BIN" -u run_sims.py "${run_args[@]}"

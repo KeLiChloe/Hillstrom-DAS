@@ -79,3 +79,24 @@ class CLROptimizationTests(unittest.TestCase):
                 run_sims._evaluate_cached_group(("clr", "clr_dams"), inputs)
                 self.assertEqual(evaluate.call_args.kwargs["clr_options"],
                                  {"num_tries": 4, "warm_start": True})
+
+    def test_new_parameters_omit_clr_settings_and_resume_honors_saved_values(self):
+        with TemporaryDirectory() as directory, patch.object(run_sims, "ALGO_LIST", ["clr"]), \
+                patch.object(run_sims, "_run_independent_groups") as dispatch, \
+                patch.object(run_sims, "simulation_progress"), patch.dict("os.environ"):
+            path = str(Path(directory) / "sample_frac_100.pkl")
+            options = dict(N_sim=2, sample_frac=1., pilot_frac=.5, train_frac=.7,
+                           dataset="hillstrom", target_col="conversion", mu_model_type="linear",
+                           out_path=path, seed_sequence=1088, action_method="diff_in_means",
+                           value_type_dast="dr", value_type_dams="dr", min_leaf_size=None,
+                           save_offline_data=False, algo_jobs=2)
+            run_sims.run_multiple_experiments(**options)
+            data, worker_options = dispatch.call_args.args[:2]
+            self.assertNotIn("clr_num_tries", data["params"])
+            self.assertNotIn("clr_warm_start", data["params"])
+            self.assertEqual(worker_options["clr_options"], run_sims._clr_options({}))
+            data["params"].update(clr_num_tries=4, clr_warm_start=True)
+            run_sims._pkl_dump(path, data)
+            run_sims.run_multiple_experiments(**options)
+            self.assertEqual(dispatch.call_args.args[1]["clr_options"],
+                             {"num_tries": 4, "warm_start": True})

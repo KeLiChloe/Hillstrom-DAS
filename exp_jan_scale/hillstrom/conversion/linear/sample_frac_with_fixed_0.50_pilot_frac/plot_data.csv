@@ -19,26 +19,6 @@ dr,dr_learner,DR-Learner,1.0,51200,5.20900672794424,2.6674870096810746,2.5415197
 μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_dr
 dr,policytree,Policy Tree,1.0,51200,4.805683517984098,1.82436627284793,2.9813172451361685,6.630049790832029,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
 μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_dr
-ipw,kmeans,K-Means,1.0,51200,3.7527031302163265,2.7547192937030314,0.9979838365132951,6.507422423919358,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_ipw
-ipw,gmm,GMM,1.0,51200,4.518728620492087,2.558407544434784,1.9603210760573035,7.077136164926872,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_ipw
-ipw,clr,CLR,1.0,51200,2.067338603110014,3.939115126760981,-1.8717765236509671,6.006453729870994,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_ipw
-ipw,mst,MST,1.0,51200,1.6954661725459104,2.3031749005112845,-0.6077087279653741,3.998641073057195,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_ipw
-ipw,causal_forest_1000,Causal Forest,1.0,51200,21.557752942032554,3.73121418211521,17.826538759917344,25.288967124147764,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_ipw
-ipw,t_learner,T-Learner,1.0,51200,5.43068935450429,2.813923471294857,2.616765883209433,8.244612825799146,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_ipw
-ipw,s_learner,S-Learner,1.0,51200,-2.6441671589459825,1.7758670182468153,-4.420034177192798,-0.8683001406991673,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_ipw
-ipw,x_learner,X-Learner,1.0,51200,5.365839182557362,2.8481845086268756,2.517654673930487,8.214023691184238,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_ipw
-ipw,dr_learner,DR-Learner,1.0,51200,5.254365388697594,2.7355166939220488,2.5188486947755453,7.989882082619642,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_ipw
-ipw,policytree,Policy Tree,1.0,51200,4.8909258904844695,1.90761319101355,2.983312699470919,6.79853908149802,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_ipw
 dm,kmeans,K-Means,1.0,51200,-0.10083524011602414,0.9259779916856686,-1.0268132318016927,0.8251427515696445,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
 μ = linear",sample_frac_hillstrom_conversion_dast-logistic-action_dm
 dm,gmm,GMM,1.0,51200,0.10283815373749718,1.186005424477138,-1.083167270739641,1.2888435782146352,50,sample_frac,0.5,hillstrom,"DAS (Logistic) improvement ratio on Hillstrom conversion
@@ -99,26 +79,6 @@ dr,dr_learner,DR-Learner,1.0,51200,5.402266182903398,2.5186272518455652,2.883638
 μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_dr
 dr,policytree,Policy Tree,1.0,51200,5.188259584235115,2.4064587377231605,2.7818008465119544,7.5947183219582755,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
 μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_dr
-ipw,kmeans,K-Means,1.0,51200,4.035873765247292,2.858863789319971,1.1770099759273207,6.8947375545672624,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_ipw
-ipw,gmm,GMM,1.0,51200,4.819765678925795,2.6932310405685413,2.1265346383572536,7.512996719494336,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_ipw
-ipw,clr,CLR,1.0,51200,2.1181278938605264,3.520302104516335,-1.4021742106558088,5.6384299983768615,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_ipw
-ipw,mst,MST,1.0,51200,1.9241853871347805,2.2363906097498756,-0.3122052226150951,4.160575996884656,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_ipw
-ipw,causal_forest_1000,Causal Forest,1.0,51200,21.847579462721797,3.7208228247165342,18.12675663800526,25.56840228743833,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_ipw
-ipw,t_learner,T-Learner,1.0,51200,5.629394436935648,2.656747256346063,2.9726471805895853,8.28614169328171,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_ipw
-ipw,s_learner,S-Learner,1.0,51200,-2.446735983357523,1.6064317304191342,-4.0531677137766575,-0.8403042529383886,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_ipw
-ipw,x_learner,X-Learner,1.0,51200,5.5681488548375775,2.7012658771408034,2.866882977696774,8.269414731978381,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_ipw
-ipw,dr_learner,DR-Learner,1.0,51200,5.45072271716506,2.5697530162623705,2.880969700902689,8.02047573342743,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_ipw
-ipw,policytree,Policy Tree,1.0,51200,5.290617890906982,2.5015408096994722,2.78907708120751,7.792158700606454,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_ipw
 dm,kmeans,K-Means,1.0,51200,-0.0421962515414597,0.7957143814261175,-0.8379106329675772,0.7535181298846578,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
 μ = linear",sample_frac_hillstrom_conversion_dast-dim-action_dm
 dm,gmm,GMM,1.0,51200,0.1564338430255166,1.0416277828269869,-0.8851939398014703,1.1980616258525034,50,sample_frac,0.5,hillstrom,"DAS (DiM) improvement ratio on Hillstrom conversion
@@ -179,26 +139,6 @@ dr,dr_learner,DR-Learner,1.0,51200,5.402266182903398,2.5186272518455652,2.883638
 μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_dr
 dr,policytree,Policy Tree,1.0,51200,5.188259584235115,2.4064587377231605,2.7818008465119544,7.5947183219582755,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion
 μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_dr
-ipw,kmeans,K-Means,1.0,51200,4.035873765247292,2.858863789319971,1.1770099759273207,6.8947375545672624,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_ipw
-ipw,gmm,GMM,1.0,51200,4.819765678925795,2.6932310405685413,2.1265346383572536,7.512996719494336,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_ipw
-ipw,clr,CLR,1.0,51200,2.1181278938605264,3.520302104516335,-1.4021742106558088,5.6384299983768615,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_ipw
-ipw,mst,MST,1.0,51200,1.9241853871347805,2.2363906097498756,-0.3122052226150951,4.160575996884656,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_ipw
-ipw,causal_forest_1000,Causal Forest,1.0,51200,21.847579462721797,3.7208228247165342,18.12675663800526,25.56840228743833,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_ipw
-ipw,t_learner,T-Learner,1.0,51200,5.629394436935648,2.656747256346063,2.9726471805895853,8.28614169328171,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_ipw
-ipw,s_learner,S-Learner,1.0,51200,-2.446735983357523,1.6064317304191342,-4.0531677137766575,-0.8403042529383886,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_ipw
-ipw,x_learner,X-Learner,1.0,51200,5.5681488548375775,2.7012658771408034,2.866882977696774,8.269414731978381,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_ipw
-ipw,dr_learner,DR-Learner,1.0,51200,5.45072271716506,2.5697530162623705,2.880969700902689,8.02047573342743,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_ipw
-ipw,policytree,Policy Tree,1.0,51200,5.290617890906982,2.5015408096994722,2.78907708120751,7.792158700606454,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion
-μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_ipw
 dm,kmeans,K-Means,1.0,51200,-0.0421962515414597,0.7957143814261175,-0.8379106329675772,0.7535181298846578,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion
 μ = linear",sample_frac_hillstrom_conversion_dast-dr-action_dm
 dm,gmm,GMM,1.0,51200,0.1564338430255166,1.0416277828269869,-0.8851939398014703,1.1980616258525034,50,sample_frac,0.5,hillstrom,"DAS (DR) improvement ratio on Hillstrom conversion

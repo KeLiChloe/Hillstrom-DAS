@@ -218,12 +218,14 @@ def plot_gap_decomposition(panels, ref_label, output, *, params, method_labels):
     if model := params.get("mu_model_type"):
         fig.text(0.5, 1 - 0.49 / height, f"μ = {model}", ha="center", va="top", fontsize=15)
     if len(panels) == 1:
-        fig.text(0.5, 1 - 0.78 / height, f"N = {panels[0][0]:,} · Averaged across {', '.join(method_labels)}",
+        evaluation = method_labels[0] if len(method_labels) == 1 else f"Averaged across {', '.join(method_labels)}"
+        fig.text(0.5, 1 - 0.78 / height, f"N = {panels[0][0]:,} · {evaluation}",
                  ha="center", va="top", fontsize=12)
     fig.supxlabel("Mean improvement ratio (%)", fontsize=14, fontweight="bold")
     counts = [stats[0][3] for _, panel in panels for stats in panel.values()]
     minimum = min(counts)
-    note = f"At least {minimum} paired {'run' if minimum == 1 else 'runs'} per method and comparator"
+    unit = "comparator" if len(method_labels) == 1 else "method and comparator"
+    note = f"At least {minimum} paired {'run' if minimum == 1 else 'runs'} per {unit}"
     fig.text(0.5, -0.015, note, ha="center", va="top", fontsize=10)
     fig.get_layout_engine().set(rect=(0, 0.035, 1, 0.965 - 1.04 / height))
     output.parent.mkdir(parents=True, exist_ok=True)
