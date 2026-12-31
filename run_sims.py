@@ -231,6 +231,37 @@ def _finish_policy_timer(metrics, started):
     metrics["time_scope"] = "policy_excluding_ope"
 
 
+def _add_mu_timing(result, timings, *, action_method, mst_action_method, crossfit):
+    """Report each policy's runtime if common inputs were prepared for it alone."""
+    # Old checkpoints may lack the component times.
+    if not timings or "pilot_mu_fit_time" not in timings:
+        return
+    result["mu_timing"] = timings
+    pilot_fit = timings["pilot_mu_fit_time"]
+    pilot_crossfit = timings["pilot_mu_crossfit_time"]
+    pilot_scores = timings["pilot_dr_score_time"] + (pilot_crossfit if crossfit else pilot_fit)
+    dams = timings.get("dams_prepare_time", 0.0)
+    mst_dams = timings.get("mst_dams_prepare_time", dams)
+
+    for name, metrics in result.items():
+        if not isinstance(metrics, dict) or "time" not in metrics:
+            continue
+        extra = 0.0
+        if name == "dast" or name in DAS_ACTIONS:
+            extra = pilot_scores + dams
+        elif name == "x_learner":
+            extra = pilot_fit + pilot_crossfit
+        elif name in CLUSTER_ALGORITHMS or name in {"mst", "mst-dams"}:
+            if name == "mst-dams":
+                extra = mst_dams
+            elif name.endswith("_dams"):
+                extra = dams
+            method = mst_action_method if name == "mst" else action_method
+            if method == "gamma":
+                extra += pilot_scores
+        metrics["time_with_mu"] = metrics["time"] + extra
+
+
 def _finish_cluster_dams_timer(metrics, started, full_fits, model):
     """Include just the selected pilot fit if the baseline already performed it."""
     _finish_policy_timer(metrics, started)
@@ -524,14 +555,18 @@ def _prepare_scores(X, y, D, pilot_frac, mu_model_type, target_col, ope_mu_hpara
             X_pilot, D_pilot, y_pilot, mu_model_type, ope_mu_hparams,
             n_folds=n_folds_dams, inner_crossfit_folds=dams_inner_crossfit_folds, target=target_col,
         )
+        timings["dams_prepare_time"] = time.perf_counter() - started
+        timings["common_time"] += timings["dams_prepare_time"]
         mst_dams_folds = dams_folds
         if ("mst-dams" in ALGO_LIST and mst_n_folds_dams is not None
                 and mst_n_folds_dams != n_folds_dams):
+            started = time.perf_counter()
             mst_dams_folds = prepare_dams_fold_scores(
                 X_pilot, D_pilot, y_pilot, mu_model_type, ope_mu_hparams,
                 n_folds=mst_n_folds_dams, inner_crossfit_folds=dams_inner_crossfit_folds, target=target_col,
             )
-        timings["common_time"] += time.perf_counter() - started
+            timings["mst_dams_prepare_time"] = time.perf_counter() - started
+            timings["common_time"] += timings["mst_dams_prepare_time"]
 
     return (X_pilot, X_impl, D_pilot, D_impl, y_pilot, y_impl, mu_pilot_models,
             Gamma_pilot, impl_customer_id, mu_pilot_oof, gamma_impl, mu_impl,
@@ -570,6 +605,7 @@ def _prepare_simulation(
     raw_forest_inputs: bool = True,
     fit_cache_dir=None,
     clr_options=None,
+    record_mu_timing=False,
 ):
     if _requires_leaf():
         min_leaf_size = int(min_leaf_size)
@@ -634,6 +670,8 @@ def _prepare_simulation(
         save_offline_data=save_offline_data,
         common_time=timings["common_time"],
     )
+    if record_mu_timing:
+        inputs["mu_timing"] = {key: value for key, value in timings.items() if key != "common_time"}
     if share:
         # Keep the original precision for evaluation. Only the sidecar is float32.
         inputs["ope_mu_matrix"] = mu_impl
@@ -650,8 +688,14 @@ def _prepare_simulation(
 def run_single_experiment(*args, **kwargs):
     inputs, offline = _prepare_simulation(*args, **kwargs)
     common_time = inputs.pop("common_time")
+    mu_timing = inputs.pop("mu_timing", None)
     sim_result, impl_actions = _evaluate_algorithm_group(ALGO_LIST, **inputs)
     sim_result["common_time"] = common_time
+    if mu_timing is not None:
+        _add_mu_timing(
+            sim_result, mu_timing, action_method=inputs["action_method"],
+            mst_action_method=inputs["mst_action_method"], crossfit=inputs["mu_pilot_oof"] is not None,
+        )
     if offline is not None:
         _attach_sim_implementation(sim_result, impl_actions, **offline)
 
@@ -1571,6 +1615,7 @@ def _evaluate_cached_group(group, path, mst_config=None, *, defer_busy=False):
     if mst_config is not None:
         inputs["mst_config"] = mst_config
     inputs.pop("common_time", None)
+    inputs.pop("mu_timing", None)
     # Inputs from already-running parents predate training-only cluster scaling.
     inputs.setdefault("standardize_clusters", False)
     inputs.setdefault("training_only_scaling", False)
@@ -1675,6 +1720,12 @@ def _run_independent_groups(data, options, jobs, seed_rng, fixed_seeds, max_atte
         seed_inputs, offline, _ = _pkl_load(cache / f"{seed}.inputs")
         if "common_time" in seed_inputs:
             row["common_time"] = seed_inputs["common_time"]
+        if "mu_timing" in seed_inputs:
+            _add_mu_timing(
+                row, seed_inputs["mu_timing"], action_method=seed_inputs["action_method"],
+                mst_action_method=seed_inputs["mst_action_method"],
+                crossfit=seed_inputs["mu_pilot_oof"] is not None,
+            )
         if options["save_offline_data"]:
             _attach_sim_implementation(row, actions, **offline)
         data["results"].append(row)
@@ -1868,6 +1919,7 @@ def run_multiple_experiments(
     r_group_jobs: int = 2,
     full_cohort: bool = False,
     gmm_covariance_type: str | None = None,
+    record_mu_timing: bool = False,
 ):
     if mu_crossfit_folds is not None and mu_crossfit_folds < 2:
         raise ValueError("mu_crossfit_folds must be >= 2.")
@@ -2064,6 +2116,7 @@ def run_multiple_experiments(
 
     options = dict(
         fit_cache_dir=os.environ.get("MU_CACHE_DIR", ".mu_cache") or None,
+        record_mu_timing=record_mu_timing,
         clr_options=_clr_options(experiment_data["params"]),
         standardize_clusters=expected_params.get("standardize_clusters", False),
         training_only_scaling=expected_params.get("training_only_scaling", False),
@@ -2148,7 +2201,7 @@ def run_multiple_experiments(
         print(f"STZ sidecar saved in '{stz_path}'")
 
 
-def main(*, save_offline_data: bool = True):
+def main(*, save_offline_data: bool = True, record_mu_timing: bool = False):
     import argparse
 
     parser = argparse.ArgumentParser(
@@ -2406,6 +2459,7 @@ def main(*, save_offline_data: bool = True):
         r_group_jobs=args.r_group_jobs,
         full_cohort=args.full_cohort,
         gmm_covariance_type=args.gmm_covariance_type,
+        record_mu_timing=record_mu_timing,
     )
 
 

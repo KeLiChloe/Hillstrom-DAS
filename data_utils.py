@@ -483,6 +483,7 @@ def prepare_pilot_impl(
         mu_hparams=mu_hparams, target=target,
     )
 
+    mu_fit_finished = perf_counter()
     K = int(np.max(D)) + 1   # 用全数据 D，不用 D_pilot
     actions = np.arange(K, dtype=int)
     
@@ -497,12 +498,14 @@ def prepare_pilot_impl(
 
     N_pilot = X_pilot.shape[0]
     mu_pilot_oof = None
+    crossfit_started = perf_counter()
     if mu_crossfit_folds is not None:
         print(f"Cross-fitting pilot μ with {mu_crossfit_folds} folds")
         mu_pilot_oof = _crossfit_pilot_mu(
             X_pilot, D_pilot, y_pilot, actions, mu_model_type, mu_hparams, mu_crossfit_folds, target=target,
         )
 
+    gamma_started = perf_counter()
     # ---- 3) build Gamma_pilot: (N, K) ----
     Gamma_pilot = np.zeros((N_pilot, K), dtype=float)
 
@@ -527,7 +530,15 @@ def prepare_pilot_impl(
 
         
     if timings is not None:
-        timings["common_time"] = perf_counter() - fit_started
+        finished = perf_counter()
+        timings.update(
+            common_time=finished - fit_started,
+            pilot_mu_fit_time=mu_fit_finished - fit_started,
+            pilot_mu_crossfit_time=(
+                gamma_started - crossfit_started if mu_pilot_oof is not None else 0.0
+            ),
+            pilot_dr_score_time=finished - gamma_started,
+        )
 
     out = (
         X_pilot,
