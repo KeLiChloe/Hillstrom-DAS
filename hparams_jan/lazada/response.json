@@ -2382,6 +2382,88 @@
       }
     }
   },
+  "policytree": {
+    "shared": {
+      "cv_score": 0.037540517968762746,
+      "depth": 3,
+      "grid_results": [
+        {
+          "cv_score": 0.03725792432703223,
+          "depth": 1,
+          "min_node_size": 1,
+          "search_depth": null,
+          "split_step": 1
+        },
+        {
+          "cv_score": 0.03724149127900298,
+          "depth": 1,
+          "min_node_size": 1,
+          "search_depth": null,
+          "split_step": 5
+        },
+        {
+          "cv_score": 0.03728182536753529,
+          "depth": 1,
+          "min_node_size": 1,
+          "search_depth": null,
+          "split_step": 10
+        },
+        {
+          "cv_score": 0.03601301659037134,
+          "depth": 2,
+          "min_node_size": 1,
+          "search_depth": 1,
+          "split_step": 1
+        },
+        {
+          "cv_score": 0.036029501443427696,
+          "depth": 2,
+          "min_node_size": 1,
+          "search_depth": 1,
+          "split_step": 5
+        },
+        {
+          "cv_score": 0.03606861803959828,
+          "depth": 2,
+          "min_node_size": 1,
+          "search_depth": 1,
+          "split_step": 10
+        },
+        {
+          "cv_score": 0.037540517968762746,
+          "depth": 3,
+          "min_node_size": 1,
+          "search_depth": 2,
+          "split_step": 1
+        },
+        {
+          "cv_score": 0.036990859416762875,
+          "depth": 3,
+          "min_node_size": 1,
+          "search_depth": 2,
+          "split_step": 5
+        },
+        {
+          "cv_score": 0.036903040966592866,
+          "depth": 3,
+          "min_node_size": 1,
+          "search_depth": 2,
+          "split_step": 10
+        }
+      ],
+      "metric": "aipw_net_policy_value",
+      "min_node_size": 1,
+      "protocol": {
+        "evaluation_mu": "grf",
+        "folds": 5,
+        "n_samples": 36333,
+        "seed": 42,
+        "treatment_cost": 0.0
+      },
+      "search_depth": 2,
+      "split_step": 1
+    }
+  },
   "protocol": {
     "dataset": "lazada",
     "n_folds": 5,
