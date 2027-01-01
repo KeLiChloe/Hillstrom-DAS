@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import numpy as np
 import pandas as pd
+from analysis.fixed_m_progress import track
 from clr import DEFAULT_CLR_TRIES, DEFAULT_CLR_WARM_START
 import data_utils as du
 import segmentation as seg
@@ -25,11 +26,17 @@ UNIFORM = {"hillstrom": ["uniform_no_email", "uniform_mens_email", "uniform_wome
            "criteo": ["uniform_control", "uniform_treatment"]}
 
 
-def inputs(ds):
+def inputs(ds, *, exp_root=ROOT / "exp_jan_scale", mu_types=None):
     runs = {}
-    for path in sorted((ROOT / "exp_jan_scale" / ds / "conversion").glob("*/sample_frac_with_fixed_0.50_pilot_frac/sample_frac_???.pkl")):
+    pct = "100" if ds == "hillstrom" else "010"
+    pattern = f"*/sample_frac_with_fixed_0.50_pilot_frac/sample_frac_{pct}.pkl"
+    for path in sorted((exp_root / ds / "conversion").glob(pattern)):
+        if mu_types and path.parents[1].name not in mu_types:
+            continue
         data = _pkl_load(path)
         p = data["params"].copy()
+        if p["mu_model_type"] != path.parents[1].name:
+            raise ValueError(f"Unexpected outcome model in {path}")
         p.setdefault("clr_num_tries", DEFAULT_CLR_TRIES)
         p.setdefault("clr_warm_start", DEFAULT_CLR_WARM_START)
         assert p["dataset"] == ds and p["target_col"] == "conversion"
@@ -41,9 +48,14 @@ def inputs(ds):
         rows = {r["seed"]: r for r in data["results"]}
         assert len(rows) == len(data["results"])
         runs[p["mu_model_type"]] = p, rows
-    assert len(runs) == 8
+    if (mu_types and set(runs) != set(mu_types)) or (not mu_types and len(runs) != 8):
+        raise ValueError(f"Check sample fraction checkpoints for {ds}. Found {sorted(runs)}")
     seeds = set.intersection(*(set(rows) for p, rows in runs.values()))
-    return [(ds, seed, [(p, rows[seed]) for p, rows in runs.values()]) for seed in sorted(seeds)]
+    first = next(iter(runs.values()))[0]
+    plan = first.get("seed_plan") or sorted(seeds)
+    if not seeds or not seeds.issubset(plan) or len(plan) != len(set(plan)):
+        raise ValueError("Missing or inconsistent common seeds")
+    return [(ds, seed, [(p, rows[seed]) for p, rows in runs.values()]) for seed in plan if seed in seeds]
 
 
 def cohort(ds, seed, frac):
@@ -62,6 +74,7 @@ def baseline_curves(X, T, D, y, seed, configs):
     """Fit the full-pilot candidates only. M=1 always means a genuine single segment."""
     candidates = {}
     loss_cache = {}
+    track(seed, "MST")
     thresholds = seg._mst_candidate_thresholds(X)
     for leaf in sorted({p["min_leaf_size"] for p in configs}):
         tree = seg.MSTree(X, y, D, thresholds, leaf, 3, standardize_logistic=True)
@@ -73,9 +86,11 @@ def baseline_curves(X, T, D, y, seed, configs):
     for m in MS[1:]:
         for name, model in [("K-Means", seg.KMeansSeg(m, seed)),
                             ("GMM", seg.GMMSeg(m, "diag", seed))]:
+            track(seed, name)
             model.fit(X, standardize=True)
             candidates[name, None, m] = labels(model, X, T, D, y)
         for tries, warm in sorted({(p["clr_num_tries"], p["clr_warm_start"]) for p in configs}):
+            track(seed, "CLR")
             model = seg.CLRSeg(m, random_state=seed, num_tries=tries, warm_start=warm)
             model.fit(X, D, y, seeded=True, standardize=True)
             candidates["CLR", (tries, warm), m] = labels(model, X, T, D, y)
@@ -100,12 +115,13 @@ def run_seed(job):
         return calculate(ds, seed, runs, raw)
 
 
-def calculate(ds, seed, runs, raw):
+def calculate(ds, seed, runs, raw, *, fixed_only=False):
     records = []
     candidates = None
     for p, saved in runs:
         mu = p["mu_model_type"]
         assert len(raw[1]) == p["cohort_size"]
+        track(seed, "μ")
         X,T,D,E,y,z,models,G = du.prepare_pilot_impl(
             *raw, p["pilot_frac"], mu, mu_hparams=p["ope_mu_hparams"], target="conversion")
         matrix = _build_mu_matrix(models, T, G.shape[1])
@@ -114,9 +130,12 @@ def calculate(ds, seed, runs, raw):
                                       mu_matrix=matrix)["value_mean"]
         for a,name in enumerate(UNIFORM[ds]):
             compare(score(np.full(len(T), a)), saved[name]["dr"], (ds,seed,mu,name))
+        track(seed, "μ", finished=True)
+        track(seed, "DAS")
         H = seg.dast_candidate_thresholds(X)
         root = {}
-        for variant, method in p["dast_action_methods"].items():
+        variants = {} if fixed_only else p["dast_action_methods"]
+        for variant, method in variants.items():
             _, _, action = seg.fit_dast_pilot_tree_at_M(
                 X,D,y,G,1,H,p["min_leaf_size"],p["value_type"],method,
                 logistic_action_c=p["logistic_action_c"], standardize_logistic=True,
@@ -134,22 +153,29 @@ def calculate(ds, seed, runs, raw):
             actions,n = labels(tree,X,T,D,y)
             v = score(actions)
             key = "dast-dim-action"
-            if saved[key]["best_M"] == m:
+            if fixed_only and m == 1:
+                root[key] = v
+            if key in saved and saved[key]["best_M"] == m:
                 compare(v,saved[key]["dr"],(ds,seed,mu,key,m))
+            track(seed, "DAS", finished=True)
             records.append((ds,mu,seed,"DAS",m,n,v,root[key],None))
         if candidates is None:
             candidates = baseline_curves(X, T, D, y, seed, [config for config, _ in runs])
         for name, config, baseline in baseline_specs(p):
             for m in MS:
+                track(seed, name)
                 if m == 1:
-                    # CLR's classifier training can introduce a second label at k=1.
+                    # All methods share the same single-segment DiM policy.
                     v, n = root[key], 1
                 else:
                     actions, n = candidates[name, config, m]
                     v = score(actions)
-                if saved[baseline]["best_M"] == m and (m > 1 or name != "CLR"):
+                replay = name != "CLR" or (not fixed_only and m > 1)
+                if replay and baseline in saved and saved[baseline]["best_M"] == m:
                     compare(v, saved[baseline]["dr"], (ds, seed, mu, name, m))
+                track(seed, name, finished=True)
                 records.append((ds, mu, seed, name, m, n, v, root[key], None))
+    track(seed, None)
     return records
 
 

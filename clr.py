@@ -97,13 +97,9 @@ class CLRpRegressor(BaseEstimator):
             rng=rng,
         )
 
-        # 确保至少有 2 个 cluster，否则 RandomForestClassifier 报错
-        if np.unique(self.cluster_labels_).shape[0] == 1:
-            # 人为把第一个点的 label 改成另一个类
-            if self.cluster_labels_[0] == 0:
-                self.cluster_labels_[0] = 1
-            else:
-                self.cluster_labels_[0] = 0
+        # M=1 and collapsed multi-plane fits both have a constant assignment.
+        labels = np.unique(self.cluster_labels_)
+        self.single_label_ = labels[0] if labels.size == 1 else None
 
         # 拟合一个 classifier: X -> cluster_label
         if fit_classifier:
@@ -112,7 +108,8 @@ class CLRpRegressor(BaseEstimator):
         return self
 
     def fit_classifier(self, X_only):
-        self.clf.fit(X_only, self.cluster_labels_)
+        if self.single_label_ is None:
+            self.clf.fit(X_only, self.cluster_labels_)
 
     def predict(self, X_only):
         """
@@ -121,6 +118,8 @@ class CLRpRegressor(BaseEstimator):
         返回 cluster labels (segments)。
         """
         check_is_fitted(self, ["cluster_labels_", "models_", "clf"])
+        if self.single_label_ is not None:
+            return np.full(len(X_only), self.single_label_, dtype=self.cluster_labels_.dtype)
         return self.clf.predict(X_only)
 
 

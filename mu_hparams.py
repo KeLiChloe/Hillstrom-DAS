@@ -208,13 +208,18 @@ def selection_key(mu_model_type, treatment_cost):
     return f"{mu_model_type}|cost={normalize_treatment_cost(treatment_cost):g}"
 
 
-def load_mst_config(path):
+def mst_tuning_key(split_loss):
+    return "arm_bernoulli_log_loss" if split_loss == "arm_bernoulli" else MST_TUNING_METRIC
+
+
+def load_mst_config(path, *, split_loss="logistic"):
     payload = load_hparams_payload(path) or {}
-    entry = payload.get("mst", {}).get(MST_TUNING_METRIC)
+    entries = payload.get("mst", {})
+    entry = entries.get(mst_tuning_key(split_loss), entries.get(MST_TUNING_METRIC))
     if entry is None or entry.get("metric") != MST_TUNING_METRIC:
         raise KeyError(
             f"{path}: missing MST parameters selected by validation log loss. "
-            "Run python scripts/finetune_mst.py for this dataset and target first."
+            "Run python scripts/finetune/finetune_mst.py for this dataset and target first."
         )
     config = {name: entry.get(name) for name in ("max_depth", "min_leaf_size")}
     for name, value in config.items():
@@ -233,7 +238,7 @@ def load_policytree_config(path):
     if entry is None:
         raise KeyError(
             f"{path}: missing shared Policy Tree parameters. "
-            "Run python scripts/finetune_policytree.py for this dataset and target first."
+            "Run python scripts/finetune/finetune_policytree.py for this dataset and target first."
         )
     config = {name: entry[name] for name in DEFAULT_POLICYTREE_CONFIG}
     for name in ("depth", "split_step", "min_node_size"):
@@ -270,11 +275,11 @@ def load_logistic_action_c(path, key):
     entry = payload.get("logistic_action", {}).get(key)
     if entry is None or entry.get("C") is None:
         raise KeyError(f"{path}: missing Logistic action C for {key}. "
-                       "Run TUNE=logistic_action bash scripts/run_finetune_dast.sh.")
+                       "Run TUNE=logistic_action bash scripts/finetune/run_finetune_dast.sh.")
     params = tuned_mlp_params(payload, key.split("|", 1)[0])
     if params is not None and (entry.get("protocol") or {}).get("mlp_params") != params:
         raise IncompleteTuningError(f"{path}: Logistic action C for {key} predates the current MLP. "
-                                    "Re-run TUNE=logistic_action bash scripts/run_finetune_dast.sh.")
+                                    "Re-run TUNE=logistic_action bash scripts/finetune/run_finetune_dast.sh.")
     c = float(entry["C"])
     if not isfinite(c) or c <= 0:
         raise ValueError(f"{path}: invalid Logistic action C for {key}")
@@ -305,7 +310,7 @@ def _value_type_for_payload(payload, path, mu_model_type, treatment_cost, *, req
             return winner["value_type"]
     if required:
         raise KeyError(f"{path}: missing DAST value_type selection for {mu_model_type}. "
-                       "Run TUNE=dast bash scripts/run_finetune_dast.sh.")
+                       "Run TUNE=dast bash scripts/finetune/run_finetune_dast.sh.")
     return "hybrid"  # Experiments without DAST do not need a selected value type.
 
 
@@ -399,7 +404,7 @@ def _require_models(
         ]
         raise KeyError(
             f"μ hparams file {path.resolve()} missing type(s) {missing}; "
-            f"available={available}. Re-run python scripts/finetune_mu.py for {dataset}/{target}."
+            f"available={available}. Re-run python scripts/finetune/finetune_mu.py for {dataset}/{target}."
         )
     return (
         _params_for_type(payload, mu_model_type),
@@ -447,7 +452,7 @@ def _require_dast_leaf(
         raise KeyError(
             f"hparams file {path.resolve()} missing dast entry for {key!r}.\n"
             f"  available={available}\n"
-            f"  Run: python scripts/finetune_dast.py --dataset {dataset} --target {target} "
+            f"  Run: python scripts/finetune/finetune_dast.py --dataset {dataset} --target {target} "
             f"--mu_model_type {mu_model_type}"
         )
     if entry.get("min_leaf_size") is None:
@@ -458,7 +463,7 @@ def _require_dast_leaf(
     if entry.get("status") == "in_progress":
         raise IncompleteTuningError(
             f"dast[{key!r}] in {path.resolve()} is still status=in_progress.\n"
-            f"  Re-run python scripts/finetune_dast.py to completion before starting experiments."
+            f"  Re-run python scripts/finetune/finetune_dast.py to completion before starting experiments."
         )
 
     # Validate the settings shared by the key and protocol.
@@ -466,7 +471,7 @@ def _require_dast_leaf(
     params = tuned_mlp_params(payload, mu_model_type)
     if params is not None and protocol.get("mlp_params") != params:
         raise IncompleteTuningError(f"{path}: DAST for {key} predates the current MLP. "
-                                    "Re-run TUNE=dast bash scripts/run_finetune_dast.sh.")
+                                    "Re-run TUNE=dast bash scripts/finetune/run_finetune_dast.sh.")
     expected = {
         "value_type_dast": value_type_dast,
         "value_type_dams": value_type_dams,
@@ -483,7 +488,7 @@ def _require_dast_leaf(
         raise ValueError(
             f"dast[{key!r}] protocol in {path.resolve()} does not match this run:\n  "
             + "\n  ".join(mismatches)
-            + "\n  Re-run python scripts/finetune_dast.py with the same method settings, or change the run."
+            + "\n  Re-run python scripts/finetune/finetune_dast.py with the same method settings, or change the run."
         )
 
     return int(entry["min_leaf_size"])
@@ -534,7 +539,7 @@ def resolve_hparams(
     if payload is None:
         raise FileNotFoundError(
             f"Required hparams file not found: {path.resolve()}\n"
-            f"  Run: python scripts/finetune_mu.py --dataset {dataset} --target {target}"
+            f"  Run: python scripts/finetune/finetune_mu.py --dataset {dataset} --target {target}"
         )
 
     validate_tuning_partition(payload, dataset, target)
@@ -573,7 +578,7 @@ def resolve_experiment_hparams(
     if payload is None:
         raise FileNotFoundError(
             f"Required hparams file not found: {path}\n"
-            f"  Run: python scripts/finetune_mu.py --dataset {dataset} --target {target}"
+            f"  Run: python scripts/finetune/finetune_mu.py --dataset {dataset} --target {target}"
         )
 
     validate_tuning_partition(payload, dataset, target)

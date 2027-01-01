@@ -3,8 +3,10 @@
 import copy
 
 import numpy as np
+from scipy.special import xlogy
 from sklearn.preprocessing import StandardScaler
 
+from dast_prefix import FeatureBins
 from segmentation_fit import fit_node_logistic, node_impurity, per_sample_loss
 from shared_fits import cached
 
@@ -136,7 +138,7 @@ class MSTree:
         min_leaf_size: int,
         max_depth: int,
         epsilon: float = 0.0,
-        *, standardize_logistic: bool = False,
+        *, standardize_logistic: bool = False, split_loss: str = "logistic",
     ):
         """
         x : (N, d)
@@ -146,6 +148,11 @@ class MSTree:
         """
         # Keep thresholds, assignment and pruning in the original feature space.
         # Fit once per training fold (or final pilot), never on validation rows.
+        if split_loss not in ("logistic", "arm_bernoulli"):
+            raise ValueError(f"Unknown MST split loss: {split_loss}")
+        if split_loss == "arm_bernoulli" and not np.isin(y, (0, 1)).all():
+            raise ValueError("Bernoulli MST requires binary outcomes")
+        self.split_loss = split_loss
         self.x = x
         self.scaler = StandardScaler().fit(x) if standardize_logistic else None
         self.logistic_x = self.scaler.transform(x) if self.scaler is not None else x
@@ -172,17 +179,21 @@ class MSTree:
         """Build a tree. A split cache may be shared across leaf sizes on identical data and thresholds."""
         def grow():
             self.leaf_nodes = []
-            self._design = _build_design_matrix(self.logistic_x, self.D, self.actions)
+            self._design = (_build_design_matrix(self.logistic_x, self.D, self.actions)
+                            if self.split_loss == "logistic" else None)
+            self._feature_bins = {}
             try:
                 root = self._grow_node(np.arange(len(self.x)), depth=0,
                                        split_loss_cache=split_loss_cache)
                 return root, self.leaf_nodes
             finally:
-                del self._design
+                del self._design, self._feature_bins
 
         # Cache only the unpruned topology. Pruning and actions use the current run.
         key = (self.x, self.logistic_x, self.y, self.D, self.H, self.min_leaf_size,
                self.max_depth, self.epsilon)
+        if self.split_loss != "logistic":
+            key = (*key, self.split_loss)
         self.root, self.leaf_nodes = cached("mst", key, grow)
     
     def copy(self):
@@ -278,8 +289,19 @@ class MSTree:
         return labels
 
     def validation_log_loss_sum(self, X, D, y) -> float:
-        """Score held-out observations using logistic models fitted in training leaves."""
+        """Score held-out observations using probabilities fitted on training leaves."""
         labels = self.assign(X)
+        if self.split_loss == "arm_bernoulli":
+            probabilities = np.empty(len(y))
+            for leaf in self.leaf_nodes:
+                for arm in self.actions:
+                    mask = (labels == leaf.segment_id) & (D == arm)
+                    if mask.any():
+                        train = leaf.indices[self.D[leaf.indices] == arm]
+                        probabilities[mask] = self.y[train].mean() if len(train) else 0.5
+            if not np.isin(D, self.actions).all():
+                raise ValueError("Validation contains an unknown treatment arm")
+            return float(0.5 * per_sample_loss(y, probabilities).sum())
         X_logistic = self.scaler.transform(X) if self.scaler is not None else X
         probabilities = np.full(len(y), 0.5)
         for leaf in self.leaf_nodes:
@@ -309,12 +331,40 @@ class MSTree:
             return compute_residual_value(self.logistic_x, self.y, self.D, rows,
                                           actions=self.actions, design=self._design)
 
-        node.value = value if value is not None else -loss(indices)
+        if value is not None:
+            node.value = value
+        elif self.split_loss == "arm_bernoulli":
+            arms = self.D[indices, None] == self.actions
+            successes = (arms & (self.y[indices, None] == 1)).sum(axis=0)
+            node.value = -self._bernoulli_deviance(successes, arms.sum(axis=0))
+        else:
+            node.value = -loss(indices)
 
         if depth == self.max_depth:
             self.leaf_nodes.append(node)
             return node
 
+        if self.split_loss == "arm_bernoulli":
+            best_split, best_gain = self._best_bernoulli_split(indices, node.value)
+        else:
+            best_split, best_gain = self._best_logistic_split(indices, node.value, loss, split_loss_cache)
+
+        # gain 太小可以用 epsilon 阈值截断（可选）
+        if best_split is None or best_gain <= self.epsilon:
+            self.leaf_nodes.append(node)
+            return node
+
+        # 执行 split
+        node.is_leaf = False
+        feature, threshold, left_idx, right_idx, left_val, right_val = best_split
+        node.split_feature = feature
+        node.split_threshold = threshold
+        node.left = self._grow_node(left_idx, depth + 1, left_val, split_loss_cache=split_loss_cache)
+        node.right = self._grow_node(right_idx, depth + 1, right_val, split_loss_cache=split_loss_cache)
+
+        return node
+
+    def _best_logistic_split(self, indices, parent_value, loss, split_loss_cache):
         best_gain = -np.inf
         best_split = None
         # A node is identified by its ordered training rows within this fold.
@@ -346,26 +396,47 @@ class MSTree:
                 left_val = -left_imp
                 right_val = -right_imp
 
-                gain = left_val + right_val - node.value  # “价值增量”
+                gain = left_val + right_val - parent_value  # “价值增量”
 
                 if gain > best_gain + 1e-12:
                     best_gain = gain
                     best_split = (j, t, left_idx, right_idx, left_val, right_val)
+        return best_split, best_gain
 
-        # gain 太小可以用 epsilon 阈值截断（可选）
-        if best_split is None or best_gain <= self.epsilon:
-            self.leaf_nodes.append(node)
-            return node
+    @staticmethod
+    def _bernoulli_deviance(successes, counts):
+        # Match the existing MST scale of twice the negative log likelihood.
+        rates = np.divide(successes, counts, out=np.zeros_like(successes, dtype=float), where=counts > 0)
+        return -2 * (xlogy(successes, rates) + xlogy(counts - successes, 1 - rates)).sum(axis=-1)
 
-        # 执行 split
-        node.is_leaf = False
-        feature, threshold, left_idx, right_idx, left_val, right_val = best_split
-        node.split_feature = feature
-        node.split_threshold = threshold
-        node.left = self._grow_node(left_idx, depth + 1, left_val, split_loss_cache=split_loss_cache)
-        node.right = self._grow_node(right_idx, depth + 1, right_val, split_loss_cache=split_loss_cache)
-
-        return node
+    def _best_bernoulli_split(self, indices, parent_value):
+        arms = self.D[indices, None] == self.actions
+        observed = arms & (self.y[indices, None] == 1)
+        counts, successes = arms.sum(axis=0), observed.sum(axis=0)
+        best_gain, winner = -np.inf, None
+        for feature in range(self.x.shape[1]):
+            if feature not in self._feature_bins:
+                self._feature_bins[feature] = FeatureBins(self.x[:, feature], self.H[feature])
+            bins = self._feature_bins[feature]
+            ids = bins.ids[indices]
+            left = bins.counts(ids, arms)[:-1]
+            right = counts - left
+            valid = (np.minimum(left, right) >= self.min_leaf_size).all(axis=1)
+            if not valid.any():
+                continue
+            left_y = bins.counts(ids, observed)[:-1]
+            left_value = -self._bernoulli_deviance(left_y, left)
+            right_value = -self._bernoulli_deviance(successes - left_y, right)
+            gains = left_value + right_value - parent_value
+            for threshold, pos in zip(bins.thresholds, bins.positions):
+                if valid[pos] and gains[pos] > best_gain + 1e-12:
+                    best_gain = gains[pos]
+                    winner = (feature, threshold, pos, left_value[pos], right_value[pos])
+        if winner is None:
+            return None, best_gain
+        feature, threshold, pos, left_value, right_value = winner
+        mask = self._feature_bins[feature].ids[indices] <= pos
+        return (feature, threshold, indices[mask], indices[~mask], left_value, right_value), best_gain
 
     # ======================================================
     # Helpers: variance / constraints / pruning

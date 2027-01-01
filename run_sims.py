@@ -593,6 +593,7 @@ def _prepare_simulation(
     policytree_config: dict | None = None,
     mst_config: dict | None = None,
     mst_action_method: str = DEFAULT_MST_ACTION_METHOD,
+    mst_split_loss: str = "logistic",
     mu_crossfit_folds: int | None = None,
     dams_inner_crossfit_folds: int | None = None,
     mst_n_folds_dams: int | None = None,
@@ -666,6 +667,7 @@ def _prepare_simulation(
         policytree_config=policytree_config,
         mst_config=mst_config,
         mst_action_method=mst_action_method,
+        mst_split_loss=mst_split_loss,
         treatment_cost=treatment_cost,
         save_offline_data=save_offline_data,
         common_time=timings["common_time"],
@@ -735,7 +737,7 @@ def _evaluate_policies(
     dams_folds=None, mst_dams_folds=None, segment_scaler=None, target=None,
     standardize_clusters=True, training_only_scaling=True,
     policytree_config=None, mst_config=None, mst_action_method=DEFAULT_MST_ACTION_METHOD,
-    clr_options=None, ope_mu_matrix=None,
+    clr_options=None, ope_mu_matrix=None, mst_split_loss="logistic",
 ):
     if rng_state is not None:
         np.random.set_state(rng_state)
@@ -1381,17 +1383,18 @@ def _evaluate_policies(
         t0 = time.perf_counter()
         if mst_key == "mst":
             if mst_config is None:
-                raise ValueError("Missing MST parameters. Run python scripts/finetune_mst.py first.")
+                raise ValueError("Missing MST parameters. Run python scripts/finetune/finetune_mst.py first.")
             config = mst_config
             tree_mst, seg_labels_pilot_mst = fit_mst_fixed(
-                tree_pilot, D_pilot, y_pilot, standardize_logistic=scale_logistic, **config,
+                tree_pilot, D_pilot, y_pilot, standardize_logistic=scale_logistic,
+                split_loss=mst_split_loss, **config,
             )
             sim_result[mst_key].update(config, action_method=mst_action_method)
             leaf_action_method = mst_action_method
         else:
             tree_mst, seg_labels_pilot_mst, best_M_mst = run_mst_dams(
                 tree_pilot, D_pilot, y_pilot, Gamma_pilot, M_candidates,
-                dams_folds=mst_dams_folds,
+                dams_folds=mst_dams_folds, split_loss=mst_split_loss,
                 standardize_logistic=scale_logistic,
                 legacy_variance_ties=not training_only_scaling,
                 min_leaf_size=min_leaf_size, value_type_dams=value_type_dams,
@@ -1400,6 +1403,8 @@ def _evaluate_policies(
             )
             sim_result[mst_key]["best_M"] = best_M_mst
             leaf_action_method = action_method
+        if mst_split_loss != "logistic":
+            sim_result[mst_key]["split_loss"] = mst_split_loss
         action_mst = estimate_segment_policy(
             tree_mst.logistic_x, y_pilot, D_pilot, seg_labels_pilot_mst,
             method=leaf_action_method, Gamma=Gamma_pilot, treatment_cost=treatment_cost,
@@ -1423,7 +1428,7 @@ def _evaluate_policies(
     # Policytree (R based) — individual policy: fit on pilot, predict per customer
     if "policytree" in algorithms:
         if policytree_config is None:
-            raise ValueError("Missing Policy Tree parameters. Run python scripts/finetune_policytree.py first.")
+            raise ValueError("Missing Policy Tree parameters. Run python scripts/finetune/finetune_policytree.py first.")
         config = policytree_config
         t0 = time.perf_counter()
         def policy_predictions():
@@ -1505,6 +1510,32 @@ def _upgrade_unused_lazada_mst(out_path, data, expected):
         saved["mst_fixed_config"] = expected["mst_fixed_config"]
 
 
+def _upgrade_unused_mst_config(out_path, data, expected):
+    saved = data["params"]
+    if (expected.get("dataset") != "lazada" or expected.get("mst_split_loss") != "arm_bernoulli"
+            or data["results"] or saved.get("seeds")):
+        return
+    change_loss = saved.get("mst_split_loss", "logistic") == "logistic"
+    change_fixed = ("mst_fixed_config" in expected
+                    and saved.get("mst_fixed_config") != expected["mst_fixed_config"])
+    affected = {"mst", "mst-dams"} if change_loss else {"mst"} if change_fixed else set()
+    groups = saved.get("algorithm_groups") or []
+    indices = [index for index, group in enumerate(groups) if affected.intersection(group)]
+    token = saved.get("group_cache_id")
+    if not indices or not token:
+        return
+    path = Path(out_path)
+    cache = path.parent / f".{path.stem}.{token}.groups"
+    if not cache.is_dir() or any(
+        any(cache.glob(f"*.{index}.part")) for index in indices
+    ):
+        return
+    if change_loss:
+        saved["mst_split_loss"] = "arm_bernoulli"
+    if change_fixed:
+        saved["mst_fixed_config"] = expected["mst_fixed_config"]
+
+
 def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[dict, bool]:
     """
     Load an existing checkpoint or return a fresh experiment_data dict.
@@ -1540,6 +1571,7 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
     if saved.get("only_non_negative_split"):
         raise ValueError(f"Cannot resume restricted-gain checkpoint with unrestricted splits: {out_path}")
     _upgrade_unused_lazada_mst(out_path, experiment_data, expected_params)
+    _upgrade_unused_mst_config(out_path, experiment_data, expected_params)
     # Keep the saved group order and membership: cached parts use group indices.
     # A resumed grouped run can also be throttled to one slot.
     saved_groups = saved.get("algorithm_groups")
@@ -1551,8 +1583,12 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
         # group-indexed partial files. All groups can start from those runs.
         saved["algorithm_groups"] = expected_params.get("algorithm_groups")
     mismatches = []
+    saved_loss = saved.get("mst_split_loss", "logistic")
+    current_loss = expected_params.get("mst_split_loss", "logistic")
+    if saved_loss != current_loss:
+        mismatches.append(f"mst_split_loss: checkpoint={saved_loss!r}, expected={current_loss!r}")
     for key, expected in expected_params.items():
-        if key in {"seeds", "attempts_used"}:
+        if key in {"seeds", "attempts_used", "mst_split_loss"}:
             continue
         if key in {"ope_mu_hparams", "dams_tie_break"} and key not in saved:
             # The historical values cannot be recovered from a mutable JSON file.
@@ -1604,7 +1640,7 @@ def _load_experiment_checkpoint(out_path: str, expected_params: dict) -> tuple[d
     return experiment_data, False
 
 
-def _evaluate_cached_group(group, path, mst_config=None, *, defer_busy=False):
+def _evaluate_cached_group(group, path, mst_config=None, *, defer_busy=False, mst_split_loss=None):
     inputs, _, rng_state = _pkl_load(path)
     if {"clr", "clr_dams"}.intersection(group) and "clr_options" not in inputs:
         # A running parent may spawn new workers after the CLR defaults change.
@@ -1614,6 +1650,8 @@ def _evaluate_cached_group(group, path, mst_config=None, *, defer_busy=False):
         inputs["clr_options"] = _clr_options(params)
     if mst_config is not None:
         inputs["mst_config"] = mst_config
+    if mst_split_loss is not None:
+        inputs["mst_split_loss"] = mst_split_loss
     inputs.pop("common_time", None)
     inputs.pop("mu_timing", None)
     # Inputs from already-running parents predate training-only cluster scaling.
@@ -1797,6 +1835,8 @@ def _run_independent_groups(data, options, jobs, seed_rng, fixed_seeds, max_atte
                 kwargs = {"defer_busy": True} if options.get("fit_cache_dir") else {}
                 if "mst" in group and params.get("mst_standardize_logistic"):
                     kwargs["mst_config"] = params["mst_fixed_config"]
+                if params.get("mst_split_loss") and {"mst", "mst-dams"}.intersection(group):
+                    kwargs["mst_split_loss"] = params["mst_split_loss"]
                 future = pool.submit(_evaluate_cached_group, group, path, **kwargs)
             except BaseException:
                 pool.shutdown(wait=False)
@@ -1906,6 +1946,7 @@ def run_multiple_experiments(
     policytree_config: dict | None = None,
     mst_config: dict | None = None,
     mst_action_method: str = DEFAULT_MST_ACTION_METHOD,
+    mst_split_loss: str = "logistic",
     mu_crossfit_folds: int | None = None,
     dams_inner_crossfit_folds: int | None = None,
     mst_n_folds_dams: int | None = None,
@@ -2038,7 +2079,7 @@ def run_multiple_experiments(
         expected_params["logistic_action_c"] = logistic_action_c
     if "policytree" in ALGO_LIST:
         if policytree_config is None:
-            raise ValueError("Missing Policy Tree parameters. Run python scripts/finetune_policytree.py first.")
+            raise ValueError("Missing Policy Tree parameters. Run python scripts/finetune/finetune_policytree.py first.")
         expected_params["policytree_config"] = policytree_config
     if (expected_params.get("training_only_scaling") or dataset == "lazada") and {"mst", "mst-dams"}.intersection(ALGO_LIST):
         expected_params["mst_standardize_logistic"] = True
@@ -2046,9 +2087,11 @@ def run_multiple_experiments(
         expected_params["mst_grow_protocol"] = "deterministic_depth_reuse"
         if mst_n_folds_dams is not None:
             expected_params["mst_n_folds_dams"] = mst_n_folds_dams
+    if mst_split_loss != "logistic" and {"mst", "mst-dams"}.intersection(ALGO_LIST):
+        expected_params["mst_split_loss"] = mst_split_loss
     if "mst" in ALGO_LIST:
         if mst_config is None:
-            raise ValueError("Missing MST parameters. Run python scripts/finetune_mst.py first.")
+            raise ValueError("Missing MST parameters. Run python scripts/finetune/finetune_mst.py first.")
         expected_params["mst_fixed_config"] = mst_config
         expected_params["mst_action_method"] = mst_action_method
     if ("logistic" in das_methods(ALGO_LIST, action_method).values()
@@ -2138,6 +2181,7 @@ def run_multiple_experiments(
         policytree_config=expected_params.get("policytree_config"),
         mst_config=expected_params.get("mst_fixed_config"),
         mst_action_method=mst_action_method,
+        mst_split_loss=mst_split_loss,
         mu_crossfit_folds=mu_crossfit_folds,
         dams_inner_crossfit_folds=dams_inner_crossfit_folds,
         mst_n_folds_dams=mst_n_folds_dams,
@@ -2286,6 +2330,10 @@ def main(*, save_offline_data: bool = True, record_mu_timing: bool = False):
         help="Action method for legacy DAST and segment baselines other than fixed-depth MST.",
     )
     parser.add_argument(
+        "--mst-split-loss", choices=["logistic", "arm_bernoulli"], default="logistic",
+        help="Split loss for MST and MST-DAMS.",
+    )
+    parser.add_argument(
         "--mst-action-method",
         choices=["diff_in_means", "gamma", "logistic"],
         default=DEFAULT_MST_ACTION_METHOD,
@@ -2409,7 +2457,7 @@ def main(*, save_offline_data: bool = True, record_mu_timing: bool = False):
     print(f"  value_type: {args.value_type}")
     mst_config = None
     if "mst" in ALGO_LIST:
-        mst_config = load_mst_config(mu_hparams_path)
+        mst_config = load_mst_config(mu_hparams_path, split_loss=args.mst_split_loss)
         print(f"  MST: {mst_config}, action_method={args.mst_action_method}")
     print(f"Loaded permanent hparams from {mu_hparams_path}")
     print(f"  shared outcome model ({args.mu_model_type}): {ope_mu_hparams}")
@@ -2448,6 +2496,7 @@ def main(*, save_offline_data: bool = True, record_mu_timing: bool = False):
         policytree_config=policytree_config,
         mst_config=mst_config,
         mst_action_method=args.mst_action_method,
+        mst_split_loss=args.mst_split_loss,
         mu_crossfit_folds=args.mu_crossfit_folds,
         dams_inner_crossfit_folds=args.dams_inner_crossfit_folds,
         mst_n_folds_dams=args.mst_dams_folds,

@@ -90,5 +90,5 @@ def validate_tuning_partition(payload, dataset, target):
     if payload.get("data_split") not in allowed or payload.get("target") != target:
         raise ValueError(
             f"Incompatible tuning data for {dataset}/{target}. "
-            "Run python scripts/finetune_mu.py on the fixed tuning partition first."
+            "Run python scripts/finetune/finetune_mu.py on the fixed tuning partition first."
         )

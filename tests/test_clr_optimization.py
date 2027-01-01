@@ -25,6 +25,20 @@ class CLROptimizationTests(unittest.TestCase):
                 self.assertEqual(run.call_count, expected)
                 self.assertTrue(all(not m.warm_start for m in model.models))
 
+    def test_constant_assignment_preserves_labels_without_classifier(self):
+        for k, label in [(1, 0), (3, 2)]:
+            for immediate in (True, False):
+                labels = np.full(len(self.X), label, dtype=np.int32)
+                result = (labels, [None] * k, np.eye(k)[label], 0.)
+                with patch.object(clr, 'best_clr', return_value=result), \
+                     patch.object(clr.RandomForestClassifier, 'fit', side_effect=AssertionError), \
+                     patch.object(clr.RandomForestClassifier, 'predict', side_effect=AssertionError):
+                    model = clr.CLRSeg(k).fit(self.X, self.D, self.y, fit_classifier=immediate)
+                    if not immediate:
+                        model.fit_classifier(self.X)
+                    np.testing.assert_array_equal(model.cluster_labels, np.full(len(self.X), label))
+                    np.testing.assert_array_equal(model.assign(self.X[:7]), np.full(7, label))
+
     def test_only_moved_planes_recompute(self):
         initial = np.repeat(np.arange(3), 4)
         after = initial.copy()

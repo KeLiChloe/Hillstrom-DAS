@@ -10,7 +10,7 @@ from unittest.mock import patch
 import numpy as np
 
 from cohort_split import split_metadata
-from scripts import finetune_dast, finetune_mst, finetune_policytree
+from scripts.finetune import finetune_dast, finetune_mst, finetune_policytree
 from tuning_parallel import run_folds
 
 
@@ -24,9 +24,9 @@ class ParallelTuningTests(unittest.TestCase):
     def test_model_batch_uses_only_one_parallel_layer(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            script = root / "scripts" / "run_finetune_dast.sh"
-            script.parent.mkdir()
-            shutil.copy(Path(__file__).resolve().parents[1] / "scripts" / script.name, script)
+            script = root / "scripts" / "finetune" / "run_finetune_dast.sh"
+            script.parent.mkdir(parents=True)
+            shutil.copy(Path(__file__).resolve().parents[1] / "scripts" / "finetune" / script.name, script)
             for module in ("mu_hparams.py", "cohort_split.py"):
                 shutil.copy(Path(__file__).resolve().parents[1] / module, root / module)
             path = root / "hparams_jan" / "criteo" / "conversion.json"

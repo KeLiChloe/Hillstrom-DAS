@@ -96,16 +96,40 @@ def das_plot(frame):
     plt.close(fig)
 
 
-def curve_plot(fixed):
+def fixed_contrasts(fixed, output=OUT):
+    """Match DAS to each baseline on dataset, outcome model, seed and nominal M."""
+    keys = ['dataset', 'mu', 'seed', 'M']
+    das = fixed[fixed.policy == 'DAS'][keys + ['aipw', 'segments']]
+    others = fixed[fixed.policy != 'DAS']
+    pairs = others.merge(das, on=keys, suffixes=('', '_das'), validate='many_to_one')
+    if len(pairs) != len(others):
+        raise ValueError('Missing paired DAS run')
+    pairs['delta_bp'] = 1e4 * (pairs.aipw_das - pairs.aipw)
+    rows = []
+    for (ds, name, m), part in pairs.groupby(['dataset', 'policy', 'M']):
+        result = stats(part)
+        exact = part[(part.segments == m) & (part.segments_das == m)]
+        rows.append(dict(dataset=ds, baseline=name, M=m, pairs=result['pairs'],
+                         seeds=result['seeds'], das_minus_baseline_bp=result['delta_bp'],
+                         low_bp=result['low_bp'], high_bp=result['high_bp'],
+                         both_reached_M=len(exact),
+                         exact_M_delta_bp=exact.delta_bp.mean(),
+                         same_size_pairs=int((part.segments == part.segments_das).sum())))
+    pd.DataFrame(rows).to_csv(output/'DAS_minus_baselines.csv', index=False)
+
+
+def curve_plot(fixed, output=OUT):
     summary = summarize(fixed,['dataset','policy','M'])
-    summary.to_csv(OUT/'fixed_M_summary.csv', index=False)
-    summarize(fixed,['dataset','mu','policy','M']).to_csv(OUT/'fixed_M_by_mu.csv',index=False)
-    fig, axes = plt.subplots(2,2,figsize=(11,8.5))
-    for j,ds in enumerate(DATASETS):
+    summary.to_csv(output/'fixed_M_summary.csv', index=False)
+    summarize(fixed,['dataset','mu','policy','M']).to_csv(output/'fixed_M_by_mu.csv',index=False)
+    datasets = [ds for ds in DATASETS if ds in set(fixed.dataset)]
+    fig, axes = plt.subplots(2,len(datasets),figsize=(11 if len(datasets)>1 else 8,8.5),squeeze=False)
+    for j,ds in enumerate(datasets):
         panel = summary[summary.dataset==ds]
         axes[0,j].set_title(f'{ds.title()}   /   {panel.seeds.iloc[0]} seeds',loc='left',
                             fontsize=14,weight='bold')
-        for i,col in enumerate(['aipw_pct','delta_bp']):
+        das = panel[panel.policy == 'DAS'].sort_values('M')
+        for i in range(2):
             ax = axes[i,j]
             ax.grid(axis='y',alpha=.24)
             ax.set_axisbelow(True)
@@ -113,21 +137,21 @@ def curve_plot(fixed):
             if i:
                 ax.axhline(0,color='#374151',lw=1,ls='--')
                 ax.set_xlabel('Target number of segments (M)')
-            ax.set_ylabel('AIPW conversion (%)' if not i else 'Change from M = 1 (basis points)')
+            ax.set_ylabel('AIPW conversion (%)' if not i else 'DAS minus comparator (basis points)')
             for (name,color),marker in zip(COLORS.items(),['o','s','^','D','v']):
                 part = panel[panel.policy==name].sort_values('M')
-                ax.plot(part.M,part[col],marker=marker,color=color,label=name,ms=5,
-                        lw=2.6 if name=='DAS' else 1.65,zorder=5 if name=='DAS' else 3)
-                if i and name=='DAS':
-                    ax.fill_between(part.M.to_numpy(),part.low_bp.to_numpy(),part.high_bp.to_numpy(),
-                                    color=color,alpha=.11,lw=0)
+                if i == 1 and name == 'DAS':
+                    continue
+                values = part.aipw_pct if i == 0 else das.delta_bp.to_numpy() - part.delta_bp.to_numpy()
+                ax.plot(part.M, values, marker=marker, color=color, label=name, ms=5,
+                        lw=2.6 if name=='DAS' else 1.65, zorder=5 if name=='DAS' else 3)
     fig.suptitle('Fixed M with difference-in-means actions',fontsize=18,weight='bold',y=.975)
     fig.legend(*axes[0,0].get_legend_handles_labels(),loc='upper center',bbox_to_anchor=(.5,.933),
                ncol=5,frameon=False,fontsize=11)
-    fig.subplots_adjust(left=.095,right=.98,bottom=.13,top=.832,wspace=.27,hspace=.22)
-    fig.text(.5,.043,'Equal weight across eight outcome models. Shading shows the DAS 95% Monte Carlo interval by seed.',ha='center',fontsize=10)
+    fig.subplots_adjust(left=.12,right=.98,bottom=.13,top=.832,wspace=.27,hspace=.22)
+    fig.text(.5,.043,'Lower panels show paired AIPW differences. Values above zero favor DAS.',ha='center',fontsize=10)
     fig.text(.5,.018,'M is the requested size. See the accompanying CSV for realized segment counts.',ha='center',fontsize=9)
-    fig.savefig(OUT/'fixed_M_curves.pdf')
+    fig.savefig(output/'fixed_M_curves.pdf')
     plt.close(fig)
 
 
@@ -145,6 +169,7 @@ def report(frame):
     root_plot(selected)
     das_plot(frame)
     curve_plot(fixed)
+    fixed_contrasts(fixed)
 
 
 if __name__ == '__main__':

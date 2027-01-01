@@ -926,10 +926,12 @@ def _mst_candidate_thresholds(X):
     return thresholds
 
 
-def fit_mst_fixed(X, D, y, *, max_depth, min_leaf_size, standardize_logistic=False):
+def fit_mst_fixed(X, D, y, *, max_depth, min_leaf_size, standardize_logistic=False,
+                  split_loss="logistic"):
     """Fit one MST with the chosen depth and leaf constraint."""
     tree = MSTree(X, y, D, _mst_candidate_thresholds(X), min_leaf_size,
-                  max_depth=max_depth, epsilon=0.0, standardize_logistic=standardize_logistic)
+                  max_depth=max_depth, epsilon=0.0, standardize_logistic=standardize_logistic,
+                  split_loss=split_loss)
     tree.build()
     for segment_id, leaf in enumerate(tree.leaf_nodes):
         leaf.segment_id = segment_id
@@ -948,7 +950,7 @@ def run_mst_dams(
     n_folds: int = 5,
     treatment_cost: float = 0.0,
     standardize_logistic: bool = False,
-    *, dams_folds, legacy_variance_ties=False,
+    *, dams_folds, legacy_variance_ties=False, split_loss="logistic",
 ):
     X_pilot, D_pilot, y_pilot, Gamma_pilot, fold_splits = _prepare_dams_kfold(
         X_pilot,
@@ -977,7 +979,7 @@ def run_mst_dams(
         H_fold = _mst_candidate_thresholds(X_tr)
         full_tree = MSTree(
             X_tr, y_tr, D_tr, H_fold, min_leaf_size, max_depth=max_depth,
-            standardize_logistic=standardize_logistic,
+            standardize_logistic=standardize_logistic, split_loss=split_loss,
         )
         full_tree.build()
         for M, depth in depths.items():
@@ -1020,7 +1022,7 @@ def run_mst_dams(
         min_leaf_size=min_leaf_size,
         max_depth=depths[best_M],
         epsilon=0.0,
-        standardize_logistic=standardize_logistic,
+        standardize_logistic=standardize_logistic, split_loss=split_loss,
     )
     tree_final.build()
     tree_final.prune_to_M(best_M, legacy_variance_ties=legacy_variance_ties)

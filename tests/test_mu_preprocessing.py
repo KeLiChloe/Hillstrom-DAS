@@ -9,7 +9,7 @@ from outcome_model import fit_mu_models, make_mu_model, predict_mu_values
 class MuPreprocessingTests(unittest.TestCase):
     def test_mlp_tuning_preserves_training_rule_in_saved_params(self):
         import json
-        from scripts.finetune_mu import _best_candidate, _param_grid
+        from scripts.finetune.finetune_mu import _best_candidate, _param_grid
         from mu_hparams import _params_for_type
 
         for dataset, target in (("hillstrom", "conversion"), ("criteo", "conversion"), ("lazada", "response")):

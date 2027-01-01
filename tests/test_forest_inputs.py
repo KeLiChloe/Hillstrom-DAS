@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.preprocessing import StandardScaler
 
 import run_sims as rs
-from scripts import finetune_policytree as tuning
+from scripts.finetune import finetune_policytree as tuning
 
 
 class ForestInputsTest(unittest.TestCase):

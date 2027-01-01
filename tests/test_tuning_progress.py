@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import experiment_progress as progress
-from scripts.finetune_dast import _TrackedFolds
+from scripts.finetune.finetune_dast import _TrackedFolds
 
 
 class FoldProgressTests(unittest.TestCase):

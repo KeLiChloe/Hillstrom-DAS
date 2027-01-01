@@ -2231,6 +2231,82 @@
     }
   },
   "mst": {
+    "arm_bernoulli_log_loss": {
+      "cv_score": 0.1360126549694761,
+      "grid_results": [
+        {
+          "cv_score": 0.14330820572271583,
+          "max_depth": 1,
+          "min_leaf_size": 5
+        },
+        {
+          "cv_score": 0.14330820572271583,
+          "max_depth": 1,
+          "min_leaf_size": 10
+        },
+        {
+          "cv_score": 0.14330820572271583,
+          "max_depth": 1,
+          "min_leaf_size": 20
+        },
+        {
+          "cv_score": 0.14330820572271583,
+          "max_depth": 1,
+          "min_leaf_size": 50
+        },
+        {
+          "cv_score": 0.13780261979170988,
+          "max_depth": 2,
+          "min_leaf_size": 5
+        },
+        {
+          "cv_score": 0.13780261979170988,
+          "max_depth": 2,
+          "min_leaf_size": 10
+        },
+        {
+          "cv_score": 0.13780261979170988,
+          "max_depth": 2,
+          "min_leaf_size": 20
+        },
+        {
+          "cv_score": 0.13780261979170988,
+          "max_depth": 2,
+          "min_leaf_size": 50
+        },
+        {
+          "cv_score": 0.13614779938374,
+          "max_depth": 3,
+          "min_leaf_size": 5
+        },
+        {
+          "cv_score": 0.1360126549694761,
+          "max_depth": 3,
+          "min_leaf_size": 10
+        },
+        {
+          "cv_score": 0.1360126549694761,
+          "max_depth": 3,
+          "min_leaf_size": 20
+        },
+        {
+          "cv_score": 0.1360126549694761,
+          "max_depth": 3,
+          "min_leaf_size": 50
+        }
+      ],
+      "max_depth": 3,
+      "metric": "log_loss",
+      "min_leaf_size": 50,
+      "protocol": {
+        "n_samples": 36333,
+        "outer_folds": 5,
+        "seed": 42,
+        "split_loss": "arm_bernoulli",
+        "standardize_logistic": true,
+        "training_only_scaling": true
+      }
+    },
     "log_loss": {
       "cv_score": 0.13315213637564102,
       "grid_results": [

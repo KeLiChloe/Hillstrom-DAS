@@ -245,7 +245,8 @@ def refresh_ablation(paths: list[Path], figures: Path, min_sims: int, *, remove_
     )
 
 
-def plot_sample_size_dams_ablation(experiments, figures: Path, min_sims: int, remove_extreme: int) -> None:
+def plot_sample_size_dams_ablation(experiments, figures: Path, min_sims: int, remove_extreme: int,
+                                   *, average_methods=False) -> None:
     from analysis import plot_dams_vs_base as ablation
     from analysis import plot_trend as trend
 
@@ -254,25 +255,42 @@ def plot_sample_size_dams_ablation(experiments, figures: Path, min_sims: int, re
     if not references and ablation.DAST_ALGO in keys:
         references = [ablation.DAST_ALGO]
 
+    methods = dict(EVALUATION_METHODS) if average_methods else {"dr": "AIPW"}
+    suffix = "mean" if average_methods else "dr"
     ablation.configure_plot_style()
     largest_first = sorted(experiments, key=lambda exp: exp["n_cohort"], reverse=True)
     for ref in references:
         for exp in largest_first:
             rows = exp["results"]
             summary = ablation.mean_gap_summary(
-                rows, ablation.available_pairs(rows), ref, methods={"dr": "AIPW"},
+                rows, ablation.available_pairs(rows), ref, methods=methods,
                 min_sims=min_sims, trim_per_tail=remove_extreme,
             )
             if summary:
                 ref_label = "DAS" if ref == ablation.DAST_ALGO else trend.baseline_label(ref)
                 ablation.plot_gap_decomposition(
-                    [(exp["n_cohort"], summary)], ref_label, figures / f"ablation_dams_{ref}_arrows_dr.pdf",
-                    params=exp["params"], method_labels=["AIPW"],
+                    [(exp["n_cohort"], summary)], ref_label, figures / f"ablation_dams_{ref}_arrows_{suffix}.pdf",
+                    params=exp["params"], method_labels=list(methods.values()),
                 )
                 break
 
 
+def dams_generalization_dir(destination: Path) -> Path:
+    for root in destination.parents:
+        if root.name == "exp_jan_scale":
+            relative = destination.relative_to(root)
+            if "ablation" not in relative.parts:
+                return root / "ablation" / "dams_generalization" / relative
+            break
+    return destination
+
+
 def remove_replaced_sample_ablation_outputs(destination, published):
+    for path in published:
+        if path.parent == destination and path.name.startswith("ablation_dams_dast") and path.name.endswith("_arrows_mean.pdf"):
+            stem = path.name.removesuffix("_mean.pdf")
+            for method in ("dr", "dual_dr"):
+                path.with_name(f"{stem}_{method}.pdf").unlink(missing_ok=True)
     replacements = [path for path in published if path.parent == destination
                     and path.name.startswith("ablation_dams_dast") and path.name.endswith("_arrows_dr.pdf")]
     if replacements:
@@ -437,7 +455,10 @@ def refresh_sweep(
     for exp in experiments:
         exclude_small_causal_forests(exp["results"])
     if kind == "sample_frac" and not mean_improvement_only:
-        plot_sample_size_dams_ablation(experiments, figures, min_sims, remove_extreme)
+        plot_sample_size_dams_ablation(
+            experiments, figures, min_sims, remove_extreme,
+            average_methods=dams_generalization_dir(folder) != folder,
+        )
         trend.configure_plot_style()
     for exp in experiments:
         exclude_dams_variants(exp["results"])
@@ -648,8 +669,10 @@ def refresh_folder(
             raise ValueError("No figures were generated")
         published = []
         output_inodes = {}
+        dams_dir = dams_generalization_dir(destination)
         for path in outputs:
-            output = destination / path.relative_to(figures)
+            base = dams_dir if path.match("ablation_dams_*.pdf") else destination
+            output = base / path.relative_to(figures)
             output.parent.mkdir(parents=True, exist_ok=True)
             output_inodes[str(output)] = path.stat().st_ino
             path.replace(output)
@@ -661,7 +684,7 @@ def refresh_folder(
             elif output.name == "mean_improvement_ratio_across_methods.pdf":
                 output.with_name("mean_aipw_improvement_ratio.pdf").unlink(missing_ok=True)
         remove_replaced_variant_outputs(destination, published)
-        remove_replaced_sample_ablation_outputs(destination, published)
+        remove_replaced_sample_ablation_outputs(dams_dir, published)
         output_signatures = file_signatures(published)
         if signature is not None and all(
             info and info[-1] == output_inodes[path] for path, info in output_signatures.items()
@@ -714,17 +737,132 @@ def outputs_current(state_path, signature):
         return False
 
 
+def fixed_m_folders(root: Path) -> dict[Path, list[Path]]:
+    if "fixed_M" in root.parts:
+        bases = [root]
+    else:
+        bases = sorted(root.rglob("ablation/fixed_M"))
+    groups = {}
+    for base in bases:
+        folders = [base, *(p for p in base.iterdir() if p.is_dir())]
+        for folder in folders:
+            paired = folder / "paired_values.csv"
+            seeds = sorted((folder / "seeds").glob("*.csv"))
+            if paired.is_file():
+                groups[folder] = [paired]
+            elif seeds:
+                groups[folder] = seeds
+    return groups
+
+
+def refresh_fixed_m(folder, sources, destination, min_sims):
+    import numpy as np
+    import pandas as pd
+    from analysis import plot_fixed_m_diagnostics as plots
+
+    fixed = pd.concat(
+        [pd.read_csv(source, dtype={"config_id": str}, float_precision="round_trip")
+         for source in sources], ignore_index=True,
+    )
+    if sources[0].parent.name == "seeds":
+        if "config_id" not in fixed or fixed["config_id"].isna().any() or fixed["config_id"].nunique() != 1:
+            raise ValueError("Fixed M seed files must have one matching configuration.")
+    keys = ["dataset", "mu", "seed", "policy", "M"]
+    if fixed.empty or not set(keys + ["segments", "aipw", "root_aipw"]).issubset(fixed.columns):
+        raise ValueError("Missing Fixed M data.")
+    if (fixed[keys].isna().any().any() or fixed.duplicated(keys).any()
+            or set(fixed.dataset) != {folder.name} or folder.name not in plots.DATASETS
+            or set(fixed.policy) != set(plots.COLORS) or set(fixed.M) != set(plots.MS)
+            or not np.isfinite(fixed[["segments", "aipw", "root_aipw"]]).all().all()):
+        raise ValueError("Invalid or duplicate Fixed M records.")
+    expected_rows = fixed.mu.nunique() * len(plots.COLORS) * len(plots.MS)
+    if not fixed.groupby("seed").size().eq(expected_rows).all():
+        raise ValueError("Incomplete Fixed M seed records.")
+    if fixed.seed.nunique() < min_sims:
+        print(f"[SKIP] Only {fixed.seed.nunique()} completed Fixed M seeds")
+        return 0
+    fixed["delta_bp"] = (fixed.aipw - fixed.root_aipw) * 1e4
+    destination.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=destination, prefix=".refresh-fixed-m-") as temp:
+        stage = Path(temp)
+        plots.fixed_contrasts(fixed, stage)
+        plots.curve_plot(fixed, stage)
+        if sources[0].parent.name == "seeds" and (folder / "paired_values.csv").exists():
+            print("[SKIP] Full Fixed M results were published during refresh")
+            return 0
+        outputs = list(stage.iterdir())
+        for path in outputs:
+            path.replace(destination / path.name)
+    print(f"[FIXED M] {fixed.seed.nunique()} saved seeds · {destination}")
+    return len(outputs)
+
+
+def refresh_splitting(source, destination, min_sims):
+    import matplotlib.pyplot as plt
+    import numpy as np
+    import pandas as pd
+
+    data = pd.read_csv(source)
+    columns = ["B_minus_A_bp", "D_minus_C_bp", "C_minus_A_bp", "D_minus_B_bp"]
+    if (data.empty or data[["mu", "seed"]].isna().any().any()
+            or data.duplicated(["mu", "seed"]).any()
+            or not np.isfinite(data[columns].to_numpy(dtype=float)).all()):
+        raise ValueError("Invalid paired splitting contrasts")
+    n = data.seed.nunique()
+    if len(data) != n * data.mu.nunique():
+        raise ValueError("The μ models have different seed sets")
+    if n < min_sims:
+        return 0
+    means = data.groupby("mu")[columns].mean()
+    means.loc["Mean"] = means.mean()
+    folder = source.parent
+    m, cost = folder.name[1:].split("_cost_")
+    labels = [f"Splitting at M = {m}\nB − A", "Splitting with DAMS\nD − C",
+              "DAMS on predictive\nC − A", "DAMS on DAS\nD − B"]
+    limit = np.abs(means.values).max() or 1
+    fig, ax = plt.subplots(figsize=(9, 2.2 + .43 * len(means)), layout="constrained")
+    try:
+        ax.imshow(means.values, cmap="RdBu", vmin=-limit, vmax=limit, aspect="auto")
+        ax.set_xticks(range(4), labels)
+        ax.set_yticks(range(len(means)), means.index)
+        ax.tick_params(top=True, labeltop=True, bottom=False, labelbottom=False, length=0, pad=8)
+        ax.set_title(f"{folder.parent.name.title()} · Decision-aware splitting · Cost = {cost}\n"
+                     f"Mean paired AIPW difference (bp) across {n} seeds per μ", pad=15)
+        ax.axhline(len(means) - 1.5, color="#263848", lw=1)
+        ax.axvline(1.5, color="white", lw=2)
+        for (i, j), value in np.ndenumerate(means.values):
+            ax.text(j, i, f"{value:+.3f}", ha="center", va="center",
+                    color="white" if abs(value) > .6 * limit else "#132539",
+                    weight="bold" if i == len(means) - 1 else "normal")
+        ax.set_xlabel("A / C = predictive split     ·     B / D = decision-aware split"
+                      "\nA / B = fixed M     ·     C / D = DAMS", labelpad=12)
+        destination.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=destination) as tmp:
+            path = Path(tmp) / "splitting_ablation.pdf"
+            fig.savefig(path)
+            path.replace(destination / path.name)
+    finally:
+        plt.close(fig)
+    return 1
+
+
 def refresh_group(group, *, root, output_root, reference, args) -> bool:
     folder, paths = group
     print(f"[GROUP] {folder} ({len(paths)} checkpoints)", flush=True)
     if args.dry_run:
         return True
     try:
-        count = refresh_folder(
-            folder, paths, output_root / folder.relative_to(root), reference, args.min_sims,
-            mean_improvement_only=args.mean_improvement_only, remove_extreme=args.remove_extreme,
-            force=args.force,
-        )
+        destination = output_root / folder.relative_to(root)
+        if paths[0].name == "paired_contrasts.csv":
+            count = refresh_splitting(paths[0], destination, args.min_sims)
+        elif paths[0].suffix == ".csv":
+            count = refresh_fixed_m(folder, paths, destination, args.min_sims)
+        else:
+            count = refresh_folder(
+                folder, paths, destination, reference, args.min_sims,
+                mean_improvement_only=args.mean_improvement_only, remove_extreme=args.remove_extreme,
+                force=args.force,
+            )
     except (OSError, EOFError, pickle.UnpicklingError, RuntimeError, ValueError, KeyError) as exc:
         print(f"[ERROR] {folder}: {exc}", file=sys.stderr, flush=True)
         return False
@@ -764,6 +902,11 @@ def main() -> int:
     if not root.is_dir() or args.min_sims < 1:
         parser.error("ROOT must be a directory and --min-sims must be positive")
     groups = experiment_folders(root, include_all=args.include_all)
+    if not args.mean_improvement_only:
+        groups.update(fixed_m_folders(root))
+        for path in sorted(root.rglob("paired_contrasts.csv")):
+            if path.parents[2].name == "decision_aware_splitting":
+                groups[path.parent] = [path]
     if args.mean_improvement_only:
         groups = {
             folder: paths for folder, paths in groups.items()
@@ -773,7 +916,7 @@ def main() -> int:
         if not args.include_all and any(root.rglob("sample_frac_all.pkl")):
             print("[SKIP] Only the all tier is available. Use --include-all to plot it.")
             return 0
-        parser.error(f"No sample, pilot, or treatment-cost checkpoints in {root}")
+        parser.error(f"No sample, pilot, treatment-cost, or ablation results in {root}")
     reference = args.reference_root.expanduser().resolve()
     output_root = args.output_root.expanduser().resolve() if args.output_root else root
     workers = min(args.jobs, len(groups))
