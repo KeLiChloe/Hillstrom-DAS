@@ -149,6 +149,11 @@ def plot_outcome_rate_ranks(
     methods = dict(METHOD_SPECS if method_specs is None else method_specs)
     largest_conversion_only = across_sizes and target == "conversion"
     ranked_experiments = experiments
+    lazada_response = across_sizes and target == "response" and experiments[0]["params"].get("dataset") == "lazada"
+    if lazada_response:
+        ranked_experiments = [exp for exp in experiments if float(exp["x_value"]) == 0.25]
+        if not ranked_experiments:
+            return
     if largest_conversion_only:
         def cohort_count(exp):
             n = _sample_size(exp)
@@ -169,7 +174,7 @@ def plot_outcome_rate_ranks(
         runs = experiment["results"]
         point = float(experiment["x_value"])
         algorithms = discover_algorithms(runs)
-        if target == "conversion":
+        if target == "conversion" or lazada_response:
             # Exclude uniform policies before matching seeds and computing ranks.
             algorithms = [a for a in algorithms if a != "uniform" and not a.startswith("uniform_")]
         for method in methods:
@@ -206,6 +211,17 @@ def plot_outcome_rate_ranks(
 
     points = sorted({point for panel in panels.values() for point in panel})
     if not points:
+        return
+    if lazada_response:
+        scores = {key: panel.get(0.25, {}) for key, panel in panels.items()}
+        title = _rank_title("Estimated response rate (%) and rank", ranked_experiments,
+                            experiment_title, show_target=False)
+        n = _sample_size(ranked_experiments[0])
+        title += "\nSample fraction = 25%" + (f" · N = {n:,}" if n else "")
+        _plot_outcome_rank_grid(
+            {"": scores}, list(methods), list(methods.values()), "Evaluation method", title,
+            output_dir / "estimated_response_rank_025.pdf", single_panel=True,
+        )
         return
     if across_sizes:
         scores_by_size = panels

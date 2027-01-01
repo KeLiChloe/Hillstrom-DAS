@@ -23,7 +23,7 @@ N_FOLDS_DAMS="${N_FOLDS_DAMS:-5}"
 MU_CROSSFIT_FOLDS="${MU_CROSSFIT_FOLDS:-}"
 ALGORITHMS=(
     # DAS variants run separately. MST and MST-DAMS also run in separate groups.
-    # dast-logistic-action
+    dast-logistic-action
     dast-dim-action
     dast-dr-action
     
@@ -39,7 +39,7 @@ ALGORITHMS=(
     clr
     clr-dams
 
-    # policytree
+    policytree
 
     causal_forest_1000
     # One shared group for the meta-learners and uniform benchmarks.

@@ -2371,7 +2371,11 @@ def _plot_cost_method(points, costs, das, uniform, data, label, output):
     value_ax.set_title(heading, loc="left", fontweight="bold")
     value_ax.set_ylabel("Net value per user")
     value_ax.yaxis.set_major_formatter(ticker.FormatStrFormatter("%.3f"))
-    value_ax.axhline(0, color="#89939F", lw=.9, zorder=0)
+    # Keep the zero reference only when the plotted net values span zero.
+    values = data[:, :, 0]
+    if values.min() <= 0 <= values.max():
+        value_ax.axhline(0, color="#89939F", lw=.9, zorder=0)
+    value_ax.margins(y=.05)
     rate_ax.set_title("B   Treatment rate", loc="left", fontweight="bold")
     rate_ax.set_ylabel("Users treated (%)")
     rate_ax.set_ylim(-4, 104)

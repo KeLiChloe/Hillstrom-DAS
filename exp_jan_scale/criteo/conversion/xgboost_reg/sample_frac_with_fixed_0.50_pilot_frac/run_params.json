@@ -75,9 +75,7 @@
     ]
   ],
   "attempts_used": 50,
-  "clr_num_tries": 8,
-  "clr_warm_start": false,
-  "cohort_size": 132806,
+  "cohort_size": 66403,
   "criteo_source": "sklift",
   "dams_inner_crossfit_folds": null,
   "dams_mu_protocol": "fold_training_only",
@@ -103,7 +101,7 @@
   ],
   "fast_clustering": true,
   "gmm_covariance_type": "diag",
-  "group_cache_id": "2efcb8ef7d03422ca5c9c6588825d143",
+  "group_cache_id": "568f25a4e2964383873ac835fc2700b1",
   "logistic_action_c": 1.0,
   "logistic_min_per_arm_class": 0,
   "meta_learner_mu_model_type": "xgboost_reg",
@@ -130,7 +128,7 @@
     "min_child_weight": 10,
     "n_estimators": 100
   },
-  "out_path": "exp_jan_scale/criteo/conversion/xgboost_reg/sample_frac_with_fixed_0.50_pilot_frac/sample_frac_010.pkl",
+  "out_path": "exp_jan_scale/criteo/conversion/xgboost_reg/sample_frac_with_fixed_0.50_pilot_frac/sample_frac_005.pkl",
   "pilot_frac": 0.5,
   "policytree_config": {
     "depth": 2,
@@ -141,7 +139,7 @@
   "raw_forest_inputs": true,
   "reuse_seeds": null,
   "reuse_seeds_from": null,
-  "sample_frac": 0.1,
+  "sample_frac": 0.05,
   "seed_draws": 50,
   "seed_failures": {},
   "seed_plan": [
@@ -245,13 +243,11 @@
     297243,
     297368,
     805178,
-    114294,
-    399101,
-    35511
+    114294
   ],
   "split_tie_break": "original",
   "standardize_clusters": true,
-  "stz_path": "exp_jan_scale/criteo/conversion/xgboost_reg/sample_frac_with_fixed_0.50_pilot_frac/sample_frac_010_stz.pkl",
+  "stz_path": "exp_jan_scale/criteo/conversion/xgboost_reg/sample_frac_with_fixed_0.50_pilot_frac/sample_frac_005_stz.pkl",
   "target_col": "conversion",
   "train_frac": 0.7,
   "training_only_scaling": true,

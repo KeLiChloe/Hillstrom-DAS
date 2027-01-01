@@ -1,0 +1,6 @@
+contrast,subset,pairs,mean_bp
+B_minus_A_bp,all,400,-0.030145534337852525
+B_minus_A_bp,both_reached_M,400,-0.030145534337852525
+D_minus_C_bp,all,400,-1.1764440730896044
+D_minus_B_bp,all,400,0.5553802720284786
+C_minus_A_bp,all,400,1.7016788107802308

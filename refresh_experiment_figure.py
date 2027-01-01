@@ -246,7 +246,7 @@ def refresh_ablation(paths: list[Path], figures: Path, min_sims: int, *, remove_
 
 
 def plot_sample_size_dams_ablation(experiments, figures: Path, min_sims: int, remove_extreme: int,
-                                   *, average_methods=False) -> None:
+                                   *, average_methods=False, smallest_first=False) -> None:
     from analysis import plot_dams_vs_base as ablation
     from analysis import plot_trend as trend
 
@@ -258,9 +258,9 @@ def plot_sample_size_dams_ablation(experiments, figures: Path, min_sims: int, re
     methods = dict(EVALUATION_METHODS) if average_methods else {"dr": "AIPW"}
     suffix = "mean" if average_methods else "dr"
     ablation.configure_plot_style()
-    largest_first = sorted(experiments, key=lambda exp: exp["n_cohort"], reverse=True)
+    ordered = sorted(experiments, key=lambda exp: exp["n_cohort"], reverse=not smallest_first)
     for ref in references:
-        for exp in largest_first:
+        for exp in ordered:
             rows = exp["results"]
             summary = ablation.mean_gap_summary(
                 rows, ablation.available_pairs(rows), ref, methods=methods,
@@ -455,9 +455,10 @@ def refresh_sweep(
     for exp in experiments:
         exclude_small_causal_forests(exp["results"])
     if kind == "sample_frac" and not mean_improvement_only:
+        generalization = dams_generalization_dir(folder) != folder
         plot_sample_size_dams_ablation(
             experiments, figures, min_sims, remove_extreme,
-            average_methods=dams_generalization_dir(folder) != folder,
+            average_methods=generalization, smallest_first=generalization,
         )
         trend.configure_plot_style()
     for exp in experiments:
@@ -683,6 +684,8 @@ def refresh_folder(
                 output.with_name("treatment_cost_ipw.pdf").unlink(missing_ok=True)
             elif output.name == "mean_improvement_ratio_across_methods.pdf":
                 output.with_name("mean_aipw_improvement_ratio.pdf").unlink(missing_ok=True)
+        if any(path.name.startswith("estimated_response_rank_") for path in published):
+            (destination / "estimated_response_rank.pdf").unlink(missing_ok=True)
         remove_replaced_variant_outputs(destination, published)
         remove_replaced_sample_ablation_outputs(dams_dir, published)
         output_signatures = file_signatures(published)
@@ -816,7 +819,16 @@ def refresh_splitting(source, destination, min_sims):
     means = data.groupby("mu")[columns].mean()
     means.loc["Mean"] = means.mean()
     folder = source.parent
-    m, cost = folder.name[1:].split("_cost_")
+    if folder.name.startswith("cost_"):
+        dataset = folder.parents[2].name
+        pct = float(folder.parents[1].name.removeprefix("sample_frac_"))
+        m = folder.parent.name.removeprefix("M")
+        cost = folder.name.removeprefix("cost_")
+        title = f"{dataset.title()} · Sample {pct:g}%"
+    else:
+        # Older experiment roots may still use the flat folder layout.
+        m, cost = folder.name[1:].split("_cost_")
+        title = folder.parent.name.title()
     labels = [f"Splitting at M = {m}\nB − A", "Splitting with DAMS\nD − C",
               "DAMS on predictive\nC − A", "DAMS on DAS\nD − B"]
     limit = np.abs(means.values).max() or 1
@@ -826,7 +838,7 @@ def refresh_splitting(source, destination, min_sims):
         ax.set_xticks(range(4), labels)
         ax.set_yticks(range(len(means)), means.index)
         ax.tick_params(top=True, labeltop=True, bottom=False, labelbottom=False, length=0, pad=8)
-        ax.set_title(f"{folder.parent.name.title()} · Decision-aware splitting · Cost = {cost}\n"
+        ax.set_title(f"{title} · Decision-aware splitting · Cost = {cost}\n"
                      f"Mean paired AIPW difference (bp) across {n} seeds per μ", pad=15)
         ax.axhline(len(means) - 1.5, color="#263848", lw=1)
         ax.axvline(1.5, color="white", lw=2)
@@ -905,7 +917,7 @@ def main() -> int:
     if not args.mean_improvement_only:
         groups.update(fixed_m_folders(root))
         for path in sorted(root.rglob("paired_contrasts.csv")):
-            if path.parents[2].name == "decision_aware_splitting":
+            if "decision_aware_splitting" in path.parts:
                 groups[path.parent] = [path]
     if args.mean_improvement_only:
         groups = {
